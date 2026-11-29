@@ -195,6 +195,8 @@ async function main() {
     } catch (e) {
       print('\n  STOPPED in [' + WHERE[0] + ']: ' + String((e && e.message) || e).split('\n')[0].slice(0, 160));
       for (const t of TRACE) { print('        page error ' + t.replace(/\n/g, '\n            ')); }
+      // B1 fix (H3, R-7): one line per device, "none" included, so a stop with no page error reads as that
+      for (const d of rig.devs) { print('        page errors on ' + d.name + ': ' + (d.errors.length ? d.errors.length + ' -- ' + d.errors.map((t) => String(t).split('\n')[0]).join(' | ') : 'none')); }
       summary(', then STOPPED in [' + WHERE[0] + ']');
     }
   }

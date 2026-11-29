@@ -18461,8 +18461,16 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's
    "All books" side, so those are scoped under :is(.shelf.sh3,.r1-search). Only fb- classes. Tokens only.
    Type is on the seven-size scale (22, 17, 15, 13). No text field is under 16 px: the two fields here are
-   17 px, so the build adds them to the 16 px rule's :not() list in components.css (R1's residual R-2). */
+   17 px, so the build adds them to the 16 px rule's :not() list in components.css (R1's residual R-2).
+   B1 (v3.347, the design kit of 27 Nov, frames 2 to 5; docs/checkpoints/b1.md): the rows redrawn (a 44 x 64
+   cover, one title line, a 44 px round button: the gold plus, a --gold-ink tick on --card-2 for a book on
+   the shelf, the --gold button with an --on-gold tick once added), "Best matches", the subtitle line, the
+   editions as one inset block inside the row's card, the two scan tiles, the by-hand step, and under 760 px
+   the panel as a sheet when the shelf has books. The fields are still .fb-field input and .fb-in. */
 .shelf.sh3 .fb{display:flex;flex-direction:column;gap:12px;min-width:0}
+.shelf.sh3 .fb-grab{display:none}
+.shelf.sh3 .fb-scroll{display:contents}
+.shelf.sh3 .fb.is-hand > .fb-head,.shelf.sh3 .fb.is-hand > .fb-field{display:none}
 :is(.shelf.sh3,.r1-search) .fb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 :is(.shelf.sh3,.r1-search) .fb-h{margin:0;font:500 22px/1.15 var(--font-serif);letter-spacing:-.015em;color:var(--ink)}
 :is(.shelf.sh3,.r1-search) .fb-done{min-height:44px;margin-right:-8px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:500 15px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
@@ -18478,34 +18486,43 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
 :is(.shelf.sh3,.r1-search) .fb-line{margin:0;font:400 15px/1.45 var(--font-body);color:var(--ink-2)}
 :is(.shelf.sh3,.r1-search) .fb-list{border-radius:18px;overflow:hidden;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
 :is(.shelf.sh3,.r1-search) .fb-list.is-stale{opacity:.55}
-:is(.shelf.sh3,.r1-search) .fb-row{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 44px;column-gap:14px;align-items:center;padding:12px 10px 12px 14px}
+:is(.shelf.sh3,.r1-search) .fb-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:12px;align-items:center;padding:9px 10px 9px 12px}
 :is(.shelf.sh3,.r1-search) .fb-row + .fb-row{box-shadow:inset 0 1px 0 var(--line)}
+:is(.shelf.sh3,.r1-search) .fb-row.is-added,:is(.shelf.sh3,.r1-search) .fb-row:has(.fb-edl){padding-top:12px;padding-bottom:14px}
 :is(.shelf.sh3,.r1-search) .fb-hit{position:absolute;top:0;right:0;bottom:0;left:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer}
-:is(.shelf.sh3,.r1-search) .fb-cov{display:block;width:48px;height:72px;border-radius:2px 3px 3px 2px;overflow:hidden;background:var(--card-2);box-shadow:inset 3px 0 0 rgba(0,0,0,.12),inset 0 0 0 1px rgba(0,0,0,.12)}
+:is(.shelf.sh3,.r1-search) .fb-cov{display:block;width:44px;height:64px;border-radius:2px 3px 3px 2px;overflow:hidden;background:var(--card-2);box-shadow:inset 3px 0 0 rgba(0,0,0,.12),inset 0 0 0 1px rgba(0,0,0,.12)}
 :is(.shelf.sh3,.r1-search) .fb-cov img{display:block;width:100%;height:100%;object-fit:cover}
 /* a book with no cover picture: its first letter on the plain card */
 :is(.shelf.sh3,.r1-search) .fb-cov.is-none{display:flex;align-items:center;justify-content:center;font:500 22px/1 var(--font-serif);color:var(--ink-2)}
-:is(.shelf.sh3,.r1-search) .fb-ed .fb-cov.is-none{font-size:17px}
-:is(.shelf.sh3,.r1-search) .fb-tx{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
-:is(.shelf.sh3,.r1-search) .fb-tx b{font:500 17px/1.2 var(--font-serif);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+:is(.shelf.sh3,.r1-search) .fb-tx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+:is(.shelf.sh3,.r1-search) .fb-tx b{max-width:100%;font:600 17px/1.2 var(--font-serif);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :is(.shelf.sh3,.r1-search) .fb-tx small{max-width:100%;font:400 13px/1.3 var(--font-body);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.shelf.sh3,.r1-search) .fb-go{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line);color:var(--gold-ink);pointer-events:none}
-:is(.shelf.sh3,.r1-search) .fb-go svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-:is(.shelf.sh3,.r1-search) .fb-row.is-added .fb-go{background:var(--gold);box-shadow:none;color:var(--on-gold)}
-:is(.shelf.sh3,.r1-search) .fb-row.is-owned .fb-go{box-shadow:none;color:var(--ink-2)}
-:is(.shelf.sh3,.r1-search) .fb-eds,:is(.shelf.sh3,.r1-search) .fb-undo{position:relative;z-index:1;display:inline-flex;align-items:center;gap:2px;margin:-10px 0 -14px -8px;padding:13px 8px;border:0;border-radius:10px;background:transparent;font:500 13px/1.4 var(--font-body);color:var(--gold-ink);cursor:pointer}
-:is(.shelf.sh3,.r1-search) .fb-eds svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* the subtitle the words matched, its words marked (frame 4) */
+:is(.shelf.sh3,.r1-search) .fb-sub{max-width:100%;font:400 13px/1.3 var(--font-body);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.shelf.sh3,.r1-search) .fb-sub mark{padding:0 2px;border-radius:3px;background:color-mix(in srgb,var(--gold) 25%,var(--card-1));font-weight:600;color:inherit}
+:is(.shelf.sh3,.r1-search) .fb-go{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--on-gold);pointer-events:none}
+:is(.shelf.sh3,.r1-search) .fb-go svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+:is(.shelf.sh3,.r1-search) .fb-row.is-owned .fb-go{background:var(--card-2);color:var(--gold-ink)}
+:is(.shelf.sh3,.r1-search) .fb-eds,:is(.shelf.sh3,.r1-search) .fb-undo{position:relative;z-index:1;display:inline-flex;align-items:center;gap:2px;margin:-10px 0 -14px -8px;padding:13px 8px;border:0;border-radius:10px;background:transparent;font:600 13px/1.4 var(--font-body);color:var(--gold-ink);cursor:pointer}
+:is(.shelf.sh3,.r1-search) .fb-eds svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 :is(.shelf.sh3,.r1-search) .fb-eds[aria-expanded="true"] svg{transform:rotate(90deg)}
-:is(.shelf.sh3,.r1-search) .fb-on{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;font:400 13px/1.4 var(--font-body);color:var(--ink-2)}
-:is(.shelf.sh3,.r1-search) .fb-on .fb-undo{margin:-13px 0 -13px -2px}
-:is(.shelf.sh3,.r1-search) .fb-seg{grid-column:1 / -1;display:flex;gap:2px;margin-top:12px;padding:2px;border-radius:12px;background:color-mix(in srgb,var(--page) 75%,var(--page-2));box-shadow:inset 0 0 0 1px var(--line)}
+:is(.shelf.sh3,.r1-search) .fb-on{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;font:500 13px/1.4 var(--font-body);color:var(--ink-2)}
+:is(.shelf.sh3,.r1-search) .fb-row.is-added .fb-on{color:var(--ink)}
+:is(.shelf.sh3,.r1-search) .fb-on .fb-undo{margin:-13px 0 -13px 4px;padding-left:4px;padding-right:4px;text-decoration:underline}
+:is(.shelf.sh3,.r1-search) .fb-seg{grid-column:1 / -1;display:flex;gap:2px;margin-top:12px;padding:2px;border-radius:12px;background:var(--card-2)}
 :is(.shelf.sh3,.r1-search) .fb-seg button{position:relative;z-index:1;flex:1;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:10px;background:transparent;font:500 15px/1 var(--font-body);color:var(--ink-2);white-space:nowrap;cursor:pointer}
-:is(.shelf.sh3,.r1-search) .fb-seg button[aria-pressed="true"]{background:var(--card-2);color:var(--ink);font-weight:600}
-:is(.shelf.sh3,.r1-search) .fb-edl{grid-column:1 / -1;display:flex;flex-direction:column;margin:12px -10px -12px -14px;background:color-mix(in srgb,var(--page) 75%,var(--page-2));box-shadow:inset 0 1px 0 var(--line)}
-:is(.shelf.sh3,.r1-search) .fb-ed{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) 44px;column-gap:14px;align-items:center;padding:8px 10px 8px 26px}
+:is(.shelf.sh3,.r1-search) .fb-seg button[aria-pressed="true"]{background:var(--card-1);box-shadow:var(--shadow-cover);color:var(--ink);font-weight:600}
+/* the editions: one inset block INSIDE the row's card, one line per edition and its plus (frame 4) */
+:is(.shelf.sh3,.r1-search) .fb-edl{position:relative;z-index:1;grid-column:1 / -1;display:flex;flex-direction:column;margin-top:10px;border-radius:12px;overflow:hidden;background:var(--page)}
+:is(.shelf.sh3,.r1-search) .fb-ed{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:12px;align-items:center;padding:4px 4px 4px 14px}
 :is(.shelf.sh3,.r1-search) .fb-ed + .fb-ed{box-shadow:inset 0 1px 0 var(--line)}
-:is(.shelf.sh3,.r1-search) .fb-ed .fb-cov{width:36px;height:54px}
-:is(.shelf.sh3,.r1-search) .fb-ed .fb-tx b{font:500 15px/1.25 var(--font-body);letter-spacing:0;-webkit-line-clamp:1}
+:is(.shelf.sh3,.r1-search) .fb-ed .fb-tx{gap:1px}
+:is(.shelf.sh3,.r1-search) .fb-ed .fb-tx b{font:600 15px/1.3 var(--font-body);letter-spacing:0}
+:is(.shelf.sh3,.r1-search) .fb-ed .fb-go{background:transparent;color:var(--gold-ink)}
+:is(.shelf.sh3,.r1-search) .fb-ed .fb-go svg{stroke-width:2.2}
+/* "Best matches", and on the right how many rows are books already on the shelf */
+:is(.shelf.sh3,.r1-search) .fb-sum{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 2px;font:400 13px/1.3 var(--font-body);color:var(--ink-2)}
+:is(.shelf.sh3,.r1-search) .fb-sum h3{margin:0;font:600 13px/1.3 var(--font-body);letter-spacing:.02em;color:var(--ink-2)}
 :is(.shelf.sh3,.r1-search) .fb-note{display:flex;flex-direction:column;gap:6px;padding:18px 16px;border-radius:18px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
 :is(.shelf.sh3,.r1-search) .fb-note b{font:500 17px/1.25 var(--font-serif);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
 :is(.shelf.sh3,.r1-search) .fb-note p{margin:0;font:400 15px/1.45 var(--font-body);color:var(--ink-2)}
@@ -18514,22 +18531,38 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
 :is(.shelf.sh3,.r1-search) .fb-btn.is-main{background:var(--gold);box-shadow:none;font-weight:600;color:var(--on-gold)}
 :is(.shelf.sh3,.r1-search) .fb-btn:disabled{opacity:.45;cursor:default}
 :is(.shelf.sh3,.r1-search) .fb-hand{align-self:flex-start;min-height:44px;margin:-4px 0 0 -8px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:500 15px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
-:is(.shelf.sh3,.r1-search) .fb-form{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:18px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
-:is(.shelf.sh3,.r1-search) .fb-form .fb-seg{margin-top:0}
-:is(.shelf.sh3,.r1-search) .fb-lab{display:flex;flex-direction:column;gap:6px;font:500 13px/1.3 var(--font-body);color:var(--ink-2)}
-:is(.shelf.sh3,.r1-search) .fb-in{box-sizing:border-box;width:100%;min-height:48px;margin:0;padding:0 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--page) 75%,var(--page-2));box-shadow:inset 0 0 0 1px var(--line);outline:none;-webkit-appearance:none;appearance:none;font:400 17px/1.2 var(--font-body);color:var(--ink)}
-:is(.shelf.sh3,.r1-search) .fb-in:focus{box-shadow:inset 0 0 0 2px var(--gold-ink)}
+/* by hand: its own step (frame 5) -- a way back, the heading, one card of three labelled rows, the status
+   buttons, the cover note and one full-width Add to shelf */
+:is(.shelf.sh3,.r1-search) .fb-form{display:flex;flex-direction:column;gap:16px}
+:is(.shelf.sh3,.r1-search) .fb-form .fb-seg{margin-top:-8px}
+:is(.shelf.sh3,.r1-search) .fb-back{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-6px 0 -10px -8px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:500 17px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
+:is(.shelf.sh3,.r1-search) .fb-back svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+:is(.shelf.sh3,.r1-search) .fb-form .fb-h{font-size:26px;font-weight:600}
+:is(.shelf.sh3,.r1-search) .fb-hcard{display:flex;flex-direction:column;border-radius:18px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
+:is(.shelf.sh3,.r1-search) .fb-hrow{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;min-height:54px;padding:0 14px;border-radius:18px;font:500 15px/1.2 var(--font-body);color:var(--ink-2)}
+:is(.shelf.sh3,.r1-search) .fb-hrow + .fb-hrow{border-radius:0;box-shadow:inset 0 1px 0 var(--line)}
+:is(.shelf.sh3,.r1-search) .fb-hrow:focus-within{box-shadow:inset 0 0 0 2px var(--gold-ink)}
+:is(.shelf.sh3,.r1-search) .fb-hlab{padding:0 2px;margin-bottom:0;font:600 13px/1.3 var(--font-body);letter-spacing:.02em;color:var(--ink-2)}
+:is(.shelf.sh3,.r1-search) .fb-in{box-sizing:border-box;width:100%;min-width:0;min-height:52px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;-webkit-appearance:none;appearance:none;font:400 17px/1.2 var(--font-body);color:var(--ink)}
+:is(.shelf.sh3,.r1-search) .fb-in::placeholder{color:var(--ink-2);opacity:1}
+:is(.shelf.sh3,.r1-search) .fb-cnote{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card-2)}
+:is(.shelf.sh3,.r1-search) .fb-cnote .fb-cov{flex:none;width:34px;height:50px;font-size:17px}
+:is(.shelf.sh3,.r1-search) .fb-cnote p{margin:0;font:400 14px/1.4 var(--font-body);color:var(--ink-2)}
+:is(.shelf.sh3,.r1-search) .fb-btn.is-wide{width:100%;min-height:52px;border-radius:26px;font-size:17px}
 :is(.shelf.sh3,.r1-search) .fb-wait{display:block;height:12px;border-radius:6px;background:var(--card-2)}
 :is(.shelf.sh3,.r1-search) .fb-wait.is-short{width:45%}
 :is(.shelf.sh3,.r1-search) .fb-wait.is-long{width:78%;height:15px}
-:is(.shelf.sh3,.r1-search) .fb-done:focus-visible,:is(.shelf.sh3,.r1-search) .fb-x:focus-visible,:is(.shelf.sh3,.r1-search) .fb-eds:focus-visible,:is(.shelf.sh3,.r1-search) .fb-undo:focus-visible,:is(.shelf.sh3,.r1-search) .fb-seg button:focus-visible,:is(.shelf.sh3,.r1-search) .fb-btn:focus-visible,:is(.shelf.sh3,.r1-search) .fb-hand:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+:is(.shelf.sh3,.r1-search) .fb-done:focus-visible,:is(.shelf.sh3,.r1-search) .fb-x:focus-visible,:is(.shelf.sh3,.r1-search) .fb-eds:focus-visible,:is(.shelf.sh3,.r1-search) .fb-undo:focus-visible,:is(.shelf.sh3,.r1-search) .fb-seg button:focus-visible,:is(.shelf.sh3,.r1-search) .fb-btn:focus-visible,:is(.shelf.sh3,.r1-search) .fb-hand:focus-visible,:is(.shelf.sh3,.r1-search) .fb-back:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
 :is(.shelf.sh3,.r1-search) .fb-hit:focus-visible{outline:2px solid var(--gold-ink);outline-offset:-2px}
-/* the two scan doors: two rows that say what each does (ruled 24 Nov, option D) */
-:is(.shelf.sh3,.r1-search) .fb-ico{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:var(--card-2);color:var(--gold-ink)}
-:is(.shelf.sh3,.r1-search) .fb-ico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-:is(.shelf.sh3,.r1-search) .fb-row.is-way{padding-top:10px;padding-bottom:10px}
-:is(.shelf.sh3,.r1-search) .fb-row.is-way .fb-go{box-shadow:none;color:var(--ink-2)}
-:is(.shelf.sh3,.r1-search) .fb-row.is-way .fb-tx small{white-space:normal}
+/* the two scan doors: two tiles side by side, each saying what it does (B1, frame 2) */
+:is(.shelf.sh3,.r1-search) .fb-ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:is(.shelf.sh3,.r1-search) .fb-way{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border-radius:18px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
+:is(.shelf.sh3,.r1-search) .fb-way .fb-tx{gap:3px}
+:is(.shelf.sh3,.r1-search) .fb-way .fb-tx b{font:600 17px/1.2 var(--font-body);letter-spacing:0;white-space:normal}
+:is(.shelf.sh3,.r1-search) .fb-way .fb-tx small{font-size:14px;line-height:1.35;white-space:normal}
+:is(.shelf.sh3,.r1-search) .fb-way .fb-hit{border-radius:18px}
+:is(.shelf.sh3,.r1-search) .fb-ico{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--card-2);color:var(--gold-ink)}
+:is(.shelf.sh3,.r1-search) .fb-ico svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* Search's "All books" side and its "not in your library" line hold fb- pieces in one column */
 .r1-search .fb-body{display:flex;flex-direction:column;gap:12px;min-width:0}
 /* The flower steps aside while Find a book is open on a phone, as it does for the Manage sheet, so it
@@ -18537,6 +18570,30 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
    the flower steps aside only while the reader is working inside it. The same on Search's "All books" side. */
 @media (max-width: 759px){
   body:has(.shelf.sh3 .fb:not(.is-first)) #yumi-bloom,body:has(.shelf.sh3 .fb:focus-within) #yumi-bloom,body:has(.r1-search .fb-list) #yumi-bloom{visibility:hidden}
+  /* B1: the SHEET (a phone, books on the shelf). Fixed, its top 54 px down (or 8 px under a taller status
+     strip), above the Shelf's compact bar (40) and the tab bar, on the modal tier (z-index ledger 10021).
+     ::before is the dimmed page behind (it takes the taps, so nothing behind is reached); ::after is the
+     sheet's own ground. The page behind is locked by these rules, not by an inline style, so the Shelf's
+     redraw (renderShelf clears body.style.overflow) cannot unlock it while the sheet is there. */
+  html:has(.shelf.sh3 .fb.is-sheet),html:has(.shelf.sh3 .fb.is-sheet) body{overflow:hidden}
+  /* The Shelf is a stacking context (its isolation, and the arrival fade every room holds: #app > * route-fade-in,
+     fill both), so the sheet's z-index counts only inside the Shelf, under the app bar (30) and the tab bar (50).
+     Touching either replays the fade when the sheet closes (measured in the rig, 27 Nov). So while the sheet is
+     open the two bars step away instead, as frame 2 draws it: the page behind dimmed, no bar, no tab bar; and
+     nothing behind a modal sheet can take the focus. */
+  body:has(.shelf.sh3 .fb.is-sheet) .app-nav,body:has(.shelf.sh3 .fb.is-sheet) .tabbar{visibility:hidden}
+  .shelf.sh3 .fb.is-sheet{position:fixed;top:max(54px, calc(env(safe-area-inset-top, 0px) + 8px));right:0;bottom:0;left:0;z-index:10021;box-sizing:border-box;padding:8px 20px 0;border-radius:28px 28px 0 0}
+  .shelf.sh3 .fb.is-sheet::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;background:var(--scrim)}
+  .shelf.sh3 .fb.is-sheet::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;border-radius:inherit;background:var(--page);box-shadow:var(--shadow-float)}
+  .shelf.sh3 .fb.is-sheet .fb-grab{display:block;flex:none;align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line)}
+  .shelf.sh3 .fb.is-sheet .fb-head{flex:none}
+  .shelf.sh3 .fb.is-sheet .fb-h{font-size:26px;font-weight:600}
+  .shelf.sh3 .fb.is-sheet .fb-done{font-size:17px;font-weight:600}
+  .shelf.sh3 .fb.is-sheet .fb-field{flex:none;min-height:50px}
+  /* it scrolls inside itself: the field stays at the top while the results scroll under it */
+  .shelf.sh3 .fb.is-sheet .fb-scroll{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -20px;padding:2px 20px calc(24px + env(safe-area-inset-bottom, 0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  /* its pieces (the results holder adds no box) keep their full height: a list that shrank to fit would clip its rows */
+  .shelf.sh3 .fb.is-sheet .fb-scroll > * > *{flex:none}
 }
 /* From 760: nothing swipes and the page is wide, so rows stand two across, each its own card.
    The field stays the full width; a card and the by-hand form keep a reading width. */
@@ -18544,7 +18601,7 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
   .shelf.sh3 .fb{gap:14px}
   :is(.shelf.sh3,.r1-search) .fb-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;overflow:visible;border-radius:0;background:none;box-shadow:none}
   :is(.shelf.sh3,.r1-search) .fb-list .fb-row{border-radius:18px;overflow:hidden;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line)}
-  :is(.shelf.sh3,.r1-search) .fb-note,:is(.shelf.sh3,.r1-search) .fb-form{max-width:640px}
+  :is(.shelf.sh3,.r1-search) .fb-note,:is(.shelf.sh3,.r1-search) .fb-form,:is(.shelf.sh3,.r1-search) .fb-ways{max-width:640px}
 }
 @media (prefers-reduced-motion: no-preference){
   :is(.shelf.sh3,.r1-search) .fb-row.is-wait{animation:fb-wait 1.2s ease-in-out infinite alternate}

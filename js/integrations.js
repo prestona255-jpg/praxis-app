@@ -3575,7 +3575,8 @@ function googleBooksSearch(q, callback) {
 // R2 FIND A BOOK (BETA.md row R2; docs/checkpoints/r2.md) -- the lookup behind the
 // Shelf's Find a book panel and Search's "All books" side. Three functions, set
 // here beside googleBooksSearch; nothing above or below them changes.
-//   openLibrarySearch(q, cb)        one GET to Open Library's search, 6 s, no retry
+//   openLibrarySearch(q, cb)        one GET to Open Library's search (B1: forty candidates, then one
+//                                   more GET for the English titles), 6 s for both, no retry
 //   openLibraryEditions(key, cb)    one GET to a work's editions, 6 s, no retry
 //   findBooks(q, cb)                the one door both rooms call: an ISBN goes to
 //                                   resolveBook; words go to Open Library, then to
@@ -3585,28 +3586,99 @@ function googleBooksSearch(q, callback) {
 // Every item has the shape volumeToBook returns, plus workKey and editionCount,
 // which are kept in memory and never saved. Nothing here writes anything.
 // =====================================================================
-var OL_SEARCH_FIELDS = 'key,title,author_name,first_publish_year,cover_i,edition_count';
-function openLibrarySearch(q, callback) {
-  var done = false, timer = null;
-  function finish(items, err) {
+// B1 (v3.347, BETA.md row B1; docs/checkpoints/b1.md): about forty candidates, a subtitle on each, and
+// each work's English edition title from ONE more call for the whole list (olEnglishTitles), which
+// carries the typed words so Open Library picks the English edition that matches them. One 6 s deadline
+// covers both calls: when the second has not answered by then, or fails, the candidates come back with
+// their own titles and late = true. Which works are asked about, and which are shown under their English
+// title, is decided by tierOf (views.js r2TitleTier: how the typed words find a title); see openLibrarySearch.
+var OL_SEARCH_FIELDS = 'key,title,subtitle,author_name,first_publish_year,cover_i,edition_count';
+var OL_SEARCH_LIMIT = 40;
+// Ask about every candidate (true), or only those the typed words do not find by their own title (false).
+// false, by the speed measurement of 28 Nov (docs/checkpoints/b1.md): asking about all forty made the median
+// search 1.05 s slower than asking about none, past Preston's 0.4 s bar. So a candidate the words find by its
+// own title has no unseen English title.
+var OL_ASK_ALL = false;
+// A work's own title that does not look English: a letter outside ASCII, or one of these words. Used ONLY
+// when the typed words find a work by its author alone (neither title holds them): there the titles cannot
+// say which is the original, and an English work's English-edition answer can be wrong (measured 27 Nov:
+// "Yearning" -> "Skin again"), so only a title that looks non-English is replaced.
+var OL_NOT_EN = ' de del della delle dei degli des du da do dos das der die den dem und et la le les il lo gli los las el och een het van zur zum ';
+function olNotEnglish(t) {
+  var s = (typeof t === 'string') ? t.toLowerCase() : '', w, i;
+  if (/[^\u0000-\u007f]/.test(s)) { return true; }
+  w = s.replace(/[^a-z0-9]+/g, ' ').split(' ');
+  for (i = 0; i < w.length; i++) { if (w[i] && OL_NOT_EN.indexOf(' ' + w[i] + ' ') !== -1) { return true; } }
+  return false;
+}
+function olPlain(t) { return (typeof t === 'string') ? t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/^ | $/g, '') : ''; }
+// One GET for many works: each work's English edition, its title and subtitle. cb(map, err); map is
+// keyed 'k:' + work key. A work with no English edition is simply absent. No timer of its own.
+// words: the typed words, folded to letters and digits (nothing that is query syntax); with them Open
+// Library picks, per work, the English edition whose title matches them (measured 28 Nov: "Thus Spoke
+// Zarathustra" rather than "Thus spake Zarathustra").
+// and, or and not are dropped: lowercase they still act as query operators there (the red-team, measured live 28 Nov:
+// "to be or not to be" brought back no works, so every rename and every unseen English title was lost without an error)
+function olWords(s) {
+  var w = (typeof s === 'string') ? s.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, ' ').split(' ') : [], o = [], i;
+  for (i = 0; i < w.length; i++) { if (w[i] && w[i] !== 'and' && w[i] !== 'or' && w[i] !== 'not') { o.push(w[i]); } }
+  return o.join(' ');
+}
+function olEnglishTitles(keys, words, callback) {
+  var q = '', i;
+  for (i = 0; i < keys.length; i++) { q = q + (i ? ' OR ' : '') + '"' + keys[i] + '"'; }
+  q = 'key:(' + q + ') AND language:eng' + (words ? ' AND (' + words + ')' : '');
+  try {
+    fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&fields=key,editions,editions.title,editions.subtitle,editions.language&lang=en&limit=' + keys.length).then(function (res) {
+      if (!res.ok) { callback({}, { kind: 'http', status: res.status }); return; }
+      res.json().then(function (data) {
+        var docs = (data && data.docs instanceof Array) ? data.docs : [], map = {}, j, d, e, k, eng;
+        for (j = 0; j < docs.length; j++) {
+          d = docs[j];
+          e = (d && d.editions && d.editions.docs instanceof Array) ? d.editions.docs[0] : null;
+          if (!e || typeof d.key !== 'string' || typeof e.title !== 'string' || !e.title) { continue; }
+          eng = false;
+          if (e.language instanceof Array) { for (k = 0; k < e.language.length; k++) { if (e.language[k] === 'eng') { eng = true; } } }
+          if (eng) { map['k:' + d.key] = { title: e.title, subtitle: (typeof e.subtitle === 'string') ? e.subtitle : '' }; }
+        }
+        callback(map, null);
+      }, function () { callback({}, { kind: 'parse', status: res.status }); });
+    }, function () { callback({}, { kind: 'network', status: 0 }); });
+  } catch (e2) { callback({}, { kind: 'network', status: 0 }); }
+}
+// tierOf(q, title, subtitle, author) -> 0..3, or -1 when the typed words do not find that title (views.js
+// r2TitleTier). Without it nothing is asked and nothing is renamed. With it (B1 fix, Preston's rulings of 28 Nov):
+//   * asked: every candidate (OL_ASK_ALL), else every one the words do not find by its own title at 0 or 1;
+//   * shown under its English title only when the words do not find its own title at all and do find the
+//     English one, or, found by its author alone, when its own title looks non-English (olNotEnglish);
+//   * a candidate the words find by its own title is never renamed; an English title it was not renamed to
+//     is kept unseen (enTitle) for the "already on your shelf" match only.
+function openLibrarySearch(q, callback, tierOf) {
+  var done = false, timer = null, got = null;
+  function finish(items, err, late) {
     if (done) { return; }
     done = true;
     if (timer) { window.clearTimeout(timer); }
-    if (typeof callback === 'function') { callback(items, err || null); }
+    if (typeof callback === 'function') { callback(items, err || null, !!late); }
   }
-  // the 6000 that resolveBook already gives Open Library (isbnViaOpenLibrary)
-  timer = window.setTimeout(function () { finish([], { kind: 'timeout', status: 0 }); }, 6000);
+  // the 6000 that resolveBook already gives Open Library (isbnViaOpenLibrary), now for both calls
+  timer = window.setTimeout(function () {
+    if (got) { finish(got, null, true); return; }   // the candidates came, their English titles did not
+    finish([], { kind: 'timeout', status: 0 });
+  }, 6000);
   try {
-    fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&fields=' + OL_SEARCH_FIELDS + '&limit=10').then(function (res) {
+    fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&fields=' + OL_SEARCH_FIELDS + '&limit=' + OL_SEARCH_LIMIT).then(function (res) {
       if (!res.ok) { finish([], { kind: 'http', status: res.status }); return; }
       res.json().then(function (data) {
-        var docs = (data && data.docs instanceof Array) ? data.docs : [], out = [], i, d, cov;
-        for (i = 0; i < docs.length && out.length < 10; i++) {
+        var docs = (data && data.docs instanceof Array) ? data.docs : [], out = [], ask = [], i, d, cov, it;
+        for (i = 0; i < docs.length && out.length < OL_SEARCH_LIMIT; i++) {
           d = docs[i];
           if (!d || typeof d.title !== 'string' || !d.title) { continue; }
           cov = (typeof d.cover_i === 'number' && d.cover_i > 0) ? ('https://covers.openlibrary.org/b/id/' + d.cover_i + '-M.jpg') : null;
           out.push({
             title:           d.title,
+            subtitle:        (typeof d.subtitle === 'string') ? d.subtitle : '',
+            origTitle:       '',
             author:          (d.author_name instanceof Array) ? d.author_name.join(', ') : '',
             year:            (typeof d.first_publish_year === 'number') ? String(d.first_publish_year) : null,
             pageCount:       null,
@@ -3619,8 +3691,37 @@ function openLibrarySearch(q, callback) {
             workKey:         (typeof d.key === 'string') ? d.key : '',
             editionCount:    (typeof d.edition_count === 'number') ? d.edition_count : 0
           });
+          it = out[out.length - 1];
+          if (typeof tierOf === 'function' && it.workKey) {
+            it._ownTier = tierOf(q, it.title, it.subtitle, it.author);
+            if (OL_ASK_ALL || it._ownTier < 0 || it._ownTier > 1) { ask.push(it.workKey); it._asked = true; }
+          }
         }
-        finish(out, null);
+        if (!ask.length || done) { finish(out, null); return; }   // past the deadline already: ask nothing more
+        got = out;
+        olEnglishTitles(ask, olWords(q), function (map, err) {
+          var j, it, en, enTier, byAuthor;
+          if (done) { return; }   // the deadline came first: what was drawn stays as it was
+          if (err) { finish(out, null, true); return; }
+          for (j = 0; j < out.length; j++) {
+            it = out[j];
+            en = it._asked ? map['k:' + it.workKey] : null;   // only a work that was asked about
+            if (!en || olPlain(en.title) === olPlain(it.title)) { continue; }
+            // the English TITLE itself (with the author, not its subtitle): measured live 28 Nov, a 301-edition study-guide
+            // work whose English edition only had "Blindness by Jose Saramago" in its subtitle would otherwise be renamed and drawn first
+            enTier = tierOf(q, en.title, '', it.author);
+            // found by its author alone: neither title (nor its subtitle) holds the typed words
+            byAuthor = it._ownTier === 3 && tierOf(q, it.title, it.subtitle, '') < 0 && tierOf(q, en.title, '', '') < 0;
+            if (!((it._ownTier < 0 && enTier >= 0) || (byAuthor && olNotEnglish(it.title)))) {
+              it.enTitle = en.title;   // not shown, not saved: the shelf match only
+              continue;
+            }
+            it.origTitle = it.title;
+            it.title = en.title;
+            it.subtitle = en.subtitle;
+          }
+          finish(out, null);
+        });
       }, function () { finish([], { kind: 'parse', status: res.status }); });
     }, function () { finish([], { kind: 'network', status: 0 }); });
   } catch (e) { finish([], { kind: 'network', status: 0 }); }
@@ -3656,7 +3757,10 @@ function openLibraryEditions(workKey, callback) {
           isbn = (e.isbn_13 instanceof Array && e.isbn_13[0]) ? String(e.isbn_13[0]) : ((e.isbn_10 instanceof Array && e.isbn_10[0]) ? String(e.isbn_10[0]) : '');
           cov = (e.covers instanceof Array && typeof e.covers[0] === 'number' && e.covers[0] > 0) ? ('https://covers.openlibrary.org/b/id/' + e.covers[0] + '-M.jpg') : null;
           ed = { year: m[2], publisher: pub, pageCount: pc, isbn: isbn, coverUrl: cov,
-                 detail: pc ? (pc + ' pages') : ((typeof e.edition_name === 'string') ? e.edition_name : ''), at: i };
+                 detail: pc ? (pc + ' pages') : ((typeof e.edition_name === 'string') ? e.edition_name : ''), at: i,
+                 // B1 fix (H2): only an edition in another language is saved under its own title; an English
+                 // edition, or one with no language given, is saved under the row's title ('' here)
+                 title: (!eng && !none && typeof e.title === 'string') ? e.title.replace(/^\s+|\s+$/g, '') : '' };
           if (eng || none) { first.push(ed); } else { rest.push(ed); }
         }
         function newest(a, b) { return (+b.year - +a.year) || (a.at - b.at); }
@@ -3670,9 +3774,14 @@ function openLibraryEditions(workKey, callback) {
   } catch (e2) { finish([], { kind: 'network', status: 0 }); }
 }
 
-function findBooks(q, callback) {
+// B1: rank (optional), the rooms' order (views.js r2Rank): rank(q, items, late) returns the candidates
+// to show, best first. Open Library's all dropped asks Google Books; Google Books' all dropped is 'none'.
+// B1 fix: tierOf (optional, views.js r2TitleTier) goes on to openLibrarySearch, which decides by it which works
+// are asked about and which are shown under their English title.
+function findBooks(q, callback, rank, tierOf) {
   var done = false;
-  function finish(items, outcome) { if (done) { return; } done = true; if (typeof callback === 'function') { callback(items, outcome); } }
+  // B1: late (the third argument) is true when Open Library's English titles did not come in time
+  function finish(items, outcome, late) { if (done) { return; } done = true; if (typeof callback === 'function') { callback(items, outcome, !!late); } }
   q = (typeof q === 'string') ? q.replace(/^\s+|\s+$/g, '') : '';
   if (navigator.onLine === false) { finish([], 'offline'); return; }
   var d = q.replace(/[\s-]/g, '');
@@ -3690,8 +3799,9 @@ function findBooks(q, callback) {
     });
     return;
   }
-  openLibrarySearch(q, function (items, err) {
-    if (items && items.length) { finish(items, 'ok'); return; }
+  openLibrarySearch(q, function (items, err, late) {
+    if (items && items.length && typeof rank === 'function') { items = rank(q, items, !!late); }
+    if (items && items.length) { finish(items, 'ok', late); return; }
     var olNone = !err;   // Open Library answered and had nothing
     googleBooksSearch(q, function (gItems, gErr) {
       var out = [], i, vi, b;
@@ -3702,12 +3812,14 @@ function findBooks(q, callback) {
         if (!b.title) { continue; }
         b.workKey = '';
         b.editionCount = 0;
+        if (typeof b.subtitle !== 'string') { b.subtitle = (typeof vi.subtitle === 'string') ? vi.subtitle : ''; }   // B1
         out.push(b);
       }
+      if (out.length && typeof rank === 'function') { out = rank(q, out, false); }   // B1: no tier, not shown
       if (out.length) { finish(out, 'ok'); return; }
       finish([], (olNone || !gErr) ? 'none' : 'down');
     });
-  });
+  }, tierOf);
 }
 
 function resolveBook(query, callback) {

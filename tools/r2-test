@@ -1,6 +1,6 @@
 // tools/r2-test -- R2 (Find a book) unit harness. Runs the SHIPPED code: the lookup is cut out of
 // js/integrations.js by text and compiled here with fetch stubbed; the rest reads the source.
-//   F1  the CSS block    -- the kit's block is in components.css once, begin before end, 11,698 bytes, no hex
+//   F1  the CSS block    -- the block is in components.css once, begin before end, 18,050 bytes (B1), no hex
 //                           colour; the 16 px phone rule names Find a book's two kinds of field
 //   F2  the words        -- every string the prompt words (its fixed part, in its \u form) is in views.js;
 //                           "Searched on this phone" and "coming here next" are gone; the earlier Search
@@ -64,7 +64,7 @@ check('the begin marker, once', count(csrc, CB), 1);
 check('the end marker, once', count(csrc, CE), 1);
 check('  begin before end', csrc.indexOf(CB) < csrc.indexOf(CE), true);
 var cblk = csrc.slice(csrc.indexOf(CB), csrc.indexOf(CE) + CE.length + 1);
-check('  the block and its closing line feed are the kit\'s 11,698 bytes (ASCII: chars = bytes)', cblk.length, 11698);
+check('  the block and its closing line feed are B1\'s 18,050 bytes (was R2\'s 11,698; ASCII: chars = bytes)', cblk.length, 18050);
 check('  it ends the file', csrc.slice(csrc.length - cblk.length) === cblk, true);
 check('no hex colour in the block', /#[0-9A-Fa-f]{3,8}\b/.test(cblk), false);
 var rule16 = between(csrc, ':is(input:not([type="checkbox"])', '){font-size:16px !important}');
@@ -78,12 +78,15 @@ var W = [
   "'Find a book'", "'Find your first book'", "'Done'", "'Title, author or ISBN'", "'Find a book by title, author or ISBN'",
   "'Clear'", "'Scan a book'", "'Point the camera at its barcode or cover.'", "'Scan a shelf'", "'One photo adds a whole row of books.'",
   "'Type 3 letters or more.'", "'An ISBN has 10 or 13 digits. Keep typing.'", "' \\u00b7 '", "'ISBN '", "'Editions'",
-  "'On your shelf'", "'\\u00a0\\u00b7'", "'Undo'", "'Reading status'", "['reading', 'Reading'], ['will-read', 'Will read'], ['read', 'Have read']",
+  "'Added to your shelf'", "'Undo'", "'Reading status'", "['reading', 'Reading'], ['will-read', 'Will read'], ['read', 'Have read']",
+  "'Best matches'", "' already on your shelf'", "'Add by hand'", "'Optional'",
+  "'Type three letters or more. Books already on your shelf are marked, so nothing is added twice.'",
+  "'With an ISBN, Praxis finds the cover. Without one, the book gets a plain cover you can change later.'",
   "'On your shelf \\u00b7 '", "'Can\\u2019t find it? Add it by hand'", "'No book matches \\u201c' + q + '\\u201d'",
   "'Check the spelling or try the author\\u2019s name. You can also add it by hand.'", "'Check the number, or add the book by hand.'",
   "'Add it by hand'", "'You\\u2019re offline'", "'Finding a book needs a connection. You can still add one by hand.'", "'Try again'",
   "'The book lookup isn\\u2019t answering'", "'Try again in a minute, or add the book by hand.'",
-  "'Title'", "'Author'", "'ISBN, if you have it'", "'Add to shelf'", "'Back to search'",
+  "'Title'", "'Author'", "'ISBN'", "'Add to shelf'", "'Search'",
   "'Your shelf is empty. Each book you add shows up here.'", "'Find any book and add it to your shelf.'",
   "'Nothing on your shelf, in your notes or among your lenses matches \\u201c' + q + '\\u201d.'",
   "'Look for \\u201c' + q + '\\u201d in All books'", "'Searched on this device. The Journal is never searched.'",
@@ -110,9 +113,9 @@ check('no innerHTML between the R2 markers in views.js', count(vblk, 'innerHTML'
 check('no ES5+ syntax there', es(vblk), '');
 check('no innerHTML in the three lookup functions', count(iblk, 'innerHTML'), 0);
 check('no ES5+ syntax there', es(iblk), '');
-check('integrations.js defines openLibrarySearch, once', count(isrc, '\nfunction openLibrarySearch(q, callback) {'), 1);
+check('integrations.js defines openLibrarySearch, once (B1 fix: with its tierOf argument)', count(isrc, '\nfunction openLibrarySearch(q, callback, tierOf) {'), 1);
 check('integrations.js defines openLibraryEditions, once', count(isrc, '\nfunction openLibraryEditions(workKey, callback) {'), 1);
-check('integrations.js defines findBooks, once', count(isrc, '\nfunction findBooks(q, callback) {'), 1);
+check('integrations.js defines findBooks, once (B1 fix: with its rank and tierOf arguments)', count(isrc, '\nfunction findBooks(q, callback, rank, tierOf) {'), 1);
 // a second declaration of the same name silently wins over the first (it shipped once in this build: r2Hold)
 var fnames = vblk.match(/\nfunction [A-Za-z0-9_]+\(/g) || [], dup = [], fi, fn;
 for (fi = 0; fi < fnames.length; fi++) { fn = fnames[fi].slice(1); if (count(vsrc, '\n' + fn) + count(isrc, '\n' + fn) !== 1) { dup.push(fn.slice(9, -1)); } }
@@ -140,7 +143,7 @@ H.fetch = function () { return thenable(true, resp(200, { numFound: 3, docs: [
   { key: '/works/OL1W', title: '' } ] })); };
 X.search('teach to', cb);
 check('one GET', H.urls.length, 1);
-check('  to the search URL with the six fields and limit 10', H.urls[0], 'https://openlibrary.org/search.json?q=teach%20to&fields=key,title,author_name,first_publish_year,cover_i,edition_count&limit=10');
+check('  to the search URL with the seven fields and limit 40 (B1: subtitle added, 40 asked)', H.urls[0], 'https://openlibrary.org/search.json?q=teach%20to&fields=key,title,subtitle,author_name,first_publish_year,cover_i,edition_count&limit=40');
 check('  with a 6 s timer', H.timers.length === 1 && H.timers[0].ms === 6000, true);
 check('answered once, err null', calls === 1 && got.err === null, true);
 check('a doc with no title is skipped', got.items.length, 2);
@@ -176,11 +179,84 @@ H.timers[0].f();
 check('at 6 s: ([], err timeout)', calls === 1 && got.err.kind === 'timeout', true);
 
 // ------------------------------------------------------------------------------------------------
+WScript.Echo('\nF4b the English titles (B1)');
+var DOCS_FR = { numFound: 3, docs: [
+  { key: '/works/OL1870556W', title: 'Pedagogia do Oprimido', author_name: ['Paulo Freire'], edition_count: 19 },
+  { key: '/works/OL31677379W', title: 'Damn\u00e9s de la terre', author_name: ['Frantz Fanon'], edition_count: 84 },
+  { key: '/works/OL5W', title: 'Yearning', subtitle: 'race, gender, and cultural politics', author_name: ['bell hooks'], edition_count: 5 } ] };
+var DOCS_EN = { docs: [
+  { key: '/works/OL1870556W', editions: { docs: [{ title: 'Pedagogy of the Oppressed', language: ['eng', 'por'] }] } },
+  { key: '/works/OL31677379W', editions: { docs: [{ title: 'The wretched of the earth', subtitle: 'a study', language: ['eng'] }] } },
+  { key: '/works/OL5W', editions: { docs: [{ title: 'Skin again', language: ['eng'] }] } } ] };
+var late3 = null, held = null;
+function cb3(items, err, late) { calls++; got = { items: items, err: err }; late3 = late; }
+function isD(u) { return u.indexOf('key%3A(') !== -1; }
+function byUrl(dAnswer) { return function (u) { return isD(u) ? dAnswer(u) : thenable(true, resp(200, DOCS_FR)); }; }
+function names() { var o = [], i; for (i = 0; i < got.items.length; i++) { o.push(got.items[i].title + ' [' + got.items[i].origTitle + '] {' + got.items[i].subtitle + '}'); } return o.join(' / '); }
+// B1 fix: which works are asked about, and which are renamed, is decided by the tier function the rooms pass
+// (views.js r2TitleTier). TT imitates it for these fixtures: 0 the title starts with the words, 1 the title holds
+// every word, 3 every word is in the title, subtitle or author, -1 none.
+function TT(q, title, sub, author) {
+  function f(s) { return String(s || '').toLowerCase().replace(/[,.:;!?'"()\/-]+/g, ' ').replace(/\s+/g, ' ').replace(/^ | $/g, '').replace(/^(the|a|an) /, ''); }
+  var p = f(q), w = p.split(' '), t = f(title), all = t + ' ' + f(sub) + ' ' + f(author), i, inT = true, inA = true;
+  if (!p) { return -1; }
+  if (t.indexOf(p) === 0) { return 0; }
+  for (i = 0; i < w.length; i++) { if (t.indexOf(w[i]) === -1) { inT = false; } if (all.indexOf(w[i]) === -1) { inA = false; } }
+  if (inT) { return 1; }
+  return inA ? 3 : -1;
+}
+var DAMNES = DOCS_FR.docs[1].title;
+function names2() { var o = [], i, it; for (i = 0; i < got.items.length; i++) { it = got.items[i]; o.push(it.title + ' [' + it.origTitle + '] (' + (it.enTitle || '') + ')'); } return o.join(' / '); }
+function dOk() { return thenable(true, resp(200, DOCS_EN)); }
+reset(); H.fetch = byUrl(dOk);
+X.search('pedagogy of the oppressed', cb3, TT);
+check('two GETs: the search, then ONE for the English titles', H.urls.length, 2);
+check('  B1 fix: the second asks about every candidate the words do not find by its own title (here all three), carrying the typed words', H.urls[1],
+  'https://openlibrary.org/search.json?q=' + encodeURIComponent('key:("/works/OL1870556W" OR "/works/OL31677379W" OR "/works/OL5W") AND language:eng AND (pedagogy of the oppressed)') + '&fields=key,editions,editions.title,editions.subtitle,editions.language&lang=en&limit=3');
+check('  one 6 s timer for both', H.timers.length === 1 && H.timers[0].ms === 6000, true);
+check('  answered once, not late', calls + ' ' + late3 + ' ' + got.err, '1 false null');
+check('  B1 fix: renamed only where the words miss its own title and find the English one; the rest keep theirs, the English kept unseen', names2(),
+  'Pedagogy of the Oppressed [Pedagogia do Oprimido] () / ' + DAMNES + ' [] (The wretched of the earth) / Yearning [] (Skin again)');
+reset(); H.fetch = byUrl(dOk);
+X.search('pedagogia do oprimido', cb3, TT);
+check('B1 fix: typed in its own language, found by its own title: never renamed, and (OL_ASK_ALL false) not asked about', names2().split(' / ')[0] + ' | asked ' + (H.urls.length > 1 && decodeURIComponent(H.urls[1]).indexOf('OL1870556W') !== -1), 'Pedagogia do Oprimido [] () | asked false');
+reset(); H.fetch = byUrl(dOk);
+X.search('freire', cb3, TT);
+check('B1 fix: found by its author alone, a title that looks non-English is renamed', names2().split(' / ')[0], 'Pedagogy of the Oppressed [Pedagogia do Oprimido] ()');
+reset(); H.fetch = byUrl(dOk);
+X.search('hooks', cb3, TT);
+check('B1 fix: found by its author alone, a title that looks English keeps it, its English answer kept unseen', names2().split(' / ')[2], 'Yearning [] (Skin again)');
+// B1 fix: measured live 28 Nov ("blindness saramago"): a work whose English edition holds the words only in its SUBTITLE is not
+// renamed (a 301-edition study-guide work was renamed "Study Guide" and drawn first)
+reset(); H.fetch = function (u) { return isD(u) ? thenable(true, resp(200, { docs: [{ key: '/works/OL9W', editions: { docs: [{ title: 'Study Guide', subtitle: 'Blindness by Jose Saramago', language: ['eng'] }] } }] }))
+  : thenable(true, resp(200, { docs: [{ key: '/works/OL9W', title: 'Study Guide The Lucifer Effect by Philip G. Zimbardo', author_name: ['SuperSummary'], edition_count: 301 }] })); };
+X.search('blindness saramago', cb3, TT);
+check('B1 fix: the words only in the English edition\'s subtitle: not renamed, its English title kept unseen', names2(), 'Study Guide The Lucifer Effect by Philip G. Zimbardo [] (Study Guide)');
+// B1 fix (the red-team's FIX-2): and, or and not are left out of the words the second call carries (lowercase, Open Library
+// still reads them as operators: measured live, "to be or not to be" brought back no works)
+reset(); H.fetch = byUrl(dOk);
+X.search('To be, or NOT to be and more', cb3, TT);
+check('B1 fix: the second call\'s words leave out and / or / not', decodeURIComponent(H.urls[1]).split(' AND (')[1].split(')')[0], 'to be to be more');
+reset(); H.fetch = byUrl(function () { return thenable(true, resp(500, {})); });
+X.search('pedagogia', cb3, TT);
+check('the English-title call failing: the candidates with their own titles, late', [calls, late3, String(got.err), got.items[0].title].join(' | '), '1 | true | null | Pedagogia do Oprimido');
+reset(); H.fetch = byUrl(function () { return { then: function (a) { held = a; return thenable(true); } }; });
+X.search('pedagogia', cb3, TT);
+check('the English-title call not answered yet: nothing called back', calls, 0);
+H.timers[0].f();
+check('  at 6 s: the candidates with their own titles, late', [calls, late3, String(got.err), got.items.length, got.items[0].title].join(' | '), '1 | true | null | 3 | Pedagogia do Oprimido');
+held(resp(200, DOCS_EN));
+check('  its answer after the deadline changes nothing and calls back no more', [calls, got.items[0].title, got.items[0].origTitle].join(' | '), '1 | Pedagogia do Oprimido | ');
+reset(); H.fetch = function () { return thenable(true, resp(200, { docs: [{ key: '/works/OL5W', title: 'Yearning', edition_count: 5 }] })); };
+X.search('yearning', cb3);
+check('B1 fix: no tier function: one GET only, not late, nothing renamed', H.urls.length + ' ' + late3 + ' ' + got.items[0].title, '1 false Yearning');
+
+// ------------------------------------------------------------------------------------------------
 WScript.Echo('\nF5 openLibraryEditions');
 reset();
 H.fetch = function () { return thenable(true, resp(200, { size: 11, entries: [
   { publish_date: '2019', publishers: ['Paz e terra'], languages: [{ key: '/languages/por' }], number_of_pages: 253, isbn_13: ['9788577534425'], covers: [14573638] },
-  { publish_date: '1990', publishers: ['Continuum'], languages: [{ key: '/languages/eng' }, { key: '/languages/por' }], number_of_pages: 186, isbn_10: ['0826400477'], covers: [15223639] },
+  { publish_date: '1990', publishers: ['Continuum'], languages: [{ key: '/languages/eng' }, { key: '/languages/por' }], number_of_pages: 186, isbn_10: ['0826400477'], covers: [15223639], title: ' Pedagogy of the Oppressed ' },
   { publish_date: '1972', publishers: ['Penguin'], languages: [{ key: '/languages/eng' }], number_of_pages: 153, isbn_10: ['0140135537'] },
   { publish_date: '1971', languages: [{ key: '/languages/spa' }], number_of_pages: 250 },
   { publish_date: 'May 03, 2021', publishers: ['Capitan Swing'], languages: [], isbn_13: ['9788412281842'], edition_name: 'Second edition' },
@@ -202,7 +278,13 @@ var e0 = got.items[0], e1 = got.items[5];
 check('an edition: isbn_13, no pages: the edition name is its detail', e0.isbn + ' | ' + e0.pageCount + ' | ' + e0.detail + ' | ' + e0.coverUrl, '9788412281842 | null | Second edition | null');
 check('an edition: isbn_10, pages, a cover', e1.isbn + ' | ' + e1.pageCount + ' | ' + e1.detail + ' | ' + e1.coverUrl, '0826400477 | 186 | 186 pages | https://covers.openlibrary.org/b/id/15223639-M.jpg');
 check('a cover id of -1 is no cover', got.items[7].coverUrl, null);
-check('nothing extra on an edition', (function () { var k, n = 0; for (k in e0) { n++; } return n; })(), 6);
+check('nothing extra on an edition (B1: its own title is the seventh)', (function () { var k, n = 0; for (k in e0) { n++; } return n; })(), 7);
+check('B1 fix (H2): an English or unlabelled edition gives no title of its own (saved under the row\'s)', '[' + e1.title + '] [' + e0.title + ']', '[] []');
+reset(); H.fetch = function () { return thenable(true, resp(200, { size: 2, entries: [
+  { publish_date: '2000', publishers: ['Continuum'], languages: [{ key: '/languages/eng' }], title: 'Pedagogy of the Oppressed: 30th Anniversary Edition' },
+  { publish_date: '1961', publishers: ['Maspero'], languages: [{ key: '/languages/fre' }], title: ' Les damnes de la terre ' } ] })); };
+X.editions('/works/OL2W', cb);
+check('B1 fix (H2): an edition in another language keeps its own title, trimmed; the English one does not', '[' + got.items[0].title + '] [' + got.items[1].title + ']', '[] [Les damnes de la terre]');
 reset(); H.fetch = function () { return thenable(true, resp(200, { size: 0, entries: [] })); };
 X.editions('/works/OL1W', cb);
 check('no editions: ([], null)', got.items.length === 0 && got.err === null, true);
@@ -261,6 +343,30 @@ check('offline: offline, and nothing is asked', got.outcome + ' ' + H.urls.lengt
 reset(); NAV.onLine = false;
 X.find('9781501314131', cbf);
 check('offline with an ISBN: offline, nothing asked', got.outcome + ' ' + H.rbCalls.length, 'offline 0');
+// B1: findBooks(q, cb, rank) -- the ranker the rooms pass keeps or drops candidates; Open Library's all dropped asks
+// Google Books; Google Books' all dropped is a no-match. Here the ranker keeps a title holding the words.
+var rankLate = [];
+function rk(q, items, late) { var o = [], i; rankLate.push(late); for (i = 0; i < items.length; i++) { if (items[i].title.toLowerCase().indexOf(q) !== -1) { o.push(items[i]); } } return o; }
+function fbr(q, ol, gb) { reset(); rankLate = []; H.fetch = ol; H.gb = gb; X.find(q, cbf, rk); return got; }
+fbr('teach', olOk, gbOk);
+check('B1 ranked: an Open Library candidate kept: ok, Google Books not asked, the ranker told it was not late', got.outcome + ' ' + H.gbCalls + ' ' + got.items.length + ' ' + rankLate.join(','), 'ok 0 1 false');
+fbr('community', olOk, gbOk);
+check('B1 ranked: every Open Library candidate dropped: Google Books asked, its kept one shown', got.outcome + ' ' + H.gbCalls + ' ' + got.items[0].title, 'ok 1 Teaching Community');
+fbr('zzz', olOk, gbOk);
+check('B1 ranked: both dropped: none (No book matches)', got.outcome + ' ' + got.items.length, 'none 0');
+fbr('zzz', olOk, gbFail);
+check('B1 ranked: Open Library answered but all dropped, Google Books failing: none', got.outcome, 'none');
+fbr('zzz', olFail, gbFail);
+check('B1 ranked: both could not ask: down', got.outcome, 'down');
+// the red-team's FIX 3: findBooks says when the English titles came late, so the room does not keep that answer
+var lateSeen = null;
+reset(); rankLate = []; H.gb = gbOk;
+H.fetch = function (u) { return isD(u) ? thenable(true, resp(500, {})) : thenable(true, resp(200, DOCS_FR)); };
+X.find('pedagogia', function (items, outcome, late) { calls++; got = { items: items, outcome: outcome }; lateSeen = late; }, rk, TT);   // B1 fix: with the tier function, so the second call is made
+check('B1 the English-title call failing: ok, the ranker and the caller both told late', [got.outcome, rankLate.join(','), lateSeen].join(' | '), 'ok | true | true');
+reset(); H.fetch = olOk; H.gb = gbOk;
+X.find('teach', function (items, outcome, late) { calls++; got = { items: items, outcome: outcome }; lateSeen = late; }, rk);
+check('B1 in time: the caller told not late', lateSeen, false);
 
 WScript.Echo('\n' + (total - failures) + '/' + total + ' passed');
 WScript.Quit(failures ? 1 : 0);

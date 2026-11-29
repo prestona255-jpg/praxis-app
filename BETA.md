@@ -6,6 +6,7 @@ Order after R1 re-ruled 2026-11-25 (main at f6fe2c4, v3.342): the book page, the
 Order after R3 re-ruled 2026-11-26 (main at 93fe836, v3.343): LC2 (the sky), then Find a book.
 LC2-b ruled 2026-11-26 from the LC2 phone check (main at f6dc239, v3.344): the sky to the top on a phone's Home, then Find a book.
 Find a book (R2) built 2026-11-26 on f95eb93 (v3.346); next in the order: the remaining rooms (R4, R5).
+Ruled 2026-11-27 from Preston's phone walk of R2 (seven faults; the design kit of 27 Nov, "all looks good, good to build out"): B1 Find a book redrawn and fixed, then B2 the Shelf head, then B3 book details and Remove, before the remaining rooms.
 
 This page leads on three things: the first beta's SCOPE, the BUILD ORDER, and the
 OPEN BLOCKERS. Where BOARD.md, docs/studio/sequence.md, docs/launch-runway.md,
@@ -66,6 +67,7 @@ the demo page last. Every row finishes before the first invite.
 | LC2 | rooms | The blue sky and sunset burst (r88, r89, r90), its own build after the book page and before Find a book (ruled 26 Nov 2026); js/hand.js unlocked for it only | small | pushed f6dc239, live as praxis-v3.344, Checks 37 of 37; Preston's phone check 26 Nov: Home good, its brown top strip ruled into LC2-b |
 | LC2-b | rooms | The sky to the top on a phone's Home: no gap, the sky under a see-through praxis bar, the status strip the sky's blue while the sky is under it (ruled 26 Nov 2026 from the LC2 phone check; sky only, Home only, phones only) | small | built 26 Nov, v3.345 |
 | R2 | rooms | Find a book: a search field replaces the Add a book form (NEW, ruled 23 Nov; after the book page, re-ruled 25 Nov; after LC2 and LC2-b, re-ruled 26 Nov); carries R1's residuals R-1, C-1, C-2 | small | built 26 Nov, v3.346 (picker built: 0.6 passed 7 of 7); closes R-1, R-2, C-1, C-2 |
+| B1 | rooms | Find a book, redrawn and fixed (ruled 27 Nov 2026 from the R2 phone walk; kit frames 2 to 5): best title match first, one row per book, a translated book under its English title (one more Open Library call), the edition's own title, Google Books held to the same order, no guessed cover by hand, the by-hand form in view, the editions inside the row's card, a sheet on a phone with books on the shelf | small | built 27 Nov on 0f592b4, fixed 28 Nov (English titles, editions, author first; rulings H1-H3, P14), v3.347, not committed; rig r2 142 of 142 |
 | R4 | rooms | Notebook and a note (L4b-3c); Undo for a deleted note (BR-13) | small | patch to be cut fresh |
 | R5 | rooms | You, Settings, Your data, What Yumi sees, About (L4b-3e, two builds); the lasting not-synced line and the Export words (BR-30) | small | patch to be cut fresh |
 | F2 | features | Deeper Yumi, her complexity and character (ruled in 23 Nov; built after the rooms (re-ruled 25 Nov); D2 still lands before any invite) | sized at its pre-flight | in design, its own chat |

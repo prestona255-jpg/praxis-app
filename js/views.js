@@ -2257,6 +2257,12 @@ function r1SearchRender(host, uid) {
 // Shelf, Search and Capture are as they were before R2. Nothing typed, found or
 // cached is stored: it lives in memory for one visit.
 // Every word from a lookup goes in by textContent or setAttribute, never as markup.
+// B1 (v3.347, BETA.md row B1; docs/checkpoints/b1.md; the design kit of 27 Nov, frames 2 to 5):
+// the order (r2Rank), one row per book, a work shown and saved under its English title, the
+// edition's own title, Google Books held to the same order, no guessed cover by hand, the
+// by-hand form in view, the editions inside the row's card, and on a phone with books on the
+// shelf the panel as a sheet (.is-sheet; the page behind locked by CSS, not by a style the
+// Shelf's redraw clears). Saves, deletes and the status write are unchanged.
 // =====================================================================
 var R2_SVGNS = 'http://www.w3.org/2000/svg';
 var R2_ICON = {
@@ -2266,7 +2272,9 @@ var R2_ICON = {
   check: [['path', { d: 'M5 12.5l4.5 4.5L19 7.5' }]],
   chev:  [['path', { d: 'M9 6l6 6-6 6' }]],
   bar:   [['path', { d: 'M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3' }], ['path', { d: 'M7 8v8M10 8v8M13 8v8M17 8v8' }]],
-  shelf: [['path', { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z' }]]
+  shelf: [['path', { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z' }]],
+  cplus: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M12 8v8M8 12h8' }]],
+  back:  [['path', { d: 'M15 6l-6 6 6 6' }]]
 };
 var R2_ST = [['reading', 'Reading'], ['will-read', 'Will read'], ['read', 'Have read']];
 var r2Shelf = null;    // the Shelf's panel: one visit (its words, its answers, what it added)
@@ -2345,42 +2353,43 @@ function r2Go(icon) { var g = lxEl('span', 'fb-go'); g.setAttribute('aria-hidden
 function r2NewCtx(room, uid) {
   return { room: room, uid: uid, el: null, inp: null, x: null, body: null, h: null, head: null, done: null,
            cache: {}, flight: {}, curKey: '', timer: null, list: null, adds: [], created: {}, openItem: null,
-           first: false, alive: true, onOpen: null, onChange: null, setQ: null };
+           first: false, alive: true, onOpen: null, onChange: null, setQ: null,
+           scroll: null, sum: null, hand: false, inline: false };   // B1: the sheet's scroller, the count line, the by-hand step, a visit begun on an empty shelf
 }
-function r2Clear(ctx) { ctx.body.textContent = ''; ctx.list = null; r2Shape(ctx); }
+function r2Clear(ctx) { ctx.body.textContent = ''; ctx.list = null; ctx.sum = null; r2Shape(ctx); }
 function r2Put(ctx, node) { ctx.body.appendChild(node); r2Shape(ctx); }
 // The panel's results holder adds no box of its own (as in the drawing): its pieces sit in the panel's column.
 function r2Shape(ctx) { if (ctx.room === 'shelf') { ctx.body.style.display = ctx.body.firstChild ? 'contents' : 'none'; } }
 function r2Line(ctx, text) { r2Clear(ctx); r2Put(ctx, lxEl('p', 'fb-line', text)); }
 function r2Hold(ctx, node) { return !!(node && ctx.body && ctx.body.contains(node)); }
 
-// The two scan doors, as rows that say what each does.
+// The two scan doors, as two tiles side by side that say what each does (B1, frame 2).
 function r2Way(icon, name, line, route) {
-  var row = lxEl('div', 'fb-row is-way'), ic = lxEl('span', 'fb-ico'), tx = lxEl('span', 'fb-tx');
+  var tile = lxEl('div', 'fb-way'), ic = lxEl('span', 'fb-ico'), tx = lxEl('span', 'fb-tx');
   ic.setAttribute('aria-hidden', 'true');
   ic.appendChild(r2Svg(icon));
-  row.appendChild(ic);
+  tile.appendChild(ic);
   tx.appendChild(lxEl('b', '', name));
   tx.appendChild(lxEl('small', '', line));
-  row.appendChild(tx);
-  row.appendChild(r2Go('chev'));
+  tile.appendChild(tx);
   var hit = lxBtn('fb-hit', '', function () { location.hash = route; });
   hit.setAttribute('aria-label', name);
-  row.appendChild(hit);
-  return row;
+  tile.appendChild(hit);
+  return tile;
 }
 function r2Ways() {
-  var l = lxEl('div', 'fb-list');
+  var l = lxEl('div', 'fb-ways');
   l.appendChild(r2Way('bar', 'Scan a book', 'Point the camera at its barcode or cover.', '#scan'));
   l.appendChild(r2Way('shelf', 'Scan a shelf', 'One photo adds a whole row of books.', '#scan/shelf'));
   return l;
 }
-// Nothing typed: (on Search, the line,) the two scan rows, and every book added in this visit.
+// Nothing typed: (on Search, the line,) the two scan tiles, the line under them, and every book added in this visit.
 function r2Idle(ctx) {
   var i, l = null;
   r2Clear(ctx);
   if (ctx.room === 'search') { r2Put(ctx, lxEl('p', 'fb-line', 'Find any book and add it to your shelf.')); }
   r2Put(ctx, r2Ways());
+  r2Put(ctx, lxEl('p', 'fb-line', 'Type three letters or more. Books already on your shelf are marked, so nothing is added twice.'));
   for (i = 0; i < ctx.adds.length; i++) {
     if (!l) { l = lxEl('div', 'fb-list'); }
     l.appendChild(r2Row(ctx, ctx.adds[i]));
@@ -2415,13 +2424,76 @@ function r2Run(ctx, q, retry) {
   if (!retry && r2Hold(ctx, ctx.list)) { ctx.list.className = 'fb-list is-stale'; } else { r2Wait(ctx); }
   if (ctx.flight['k:' + key]) { return; }   // already asked: its answer draws when it lands
   ctx.flight['k:' + key] = true;
-  findBooks(q, function (items, outcome) {
+  findBooks(q, function (items, outcome, late) {
     delete ctx.flight['k:' + key];
-    var entry = { items: (items instanceof Array) ? items.slice(0, 10) : [], outcome: outcome, isbn: r2Isbn(q) };
-    if (outcome === 'ok' || outcome === 'none') { ctx.cache['k:' + key] = entry; }
+    // B1: every ranked candidate is kept; r2Show draws ten rows, a book on the shelf once
+    var entry = { items: (items instanceof Array) ? items.slice(0) : [], outcome: outcome, isbn: r2Isbn(q) };
+    // an answer whose English titles came late is drawn but not kept: the same words ask again
+    if ((outcome === 'ok' || outcome === 'none') && !late) { ctx.cache['k:' + key] = entry; }
     if (!ctx.alive || ctx.curKey !== key) { return; }   // an older answer, or a visit that has ended
     r2Show(ctx, r2Trim(ctx.inp.value) || q, entry);
-  });
+  }, r2Rank, r2TitleTier);
+}
+// B1 fix (H1): how the typed words find ONE title -- the same tiers as r2Tier, for that title alone (with its
+// subtitle and the author). integrations.js openLibrarySearch asks it which works to ask about and which to
+// show under their English title. -1: the words do not find that title.
+function r2TitleTier(q, title, subtitle, author) {
+  var phrase = r2Bare(q);
+  return r2Tier({ title: title, origTitle: '', subtitle: subtitle || '', author: author || '' }, r1Words(phrase), phrase);
+}
+// ---------------------------------------------------------------- B1: THE ORDER
+// SPEC B1 Behaviour 2, 3 and 5. The words and every candidate are folded as Search folds them
+// (r1Fold: case, accents); a leading The, A or An is skipped. Tiers, best first:
+//   0 the title starts with the typed words; 1 the title holds every word;
+//   2 the subtitle holds every word the title does not; 3 every word is in the title, subtitle or
+//   author (so an author alone, and an author with a title word, both land here).
+// A work shown under its English title is tiered by its own title too, so the words of either find it.
+// Within a tier: more editions first, then the lookup's order. Two candidates with the same folded title
+// and first author are one (the one with more editions kept). No tier: not shown -- except that when the
+// English titles came late (late), Open Library's candidates in no tier follow the rest, in its order.
+// B1 fix (P14, Preston's ruling of 28 Nov): an AUTHOR MATCH (the first-listed author, folded as the titles are and a leading
+// The, A or An skipped, holds every typed word) ranks in the top group with tier 0, so typing only an author's name shows that
+// author's own books first. It is drawn as tier 0 (no subtitle line). Nothing else in the order changes.
+function r2Bare(s) { return r1Fold(s).replace(/^(the|a|an) /, ''); }
+function r2Tier(item, words, phrase) {
+  var t = r2Bare(item.title), o = item.origTitle ? r2Bare(item.origTitle) : '', sub = r1Fold(item.subtitle || ''), rest = [], i;
+  if (!words.length) { return -1; }
+  if (phrase && (t.indexOf(phrase) === 0 || (o && o.indexOf(phrase) === 0))) { return 0; }
+  if (r1Has(t, words) || (o && r1Has(o, words))) { return 1; }
+  for (i = 0; i < words.length; i++) { if (t.indexOf(words[i]) === -1) { rest.push(words[i]); } }
+  if (sub && rest.length && r1Has(sub, rest)) { return 2; }
+  if (r1Has(t + ' ' + o + ' ' + sub + ' ' + r1Fold(item.author || ''), words)) { return 3; }
+  return -1;
+}
+function r2Rank(q, items, late) {
+  // the words are the typed words with a leading The, A or An skipped, as the titles are ("the trial kafka")
+  var phrase = r2Bare(q), words = r1Words(phrase), keep = {}, list = [], loose = [], tiers = [[], [], [], []], out = [], i, j, it, k, was, n;
+  for (i = 0; i < items.length; i++) {
+    it = items[i];
+    if (!it || typeof it.title !== 'string' || !it.title) { continue; }
+    k = 'k:' + r2Bare(it.title) + '|' + r1Fold(String(it.author || '').split(/[,;]/)[0]);
+    was = keep[k];
+    if (was !== undefined) {
+      if ((it.editionCount || 0) > (list[was].it.editionCount || 0)) { list[was] = { it: it, at: list[was].at }; }
+      continue;
+    }
+    keep[k] = list.length;
+    list.push({ it: it, at: i });
+  }
+  for (i = 0; i < list.length; i++) {
+    n = r2Tier(list[i].it, words, phrase);
+    // an author match: the FIRST-listed author only, the one the one-row-per-book key uses (ruled 28 Nov)
+    if (n !== 0 && words.length && r1Has(r2Bare(String(list[i].it.author || '').split(/[,;]/)[0]), words)) { n = 0; }
+    list[i].it._tier = n;
+    if (n >= 0) { tiers[n].push(list[i]); } else if (late) { loose.push(list[i]); }
+  }
+  function better(a, b) { return ((b.it.editionCount || 0) - (a.it.editionCount || 0)) || (a.at - b.at); }
+  for (i = 0; i < tiers.length; i++) {
+    tiers[i].sort(better);
+    for (j = 0; j < tiers[i].length; j++) { out.push(tiers[i][j].it); }
+  }
+  for (i = 0; i < loose.length; i++) { out.push(loose[i].it); }
+  return out;
 }
 // Three placeholder rows while the first answer is on its way.
 function r2Wait(ctx) {
@@ -2443,16 +2515,27 @@ function r2Wait(ctx) {
   r2Put(ctx, l);
 }
 function r2Show(ctx, q, entry) {
-  var i, l;
+  var i, l, n = 0, own, seen = {}, it, sum;
   r2Clear(ctx);
   if (entry.outcome === 'ok' && entry.items.length) {
     l = lxEl('div', 'fb-list');
-    for (i = 0; i < entry.items.length && i < 10; i++) {
-      entry.items[i]._byIsbn = !!entry.isbn;
-      l.appendChild(r2Row(ctx, entry.items[i]));
+    // B1: ten rows at most; two candidates that are one book on the shelf draw one owned row
+    for (i = 0; i < entry.items.length && n < 10; i++) {
+      it = entry.items[i];
+      it._byIsbn = !!entry.isbn;
+      own = (it._id && ctx.created[it._id] && state.books && state.books[it._id]) ? null : r2Owned(ctx.uid, it);   // as r2Row decides it
+      if (own) { if (seen['o:' + own] === true) { continue; } seen['o:' + own] = true; }
+      l.appendChild(r2Row(ctx, it));
+      n = n + 1;
     }
     ctx.list = l;
+    sum = lxEl('div', 'fb-sum');
+    sum.appendChild(lxEl('h3', '', 'Best matches'));
+    sum.appendChild(lxEl('span', ''));
+    ctx.sum = sum;
+    r2Put(ctx, sum);
     r2Put(ctx, l);
+    r2SumPaint(ctx);
     r2Put(ctx, lxBtn('fb-hand', 'Can\u2019t find it? Add it by hand', function () { r2Hand(ctx); }));
     return;
   }
@@ -2470,6 +2553,12 @@ function r2Show(ctx, q, entry) {
     entry.isbn ? 'Check the number, or add the book by hand.' : 'Check the spelling or try the author\u2019s name. You can also add it by hand.',
     [r2HandBtn(ctx, true)]));
 }
+// "N already on your shelf", on the right of "Best matches", while any row is a book already there.
+function r2SumPaint(ctx) {
+  var k = (ctx.sum && ctx.list) ? ctx.list.querySelectorAll('.fb-row.is-owned').length : 0;
+  if (!ctx.sum) { return; }
+  ctx.sum.lastChild.textContent = k ? (k + ' already on your shelf') : '';
+}
 function r2Card(title, text, btns) {
   var n = lxEl('div', 'fb-note'), w = lxEl('div', 'fb-btns'), i;
   n.setAttribute('role', 'status');
@@ -2486,13 +2575,44 @@ function r2RetryBtn(ctx) {
 
 // ---------------------------------------------------------------- A ROW
 // The book this item already is on the shelf (an exact match, or the same title and author), or null.
+// B1 (SPEC Behaviour 4): by its shown title, and by its own title when it is shown under another (the
+// English one, or an edition's); the same two checks for each title.
 function r2Owned(uid, item) {
-  var m;
+  // B1 fix (amendment 1): and by the English title the lookup kept unseen for a work it did not rename (enTitle)
+  var m, ts = [item.title, item.origTitle || '', item._alt || '', item.enTitle || ''], i, id;
   if (!uid) { return null; }
   if (item._own && state.books && state.books[item._own]) { return item._own; }
-  m = findShelfMatch(uid, { title: item.title, author: item.author || '', isbn: item.isbn || '' });
-  if (m && m.tier === 'exact') { return m.id; }
-  return findShelfBookByIdentity(uid, item.title, item.author || '');
+  for (i = 0; i < ts.length; i++) {
+    if (!ts[i] || (i > 0 && ts[i] === item.title)) { continue; }
+    m = findShelfMatch(uid, { title: ts[i], author: item.author || '', isbn: item.isbn || '' });
+    if (m && m.tier === 'exact') { return m.id; }
+    id = findShelfBookByIdentity(uid, ts[i], item.author || '');
+    if (id) { return id; }
+  }
+  return null;
+}
+// B1 (frame 4): a subtitle the words matched, its matched words marked -- built from text nodes only.
+function r2Sub(text, q) {
+  var line = lxEl('span', 'fb-sub'), low = text.toLowerCase(), words = r2Trim(q).toLowerCase().split(/\s+/), marks = [], i, j, a, b, at = 0;
+  for (i = 0; i < words.length; i++) {
+    if (!words[i]) { continue; }
+    a = low.indexOf(words[i]);
+    while (a !== -1) {
+      b = a + words[i].length;
+      while (b < low.length && /[a-z0-9\u00c0-\u024f]/.test(low.charAt(b))) { b = b + 1; }   // to the end of the word
+      marks.push([a, b]);
+      a = low.indexOf(words[i], b);
+    }
+  }
+  marks.sort(function (x, y) { return x[0] - y[0]; });
+  for (j = 0; j < marks.length; j++) {
+    if (marks[j][0] < at) { continue; }
+    if (marks[j][0] > at) { line.appendChild(document.createTextNode(text.substring(at, marks[j][0]))); }
+    line.appendChild(lxEl('mark', '', text.substring(marks[j][0], marks[j][1])));
+    at = marks[j][1];
+  }
+  if (at < text.length) { line.appendChild(document.createTextNode(text.substring(at))); }
+  return line;
 }
 function r2Row(ctx, item) {
   var added = !!(item._id && ctx.created[item._id] && state.books && state.books[item._id]);
@@ -2504,12 +2624,12 @@ function r2Row(ctx, item) {
   item._row = row;
   row.appendChild(r2Cover(item));
   tx.appendChild(lxEl('b', '', item.title));
+  // B1: when the words matched the subtitle and not the title, the subtitle shows, its words marked
+  if (item._tier === 2 && item.subtitle && ctx.inp) { tx.appendChild(r2Sub(item.subtitle, ctx.inp.value)); }
   tx.appendChild(lxEl('small', '', meta));
   if (added) {
-    var on = lxEl('span', 'fb-on'), dot = lxEl('span', '', '\u00a0\u00b7');
-    on.appendChild(document.createTextNode('On your shelf'));
-    dot.setAttribute('aria-hidden', 'true');
-    on.appendChild(dot);
+    var on = lxEl('span', 'fb-on');
+    on.appendChild(document.createTextNode('Added to your shelf'));
     on.appendChild(lxBtn('fb-undo', 'Undo', function () { r2Undo(ctx, item); }));
     tx.appendChild(on);
     row.appendChild(tx);
@@ -2520,7 +2640,7 @@ function r2Row(ctx, item) {
   if (ownId) {
     tx.appendChild(lxEl('span', 'fb-on', 'On your shelf \u00b7 ' + r2StLabel(state.books[ownId].status)));
     row.appendChild(tx);
-    row.appendChild(r2Go('chev'));
+    row.appendChild(r2Go('check'));
     var open = lxBtn('fb-hit', '', function () { r2OpenBook(ctx, ownId); });
     open.setAttribute('aria-label', 'Open ' + item.title + ', already on your shelf');
     row.appendChild(open);
@@ -2548,6 +2668,7 @@ function r2Swap(ctx, item) {
   if (!old || !old.parentNode) { return; }
   n = r2Row(ctx, item);
   old.parentNode.replaceChild(n, old);
+  r2SumPaint(ctx);   // B1: a row that turned into a book already on the shelf is counted
   if (had) { b = n.querySelector('button'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } }
 }
 function r2Seg(ctx, id) {
@@ -2608,12 +2729,12 @@ function r2EdList(ctx, item) {
   var l = lxEl('div', 'fb-edl'), i;
   for (i = 0; i < item._eds.length; i++) {
     (function (ed) {
+      // B1 (frame 4): one line per edition inside the row's card -- year and publisher, a second line, a plus
       var row = lxEl('div', 'fb-ed'), tx = lxEl('span', 'fb-tx');
-      row.appendChild(r2Cover({ title: item.title, coverUrl: ed.coverUrl || item.coverUrl, coverCandidates: [] }));
       tx.appendChild(lxEl('b', '', ed.year + ' \u00b7 ' + ed.publisher));
       tx.appendChild(lxEl('small', '', ed.detail || ''));
       row.appendChild(tx);
-      row.appendChild(r2Go('plus'));
+      row.appendChild(r2Go('cplus'));
       var plus = lxBtn('fb-hit', '', function () { r2Add(ctx, item, ed); });
       plus.setAttribute('aria-label', 'Add the ' + ed.year + ' ' + ed.publisher + ' edition of ' + item.title);
       row.appendChild(plus);
@@ -2632,10 +2753,12 @@ function r2Save(ctx, item, ed, status) {
   if (!me || me.uid !== uid) { return null; }   // a visit belongs to one reader; scanCommitBook saves for the signed-in one
   cov = ed ? (ed.coverUrl || (ed.isbn ? null : item.coverUrl)) : item.coverUrl;
   if (!r2CoverOk(cov)) { cov = null; }
-  spec = { title: item.title, author: item.author || '', isbn: ed ? (ed.isbn || '') : (item.isbn || ''),
+  // B1: an edition picked is saved under that edition's own title, when it has one
+  spec = { title: (ed && ed.title) ? ed.title : item.title, author: item.author || '', isbn: ed ? (ed.isbn || '') : (item.isbn || ''),
            coverUrl: cov, coverCandidates: ed ? (cov ? [cov] : []) : r2Covers(item), status: status || 'will-read' };
   if (!spec.coverUrl && spec.coverCandidates.length) { spec.coverUrl = spec.coverCandidates[0]; }
-  var ownId = r2Owned(uid, ed ? { title: spec.title, author: spec.author, isbn: spec.isbn } : item);
+  // never added twice: under the title it is saved as, the row's title, or the work's own (B1)
+  var ownId = r2Owned(uid, ed ? { title: spec.title, author: spec.author, isbn: spec.isbn, origTitle: item.title, _alt: item.origTitle || '', enTitle: item.enTitle || '' } : item);
   if (ownId) { item._own = ownId; return ownId; }   // never added twice
   id = scanCommitBook(spec, null, out);
   if (!id) { return null; }
@@ -2655,8 +2778,9 @@ function r2Save(ctx, item, ed, status) {
   // added as Have read (the by-hand form): stamp finishedAt, as the book page and r2SetStatus do the first time a book goes 'read'
   if (b.status === 'read' && !b.finishedAt) { b.finishedAt = Date.now(); ch = true; }
   if (ch) { markBookPending(uid, id); markBooksDirty(); saveState(); }
-  // no cover: ask by title and author, as the typed Add a book does (scanCommitBook already asks by ISBN)
-  if (!spec.coverUrl && !spec.isbn && typeof fetchAndApplyCoverByTitle === 'function') {
+  // no cover: ask by title and author, as the typed Add a book does (scanCommitBook already asks by ISBN).
+  // B1 (SPEC Behaviour 6): never for a book added by hand -- with no ISBN it keeps a plain cover.
+  if (!spec.coverUrl && !spec.isbn && !item._hand && typeof fetchAndApplyCoverByTitle === 'function') {
     fetchAndApplyCoverByTitle(id, spec.title, spec.author, function () { r2Behind(ctx); });
   }
   r2AddsPush(ctx, item);
@@ -2694,29 +2818,43 @@ function r2Undo(ctx, item) {
 }
 
 // ---------------------------------------------------------------- BY HAND
+// B1 (frame 5): its own step -- a "Search" link back, the heading, Title, Author and ISBN as three rows of
+// one card with the label on the left, the status buttons, the cover note, one full-width Add to shelf.
+// It opens IN VIEW: the sheet (or the page) goes to its top and the cursor is in Title.
 function r2Hand(ctx) {
   var prefill = r2Trim(ctx.inp.value), isIsbn = /^[0-9\s-]{9,}[Xx]?$/.test(prefill), pick = 'will-read', i;
   if (ctx.timer) { clearTimeout(ctx.timer); ctx.timer = null; }
   ctx.curKey = '';
   r2Clear(ctx);
+  r2HandMode(ctx, true);
   var form = lxEl('form', 'fb-form');
   form.id = 'fb-form';
   form.setAttribute('novalidate', 'novalidate');
-  function field(id, label, val, numeric) {
-    var l = lxEl('label', 'fb-lab', label), f = lxEl('input', 'fb-in');
+  var back = lxBtn('fb-back', '', function () { r2HandMode(ctx, false); r2Input(ctx, true); try { ctx.inp.focus({ preventScroll: true }); } catch (e) { ctx.inp.focus(); } });
+  back.appendChild(r2Svg('back'));
+  back.appendChild(document.createTextNode('Search'));
+  form.appendChild(back);
+  form.appendChild(lxEl('h2', 'fb-h', 'Add by hand'));
+  var card = lxEl('div', 'fb-hcard');
+  function field(id, label, val, numeric, hint) {
+    var l = lxEl('label', 'fb-hrow'), f = lxEl('input', 'fb-in');
     l.setAttribute('for', id);
+    l.appendChild(lxEl('span', '', label));
     f.id = id;
     f.setAttribute('type', 'text');
     f.setAttribute('autocomplete', 'off');
     if (numeric) { f.setAttribute('inputmode', 'numeric'); }
+    if (hint) { f.setAttribute('placeholder', hint); }
     f.value = val;
     l.appendChild(f);
-    form.appendChild(l);
+    card.appendChild(l);
     return f;
   }
-  var t = field('fb-ht', 'Title', isIsbn ? '' : prefill, false);
-  var a = field('fb-ha', 'Author', '', false);
-  var n = field('fb-hi', 'ISBN, if you have it', isIsbn ? prefill : '', true);
+  var t = field('fb-ht', 'Title', isIsbn ? '' : prefill, false, '');
+  var a = field('fb-ha', 'Author', '', false, '');
+  var n = field('fb-hi', 'ISBN', isIsbn ? prefill : '', true, 'Optional');
+  form.appendChild(card);
+  form.appendChild(lxEl('div', 'fb-hlab', 'Reading status'));
   var seg = lxEl('div', 'fb-seg');
   seg.id = 'fb-hs';
   seg.setAttribute('role', 'group');
@@ -2733,14 +2871,16 @@ function r2Hand(ctx) {
     })(R2_ST[i][0], R2_ST[i][1]);
   }
   form.appendChild(seg);
-  var btns = lxEl('div', 'fb-btns'), save = lxEl('button', 'fb-btn is-main', 'Add to shelf');
-  btns.style.marginTop = '0';   // as the drawing's handForm
+  var note = lxEl('div', 'fb-cnote'), tile = lxEl('span');
+  r2Tile(tile, t.value);
+  note.appendChild(tile);
+  note.appendChild(lxEl('p', '', 'With an ISBN, Praxis finds the cover. Without one, the book gets a plain cover you can change later.'));
+  form.appendChild(note);
+  var save = lxEl('button', 'fb-btn is-main is-wide', 'Add to shelf');
   save.type = 'submit';
   save.id = 'fb-hsave';
-  btns.appendChild(save);
-  btns.appendChild(lxBtn('fb-btn', 'Back to search', function () { r2Input(ctx, true); try { ctx.inp.focus({ preventScroll: true }); } catch (e) { ctx.inp.focus(); } }));
-  form.appendChild(btns);
-  function ok() { save.disabled = !r2Trim(t.value); }   // no book is ever saved without a title
+  form.appendChild(save);
+  function ok() { save.disabled = !r2Trim(t.value); r2Tile(tile, t.value); }   // no book is ever saved without a title
   t.addEventListener('input', ok);
   n.addEventListener('input', ok);
   ok();
@@ -2748,27 +2888,38 @@ function r2Hand(ctx) {
     ev.preventDefault();
     if (save.disabled || !r2Trim(t.value)) { return; }
     var item = { title: r2Trim(t.value), author: r2Trim(a.value), year: null, isbn: r2Trim(n.value).replace(/[\s-]/g, '').toUpperCase(),
-                 coverUrl: null, coverCandidates: [], publisher: '', pageCount: null, description: '', rawCategories: [], workKey: '', editionCount: 0 };
+                 coverUrl: null, coverCandidates: [], publisher: '', pageCount: null, description: '', rawCategories: [], workKey: '', editionCount: 0,
+                 _hand: true };   // B1: a book added by hand never takes a cover found by its title
     var id = r2Save(ctx, item, null, pick);
     if (!id) { return; }
-    r2AddsPush(ctx, item);   // an add, or the book already on the shelf, listed under the scan rows
+    r2AddsPush(ctx, item);   // an add, or the book already on the shelf, listed under the scan tiles
     ctx.inp.value = '';
     if (ctx.setQ) { ctx.setQ(''); }
+    r2HandMode(ctx, false);
     r2Idle(ctx);
     if (ctx.x) { ctx.x.hidden = true; }
     r2Behind(ctx);
     if (ctx.onChange) { ctx.onChange(); }
   });
   r2Put(ctx, form);
+  r2Reveal(ctx, false, ctx.el || form);   // B1 (SPEC Behaviour 7): the form in view, from wherever the reader was
   try { t.focus({ preventScroll: true }); } catch (e2) { t.focus(); }
+}
+// The panel's by-hand step hides its heading, Done and field (frame 5); Search's own field stays.
+function r2HandMode(ctx, on) {
+  ctx.hand = !!on;
+  if (ctx.el) { r2SetFirst(ctx, ctx.first); }
 }
 
 // ---------------------------------------------------------------- THE PANEL ON THE SHELF
 function r2BuildPanel(ctx) {
   var fb = lxEl('div', 'fb'), head = lxEl('div', 'fb-head'), field = lxEl('label', 'fb-field'), inp = lxEl('input'), body = lxEl('div');
+  var grab = lxEl('div', 'fb-grab'), scroll = lxEl('div', 'fb-scroll');
   fb.id = 'fb';
   fb.setAttribute('role', 'search');
   fb.setAttribute('aria-label', 'Find a book');
+  grab.setAttribute('aria-hidden', 'true');   // B1: the sheet's grabber (shown only as a sheet)
+  fb.appendChild(grab);
   ctx.h = lxEl('h2', 'fb-h', 'Find a book');
   head.appendChild(ctx.h);
   ctx.done = lxBtn('fb-done', 'Done', function () { r2Close(true); });
@@ -2796,7 +2947,11 @@ function r2BuildPanel(ctx) {
   fb.appendChild(field);
   body.id = 'fb-body';
   body.setAttribute('aria-live', 'polite');
-  fb.appendChild(body);
+  // B1: the results sit in a scroller of their own; as a sheet it scrolls under the field, and inline it
+  // adds no box (display:contents), so the pieces stand in the panel's column as before
+  scroll.appendChild(body);
+  fb.appendChild(scroll);
+  ctx.scroll = scroll;
   inp.addEventListener('input', function () { r2Input(ctx); });
   inp.addEventListener('keydown', function (ev) {
     if (ev.keyCode === 13) { ev.preventDefault(); r2Enter(ctx); }
@@ -2805,9 +2960,12 @@ function r2BuildPanel(ctx) {
   ctx.el = fb; ctx.head = head; ctx.inp = inp; ctx.x = x; ctx.body = body;
 }
 // An empty shelf: the panel is always there, headed for the first book, with no Done.
+// B1: under 760 px a panel opened on a shelf that has books is a sheet (.is-sheet; the CSS makes it one only
+// under 760). A visit begun on an empty shelf stays inline, after its first book too (ruled 27 Nov).
 function r2SetFirst(ctx, first) {
   ctx.first = !!first;
-  ctx.el.className = 'fb' + (first ? ' is-first' : '');
+  if (first) { ctx.inline = true; }
+  ctx.el.className = 'fb' + (first ? ' is-first' : '') + ((ctx.room === 'shelf' && !ctx.inline) ? ' is-sheet' : '') + (ctx.hand ? ' is-hand' : '');
   ctx.h.textContent = first ? 'Find your first book' : 'Find a book';
   if (first && ctx.done.parentNode) { ctx.head.removeChild(ctx.done); }
   if (!first && !ctx.done.parentNode) { ctx.head.appendChild(ctx.done); }
@@ -2829,12 +2987,24 @@ function r2Drop() {
   if (r2Shelf.el && r2Shelf.el.parentNode) { r2Shelf.el.parentNode.removeChild(r2Shelf.el); }
   r2Shelf = null;
 }
-// Bring the panel's top to 8 px under the top of a phone's page, and just under the top bar from 760.
-function r2Reveal(ctx, focus) {
-  var el = ctx.el, off = 8, nav, top;
+// B1: the panel is a sheet now (a phone, books on the shelf, .is-sheet under 760)
+function r2SheetOn(ctx) {
+  return !!(ctx.el && ctx.room === 'shelf' && /(^| )is-sheet( |$)/.test(ctx.el.className) && document.body.contains(ctx.el) &&
+            window.matchMedia && window.matchMedia('(max-width: 759px)').matches);
+}
+// Bring the panel's top (or el's, B1) to 8 px under the top of a phone's page, and just under the top bar from 760.
+// As a sheet the page behind stays where it is and the sheet's own scroller goes to its top.
+function r2Reveal(ctx, focus, el) {
+  var off = 8, nav, top;
+  el = el || ctx.el;
   if (!el || !document.body.contains(el)) { return; }
   if (focus) { try { ctx.inp.focus({ preventScroll: true }); } catch (e) { ctx.inp.focus(); } }
-  if (window.matchMedia && window.matchMedia('(min-width: 760px)').matches) {
+  if (r2SheetOn(ctx)) { if (ctx.scroll) { ctx.scroll.scrollTop = 0; } return; }
+  if (ctx.room === 'search') {
+    // Search's All books side: just under the app's top bar when that bar stays on screen
+    nav = document.querySelector('.app-nav');
+    if (nav && /fixed|sticky/.test(window.getComputedStyle(nav).position)) { off = Math.max(8, nav.getBoundingClientRect().bottom + 8); }
+  } else if (window.matchMedia && window.matchMedia('(min-width: 760px)').matches) {
     nav = document.querySelector('.app-nav');
     if (nav) { off = nav.offsetHeight + 8; }
   } else {
@@ -2862,14 +3032,17 @@ function r2Close(giveBackFocus) {
 // Called at the end of renderShelf, signed in. Puts the panel back after a redraw (an add, a sync
 // landing), opens it on an empty shelf, on the way back from a book opened from it, and from Capture.
 function r2Mount(uid, empty) {
-  var host = document.getElementById('shelf-editor-host'), want = r2Want, back = r2Back, ctx;
+  var host = document.getElementById('shelf-editor-host'), want = r2Want, back = r2Back, ctx, kt = r2KeepTop;
   r2Want = false;
   r2Back = false;
+  r2KeepTop = null;
   if (!host || !uid || !r2FindOn(uid)) { return; }
   if (!(empty || want || back || (r2Shelf && r2Shelf.uid === uid))) { return; }
   ctx = r2PanelCtx(uid);
   if (ctx.el.parentNode !== host) { host.textContent = ''; host.appendChild(ctx.el); }
   r2SetFirst(ctx, empty);
+  // B1: a redraw takes the sheet out and puts it back, which loses its own scroll: it comes back here
+  if (kt !== null && ctx.scroll) { ctx.scroll.scrollTop = kt; }
   if (back) { r2Input(ctx, true); }   // the same words and list, redrawn from memory: what was added is now on the shelf
   if (want || back) { r2Reveal(ctx, want); }
   // any redraw (an add, a sync landing, a cover arriving): the focus and caret held before it come back
@@ -2882,9 +3055,11 @@ function r2Mount(uid, empty) {
 }
 // Called at the top of renderShelf, before the Shelf is emptied: what inside the panel holds the focus.
 var r2Keep = null;
+var r2KeepTop = null;   // B1: the sheet's scroll, across the same redraw
 function r2KeepFocus() {
   var ae = document.activeElement;
   r2Keep = null;
+  r2KeepTop = (r2Shelf && r2Shelf.scroll && r2Shelf.el && document.body.contains(r2Shelf.el)) ? r2Shelf.scroll.scrollTop : null;
   if (!r2Shelf || !r2Shelf.el || !ae || !r2Shelf.el.contains(ae)) { return; }
   r2Keep = { el: ae, s0: null, s1: null };
   if (ae.tagName === 'INPUT') { try { r2Keep.s0 = ae.selectionStart; r2Keep.s1 = ae.selectionEnd; } catch (e) {} }
