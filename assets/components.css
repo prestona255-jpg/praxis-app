@@ -18316,6 +18316,7 @@ html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(-
     .search.lum-amber .search-input,
     .shelf.sh3 .fb-field input,
     .shelf.sh3 .fb-in,
+    .shelf.sh3 .sh3-find input,
     .spotlight-input,
     .st-build.lum-amber-deep .stb-canvas-host .wc-input,
     .st-build.lum-amber-deep .stb-title-input,
@@ -18457,6 +18458,46 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
   html[data-sky-top]:not([data-sky="brown"]) #statusbar-scrim{background:var(--sky-blue)}
 }
 /* === LC2-b THE SKY TO THE TOP (phones, Home) -- end === */
+/* === B2 THE SHELF HEAD -- begin (docs/checkpoints/b2-shelf-head.md) ===
+   The design kit of 27 Nov 2026, frame 1 (BETA.md row B2; rulings R1 to R6 of 28 Nov). The head: "Shelf" at
+   the display size, two 44 px round buttons (three dots for Manage, the gold plus for Find a book), the count,
+   one search field that is always open with its clear button, the Find row, the status chips as before, and the
+   grouping as the phone's own menu drawn as a gold-ink text link with a chevron. On a phone (under 760 px) the
+   app's bar is not drawn over the Shelf, the Shelf's ground runs from the top of the screen and the status strip
+   takes the same colour; from 760 px the app's bar is as before. While Find a book is a sheet the head and the
+   compact bar step out of sight, so nothing of them reads or is cut above the sheet. Every rule is scoped to the
+   Shelf. Tokens only; type on the seven-size scale. No rule here stacks anything. */
+.shelf.sh3 .sh3-top{gap:14px}
+.shelf.sh3 .sh3-trow{gap:10px;min-height:48px}
+.shelf.sh3 .sh3-trow h1{flex:1;font:600 var(--ts-display)/1.1 var(--font-serif);letter-spacing:-.02em}
+.shelf.sh3 .sh3-acts{gap:10px}
+.shelf.sh3 .sh3-more,.shelf.sh3 .sh3-add{box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;letter-spacing:0}
+.shelf.sh3 .sh3-more{background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.shelf.sh3 .sh3-add{background:var(--gold);color:var(--on-gold)}
+.shelf.sh3 .sh3-more svg,.shelf.sh3 .sh3-add svg{display:block;flex:none;width:22px;height:22px}
+.shelf.sh3 .sh3-more svg{fill:currentColor}
+.shelf.sh3 .sh3-add svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.shelf.sh3 .sh3-count{margin:-12px 0 0}
+.shelf.sh3 .sh3-find{display:flex;padding:0 2px 0 14px}
+.shelf.sh3 .sh3-find input{font-size:var(--ts-reading)}
+.shelf.sh3 .sh3-findx[hidden],.shelf.sh3 .sh3-findrow[hidden]{display:none}
+.shelf.sh3 .sh3-findrow{box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:-4px 0 0;padding:10px 14px;border:0;border-radius:14px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--gold-ink);font:500 var(--ts-body)/1.3 var(--font-body);text-align:left;cursor:pointer}
+.shelf.sh3 .sh3-findrow span{flex:1;min-width:0;overflow-wrap:anywhere}
+.shelf.sh3 .sh3-findrow svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.shelf.sh3 .sh3-group{position:relative;display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;margin:-8px 0 -10px -8px;color:var(--gold-ink)}
+.shelf.sh3 .sh3-group select{box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;margin:0;padding:0 28px 0 8px;border:0;border-radius:10px;background:transparent;box-shadow:none;-webkit-appearance:none;appearance:none;color:inherit;font:500 var(--ts-body)/1.2 var(--font-body);text-overflow:ellipsis;cursor:pointer}
+.shelf.sh3 .sh3-group option{color:var(--ink);background:var(--page)}
+.shelf.sh3 .sh3-group-ch{position:absolute;top:50%;right:6px;width:16px;height:16px;margin-top:-8px;pointer-events:none}
+.shelf.sh3 .sh3-group-ch svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.shelf.sh3 .sh3-group select:focus-visible,.shelf.sh3 .sh3-findrow:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+@media (max-width: 759px){
+  body:has(.shelf.sh3) .app-nav{display:none}
+  html body:has(.shelf.sh3) #statusbar-scrim{background:color-mix(in srgb,var(--page) 75%,var(--page-2))}
+  .shelf.sh3 .sh3-inner{padding-top:calc(env(safe-area-inset-top, 0px) + 12px)}
+  .shelf.sh3 .sh3-bar .sh3-group{flex:0 1 auto;align-self:center;min-width:0;margin:0 auto 0 0}
+  body:has(.shelf.sh3 .fb.is-sheet) .shelf.sh3 :is(.sh3-top,.sh3-bar){visibility:hidden}
+}
+/* === B2 THE SHELF HEAD -- end === */
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's
    "All books" side, so those are scoped under :is(.shelf.sh3,.r1-search). Only fb- classes. Tokens only.

@@ -6459,10 +6459,10 @@ function renderShelf() {
   var inner = document.createElement('div');
   inner.className = 'sh3-inner';
 
-  // ===== L4b-3a (the Shelf redrawn, Style Study v12) · the head =====
-  // The title's row carries the two actions (the Manage sheet behind three dots, and Add a book);
-  // then the count, one row with the Lenses | Categories switch and the search button (L4b-3a.2: the
-  // search field opens in that row's place), and the status chips.
+  // ===== B2 (the design kit of 27 Nov, frame 1) · the head =====
+  // The title's row carries two round buttons: three dots (the Manage sheet) and the gold plus (Find a
+  // book). Then the count, one search field that is always open, the Find row, the status chips and the
+  // grouping menu. On a phone the app's bar is not drawn over the Shelf (components.css, B2).
   var hasBooks = allBooks.length > 0;
   var header = document.createElement('header');
   header.className = 'sh3-top';
@@ -6483,17 +6483,9 @@ function renderShelf() {
   countEl.textContent = lxPlural(allBooks.length, 'book') + (nLens ? ' · ' + lxPlural(nLens, 'lens') : '');
   header.appendChild(countEl);
 
-  // ===== L4b-3a.2 (The Library) · one row: the Lenses | Categories switch and a search button =====
-  // The search field is closed until asked for. Open, it takes the row's place; its X (or Escape)
-  // clears the search, closes it and gives focus back to the button. Typing still hides what does not match.
-  var tools = document.createElement('div');
-  tools.className = 'sh3-tools';
-  var modeSeg = sh3BuildSeg('sh3-seg', false);
-  tools.appendChild(modeSeg);
-  var findBtn = sh3BuildFindBtn(false);
-  tools.appendChild(findBtn);
-  if (hasBooks) { header.appendChild(tools); }
-
+  // ===== B2 · one search field, always open =====
+  // Typing hides what does not match, as before. Its clear button shows only while the field holds
+  // words; it (or Escape) empties the field, brings every book back and leaves the cursor in the field.
   var searchLabel = document.createElement('label');
   searchLabel.className = 'sh3-find';
   searchLabel.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>';
@@ -6506,6 +6498,7 @@ function renderShelf() {
   searchInput.value = shelfSearchRaw;
   searchInput.addEventListener('input', function () {
     shelfSearchRaw = this.value;
+    sh3ClearShown();
     if (shelfSearchTimer) { clearTimeout(shelfSearchTimer); }
     shelfSearchTimer = setTimeout(function () {
       shelfSearchQuery = shelfSearchRaw.trim().toLowerCase();
@@ -6513,18 +6506,34 @@ function renderShelf() {
     }, 200);
   });
   searchInput.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' || ev.keyCode === 27) { ev.preventDefault(); sh3CloseSearch(true); }
+    if (ev.key === 'Escape' || ev.keyCode === 27) { ev.preventDefault(); sh3ClearSearch(); }
   });
   searchLabel.appendChild(searchInput);
   var findX = document.createElement('button');
   findX.type = 'button';
   findX.className = 'sh3-findx';
-  findX.setAttribute('aria-label', 'Close search');
+  findX.setAttribute('aria-label', 'Clear search');
+  findX.hidden = !shelfSearchRaw;   // a search in progress survives a re-render, and keeps its clear button
   findX.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
-  findX.addEventListener('click', function (ev) { ev.preventDefault(); sh3CloseSearch(true); });
+  findX.addEventListener('click', function (ev) { ev.preventDefault(); sh3ClearSearch(); });
   searchLabel.appendChild(findX);
   if (hasBooks) { header.appendChild(searchLabel); }
-  if (shelfSearchRaw) { header.className += ' is-searching'; }   // a search in progress survives a re-render
+
+  // B2 · the Find row: shown by shelfUpdateSearchEmpty when the words match no book on the whole shelf
+  // (whatever chip is on). One tap opens Find a book with the same words. Not drawn at ?findbook=old.
+  if (hasBooks && r2FindOn(user.uid)) {
+    var findRow = document.createElement('button');
+    findRow.type = 'button';
+    findRow.className = 'sh3-findrow';
+    findRow.id = 'shelf-find-all';
+    findRow.hidden = true;
+    findRow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg><span></span>';
+    findRow.addEventListener('click', function () {
+      var words = r2Trim(shelfSearchRaw);
+      if (words) { sh3FindAll(user.uid, words); }
+    });
+    header.appendChild(findRow);
+  }
 
   // ---- Manage sheet (CARRIED, NON-GOAL): Covers|Compact + Select + Scan/Bulk/
   //      Resolve/Tidy tuck into one Manage control (MW-1 P1). One code path;
@@ -6538,8 +6547,9 @@ function renderShelf() {
   manageBtn.className = 'shelf-manage-btn sh3-more';
   manageBtn.setAttribute('aria-haspopup', 'true');
   manageBtn.setAttribute('aria-expanded', 'false');
-  manageBtn.textContent = '\u2022\u2022\u2022';   // L4b-3a: the Manage sheet, unchanged, behind three dots
-  manageBtn.setAttribute('aria-label', 'Manage shelf');
+  // B2: the Manage sheet, unchanged, behind three dots drawn in a 44 px circle
+  manageBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>';
+  manageBtn.setAttribute('aria-label', 'Select and manage books');
   var manageBackdrop = document.createElement('div');
   manageBackdrop.className = 'shelf-manage-backdrop';
   var manageSheet = document.createElement('div');
@@ -6653,12 +6663,13 @@ function renderShelf() {
 
   controls.appendChild(manageEntry);
 
-  // Add a book: the yellow pill on the title's row (L4b-3a). It was a fixed button at the bottom-left
-  // on phones, where it covered the first title; it carries no .shelf-add-primary now, so no rule pins it.
+  // Add a book: the gold plus on the title's row (B2; the pill of L4b-3a). It carries no .shelf-add-primary,
+  // so no rule pins it. Its one class, sh3-add, is what r2Close gives the focus back to.
   var addBtn = document.createElement('button');
   addBtn.type = 'button';
   addBtn.className = 'sh3-add';
-  addBtn.textContent = 'Add a book';
+  addBtn.setAttribute('aria-label', 'Add a book');
+  addBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>';
   addBtn.addEventListener('click', function () { if (r2FindOn(user.uid)) { r2Open(user.uid); return; } openShelfEditor(); });   // R2: the pill opens Find a book (the typed form at ?findbook=old)
   controls.appendChild(addBtn);
 
@@ -6687,6 +6698,9 @@ function renderShelf() {
     })(chipDefs[i]);
   }
   if (hasBooks) { header.appendChild(chipRow); }
+
+  // B2 · the grouping, one menu under the chips (the phone's own menu; it replaces the Lenses | Categories switch)
+  if (hasBooks) { header.appendChild(sh3BuildGroup(false)); }
 
   // the no-match line (shown by shelfUpdateSearchEmpty when a chip or a search leaves nothing)
   var emptyLine = document.createElement('p');
@@ -6722,8 +6736,8 @@ function renderShelf() {
   editorHost.id = 'shelf-editor-host';
   inner.insertBefore(editorHost, header.nextSibling);   // L4b-3a: under the head, not below the last band (the candidate logged at THE REVEAL)
 
-  // L4b-3a.2 · the compact bar: once the head has scrolled away, "Shelf", the switch and the search
-  // button stay at the top (phones; CSS hides it from 760, where the app's own bar returns on scroll).
+  // L4b-3a.2 · the compact bar: once the head has scrolled away, "Shelf", the grouping menu (B2) and the
+  // search button stay at the top (phones; CSS hides it from 760, where the app's own bar returns on scroll).
   // It is not painted and takes no focus until then. Its search button goes back up to the head's field.
   if (hasBooks) {
     var bar = document.createElement('div');
@@ -6733,8 +6747,8 @@ function renderShelf() {
     barT.className = 'sh3-bar-t';
     barT.textContent = 'Shelf';
     bar.appendChild(barT);
-    bar.appendChild(sh3BuildSeg('sh3-seg sh3-bar-seg', true));
-    bar.appendChild(sh3BuildFindBtn(true));
+    bar.appendChild(sh3BuildGroup(true));
+    bar.appendChild(sh3BuildFindBtn());
     wrap.appendChild(bar);
     shelfHeadScrollHandler = function () {
       var on = header.getBoundingClientRect().bottom < 0;
@@ -6877,11 +6891,14 @@ function shelfBookMatchesFilter(book) {
     for (i = 0; i < vals.length; i = i + 1) { if (vals[i] === shelfFilter.value) { ok = true; break; } }
     if (!ok) { return false; }
   }
-  if (shelfSearchQuery) {
-    var hay = ((book.title || '') + ' ' + (book.author || '')).toLowerCase();
-    if (hay.indexOf(shelfSearchQuery) < 0) { return false; }
-  }
+  if (!shelfBookMatchesSearch(book)) { return false; }
   return true;
+}
+// The search alone (B2: hoisted out of shelfBookMatchesFilter, unchanged, so the Find row asks the same question).
+function shelfBookMatchesSearch(book) {
+  if (!shelfSearchQuery) { return true; }
+  var hay = ((book.title || '') + ' ' + (book.author || '')).toLowerCase();
+  return hay.indexOf(shelfSearchQuery) >= 0;
 }
 
 // A2 · in lens mode, the name of another lens (userTheme) this book also sits in.
@@ -7625,69 +7642,80 @@ function sh3BuildMore(smalls, mode) {
   sec.appendChild(card);
   return sec;
 }
-// L4b-3a.2 · the Lenses | Categories switch. Built twice: in the head, and in the compact bar, where
-// a change also goes back to the top so the new grouping is read from its start.
-function sh3BuildSeg(cls, inBar) {
-  var seg = document.createElement('div'), i;
-  seg.className = cls;
-  seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Group the shelf by');
-  var modes = [ { k: 'lenses', l: 'Lenses' }, { k: 'categories', l: 'Categories' } ];
-  var cur = getShelfGrouping();
+// B2 · the grouping menu: the phone's own <select>, drawn as a text link with a chevron (ruling R2; it
+// replaces the L4b-3a.2 Lenses | Categories switch). Built twice: in the head, and in the compact bar, where
+// a change also goes back to the top so the new grouping is read from its start. It shows what
+// getShelfGrouping() returns and stores nothing until the reader chooses.
+function sh3BuildGroup(inBar) {
+  var box = document.createElement('div'), sel = document.createElement('select'), ch = document.createElement('span');
+  var modes = [ { k: 'categories', l: 'Grouped by category' }, { k: 'lenses', l: 'Grouped by lens' } ];
+  var cur = getShelfGrouping(), i, op;
+  box.className = 'sh3-group';
+  sel.setAttribute('aria-label', 'Group the shelf by');
   for (i = 0; i < modes.length; i = i + 1) {
-    (function (m) {
-      var mb = document.createElement('button');
-      mb.type = 'button';
-      mb.setAttribute('aria-pressed', cur === m.k ? 'true' : 'false');
-      mb.setAttribute('data-mode', m.k);
-      mb.textContent = m.l;
-      mb.addEventListener('click', function () {
-        if (getShelfGrouping() === m.k) { return; }
-        setShelfGrouping(m.k);
-        if (inBar) { window.scrollTo(0, 0); }
-        renderShelf();
-        var again = document.querySelector('.sh3-top .sh3-seg button[data-mode="' + m.k + '"]');
-        if (again) { again.focus(); }   // the re-render replaced the button; the keyboard keeps its place
-      });
-      seg.appendChild(mb);
-    })(modes[i]);
+    op = document.createElement('option');
+    op.value = modes[i].k;
+    op.textContent = modes[i].l;
+    if (cur === modes[i].k) { op.selected = true; }
+    sel.appendChild(op);
   }
-  return seg;
+  sel.addEventListener('change', function () {
+    var v = sel.value;
+    if (v === getShelfGrouping()) { return; }
+    setShelfGrouping(v);
+    if (inBar) { window.scrollTo(0, 0); }
+    renderShelf();
+    var again = document.querySelector('.shelf.sh3 .sh3-top .sh3-group select');
+    if (again) { again.focus(); }   // the re-render replaced the menu; the keyboard keeps its place
+  });
+  box.appendChild(sel);
+  ch.className = 'sh3-group-ch';
+  ch.setAttribute('aria-hidden', 'true');
+  ch.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg>';
+  box.appendChild(ch);
+  return box;
 }
-// L4b-3a.2 · the search button (48 px). In the compact bar it first goes back up to the head.
-function sh3BuildFindBtn(inBar) {
+// L4b-3a.2 · the compact bar's search button (48 px): it goes back up to the head and puts the cursor in the field.
+function sh3BuildFindBtn() {
   var fb = document.createElement('button');
   fb.type = 'button';
   fb.className = 'sh3-findbtn';
   fb.setAttribute('aria-label', 'Search your shelf');
   fb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>';
   fb.addEventListener('click', function () {
-    if (inBar) { window.scrollTo(0, 0); }
+    window.scrollTo(0, 0);
     sh3OpenSearch();
   });
   return fb;
 }
+// B2: the field is always open, so this only puts the cursor in it.
 function sh3OpenSearch() {
-  var top = document.querySelector('.shelf.sh3 .sh3-top');
   var input = document.getElementById('shelf-search-input');
-  if (!top || !input) { return; }
-  if (top.className.indexOf('is-searching') < 0) { top.className += ' is-searching'; }
-  input.focus();
+  if (input) { input.focus(); }
 }
-function sh3CloseSearch(returnFocus) {
-  var top = document.querySelector('.shelf.sh3 .sh3-top');
+// B2: the clear button shows only while the field holds words.
+function sh3ClearShown() {
+  var x = document.querySelector('.shelf.sh3 .sh3-findx');
+  if (x) { x.hidden = !shelfSearchRaw; }
+}
+// B2 · the clear button and Escape: empty the field, bring the whole shelf back, keep the cursor in the field.
+function sh3ClearSearch() {
   var input = document.getElementById('shelf-search-input');
   if (shelfSearchTimer) { clearTimeout(shelfSearchTimer); shelfSearchTimer = null; }
   var had = !!(shelfSearchRaw || shelfSearchQuery);
   shelfSearchRaw = '';
   shelfSearchQuery = '';
   if (input) { input.value = ''; }
-  if (top) { top.className = top.className.replace(' is-searching', ''); }
+  sh3ClearShown();
   if (had) { applyShelfIllumination(); }
-  if (returnFocus && top) {
-    var fb = top.querySelector('.sh3-findbtn');
-    if (fb) { fb.focus(); }
-  }
+  if (input) { input.focus(); }
+}
+// B2 · the Find row: Find a book opened with the shelf's words in its field, asked for at once, as if typed there.
+function sh3FindAll(uid, words) {
+  r2Open(uid);
+  if (!r2Shelf || !r2Shelf.inp) { return; }
+  r2Shelf.inp.value = words;
+  r2Input(r2Shelf, true);
 }
 // L4b-3a · does the signed-in reader have a lens that holds at least one book on their shelf?
 function sh3HasLens() {
@@ -8039,9 +8067,21 @@ function applyShelfIllumination() {
 
 function shelfUpdateSearchEmpty() {
   var el = document.getElementById('shelf-search-empty');
+  var row = document.getElementById('shelf-find-all');
+  // B2: the Find row shows when the words match no book on the whole shelf, whatever chip is on; it then
+  // stands in for the line below. Words that match books a chip hides keep the line.
+  var none = false, i;
+  if (row && shelfSearchQuery && shelfCtx && shelfCtx.books.length > 0) {
+    none = true;
+    for (i = 0; i < shelfCtx.books.length; i = i + 1) { if (shelfBookMatchesSearch(shelfCtx.books[i])) { none = false; break; } }
+  }
+  if (row) {
+    if (none) { row.getElementsByTagName('span')[0].textContent = 'Find ' + r2Trim(shelfSearchRaw) + ' in all books'; }
+    row.hidden = !none;
+  }
   if (!el) { return; }
   // L4b-3a: chips and search hide, so "nothing matches" is an empty case under an active filter.
-  var shown = shelfFiltersActive() && !!shelfCtx && shelfCtx.books.length > 0 &&
+  var shown = !none && shelfFiltersActive() && !!shelfCtx && shelfCtx.books.length > 0 &&
     document.querySelectorAll('#shelf-case .sh3-cv, #shelf-case .sh3-mrow').length === 0;
   el.className = 'sh3-none' + (shown ? ' is-shown' : '');
 }

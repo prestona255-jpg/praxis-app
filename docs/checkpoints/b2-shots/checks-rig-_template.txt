@@ -1,0 +1,7 @@
+
+[T0] one device signs in and adds a book
+  PASS  T0 the book reaches the cloud
+
+_template: 1 / 1 passed, 0 failed
+RIG-DONE
+RUNNER: _template took 8 s, 2026-11-29 11:35

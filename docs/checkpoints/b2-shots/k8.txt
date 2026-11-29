@@ -1,0 +1,22 @@
+  PASS  K8 lumen-amber.css staged md5
+  PASS  K8 marks.js staged md5
+  PASS  K8 hand.js staged md5
+  PASS  K8 components.css staged blob has no CR
+  PASS  K8 B2 begin marker once
+  PASS  K8 B2 end marker once
+  PASS  K8 B2 begin before end
+        B2 block lines 18461-18500, bytes (with its closing line feed) 4029
+  PASS  K8 no #hex, rgb( or rgba( in the B2 block
+  PASS  K8 B2 block ends right before the R2 block
+  PASS  K8 R2 block (begin to the file's end) is 18,050 bytes
+  PASS  K8 the R2 block ends the file
+  PASS  K8 components.css with the B2 block and the 16 px line cut out == b7da06b blob f4ad70d9e53b
+  PASS  K8   and 1,016,697 bytes
+  PASS  K8 sw.js staged is 6,894 bytes (same size)
+  PASS  K8 sw.js: one line differs from blob 349b272d506f
+  PASS  K8   and it is the version string
+  PASS  K8 b7da06b sw.js blob is 349b272d506f
+  PASS  K8 index.html staged blob is still b6614a58a54a
+        staged blobs: components.css b0a666f763b6 1020758 B; sw.js 4e71a6fc45a8 6894 B; index.html b6614a58a54a 12113 B; js/views.js 3fb16229efa7 1542565 B
+        components.css with the B2 block cut out: f4ad70d9e53be8d1d51e73a1a5fe299238436abc
+K8: 18 / 18 passed, 0 failed
