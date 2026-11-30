@@ -76,6 +76,17 @@ rigSuite(async function () {
     if (!(key in BASE)) { print('  RECORD ' + J(key) + ': ' + J(got)); return null; }
     return BASE[key];
   }
+  // Reduced motion, as a phone with Reduce Motion (or GitHub's Windows machine) has it (B2 focus fix, v3.349). The rig has
+  // no way to emulate the media feature, so this switches the app's own rules: in every stylesheet, each
+  // (prefers-reduced-motion: reduce) condition becomes always true and each (prefers-reduced-motion: no-preference)
+  // condition always false; RM(false) puts every media text back. `on` reads the effect: the app-wide reduced-motion rule
+  // (components.css, L1.2b) shortens the body's transition to 0.01 ms.
+  const RM = (on) => '(function(){ var want = ' + (on ? 'true' : 'false') + ', i, k, s, td0 = parseFloat(getComputedStyle(document.body).transitionDuration), was = td0 > 0 && td0 < 0.001;' +
+    ' if (!window.__rmList) { window.__rmList = []; var walk = function (rules) { var j, r; for (j = 0; j < rules.length; j++) { r = rules[j]; if (r.media && r.cssRules) { if (/prefers-reduced-motion/.test(r.media.mediaText)) { window.__rmList.push({ r: r, t: r.media.mediaText }); } walk(r.cssRules); } } };' +
+    '   for (k = 0; k < document.styleSheets.length; k++) { s = document.styleSheets[k]; try { walk(s.cssRules); } catch (e) {} } }' +
+    ' for (i = 0; i < window.__rmList.length; i++) { var it = window.__rmList[i]; it.r.media.mediaText = want ? it.t.replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*reduce\\s*\\)/g, "(min-width: 0px)").replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*no-preference\\s*\\)/g, "(max-width: 0px)") : it.t; }' +
+    ' var td = parseFloat(getComputedStyle(document.body).transitionDuration), same = 0; for (i = 0; i < window.__rmList.length; i++) { if (window.__rmList[i].r.media.mediaText === window.__rmList[i].t) { same++; } }' +
+    ' return { rules: window.__rmList.length, was: was, on: td > 0 && td < 0.001, same: same }; })()';
 
   // the page's own helpers, put in after every open
   const HELP = '(function(){ if (window.__b2) { return "again"; } var B = window.__b2 = {};' +
@@ -318,6 +329,20 @@ rigSuite(async function () {
       check('P9 ' + tag + ': Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)', await ev(P, 'var a = document.activeElement; return { open: !!document.getElementById("fb"), cls: a && a.className, name: a && a.getAttribute("aria-label"), words: a ? a.textContent.replace(/\\s+/g, "") : null };'),
         { open: false, cls: 'sh3-add', name: 'Add a book', words: '' });
       if (HIDE_OFF) { await ev(P, 'var s = document.getElementById("__b2hideoff"); if (s) { s.remove(); } return 1;'); }
+
+      // ---- P9, again with reduced motion ON (B2 focus fix, v3.349; Checks run #12 failed here: GitHub's machine has it on)
+      await fresh(P);
+      const rm9 = await P.ev(RM(true));
+      await click(P, '.shelf.sh3 .sh3-add', 900);
+      const p9r = await ev(P, 'var f = document.getElementById("fb"), tp = f.getBoundingClientRect().top, top = document.querySelector(".shelf.sh3 .sh3-top"), l = [top].concat([].slice.call(top.querySelectorAll("*"))), seen = [], i, r;' +
+        ' for (i = 0; i < l.length; i++) { r = l[i].getBoundingClientRect(); if (getComputedStyle(l[i]).visibility === "visible" && r.width > 0 && r.height > 0 && r.top < tp && r.bottom > 0) { seen.push(l[i].tagName.toLowerCase() + (typeof l[i].className === "string" && l[i].className ? "." + l[i].className.split(" ")[0] : "")); } }' +
+        ' return seen.slice(0, 6);');
+      check('P9 ' + tag + ' with reduced motion on: Find a book open: nothing of the head seen above the sheet', { reduced: rm9.on, headAbove: p9r }, { reduced: true, headAbove: [] });
+      await ev(P, 'document.getElementById("fb-done").click(); return 1;'); await P.wait(500);
+      check('P9 ' + tag + ' with reduced motion on: Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)', await ev(P, 'var a = document.activeElement; return { open: !!document.getElementById("fb"), cls: a && a.className, name: a && a.getAttribute("aria-label"), words: a ? a.textContent.replace(/\\s+/g, "") : null };'),
+        { open: false, cls: 'sh3-add', name: 'Add a book', words: '' });
+      const rm9off = await P.ev(RM(false));
+      check('P9 ' + tag + ' reduced motion off again: every rule back, the page as it was before', { restored: rm9off.same + ' of ' + rm9off.rules, reduced: rm9off.on }, { restored: rm9off.rules + ' of ' + rm9off.rules, reduced: rm9.was });
     } else {
       // ---- K10: at 1360 the head stays with Find a book open
       await fresh(P);

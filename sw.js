@@ -9,7 +9,7 @@
 // in APP_SHELL (same-origin), no longer loaded from third-party CDNs.
 // =====================================================================
 
-var CACHE_VERSION = 'praxis-v3.348';
+var CACHE_VERSION = 'praxis-v3.349';
 
 var APP_SHELL = [
   '/',

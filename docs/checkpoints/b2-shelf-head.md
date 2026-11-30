@@ -199,3 +199,15 @@ banner gives praxis-v3.348, then on the Shelf, in Night and again in Day:
 - Gates: praxis-reviewer CLEARED TO COMMIT (every gate PASS); fix-red-team no blocks-commit finding (four
   non-blocking items, logged above as F-1, F-2, F-3 and R-2).
 - Commit only on Preston's word "commit"; push only on the separate word "push".
+
+## Committed and pushed (2026-11-29)
+- Commit 0d4d0de on b7da06b ("commit", Preston); pushed on "push": HEAD == origin/main == 0d4d0de.
+- The live origin is unreachable from this machine (curl https://praxis-reading.netlify.app/sw.js -> 000, exit
+  56), so the live check is Preston's phone pass above: hard-refresh until praxis-v3.348, then steps 1-8.
+- Checks workflow run #12 (id 46293049197) on 0d4d0de: see the result line below.
+- RESULT: run #12 FAILED on GitHub's Windows machine: "CHECKS: 39 of 41 passed, 2 failed -- failed: rig b2; rig r2"
+  (annotation). The same script on the same commit passed 41 of 41 on this machine. The run's log needs a
+  GitHub sign-in to read; the cause is not yet known. Per the rules a red run is fixed before the next build.
+- CAUSE AND FIX (29 Nov): GitHub's machine has reduced motion on; the app-wide reduced-motion rule makes the head's
+  visibility a 0.01 ms transition, so the plus is still hidden when Done hands it the focus. Fixed in the B2 focus
+  fix, praxis-v3.349: docs/checkpoints/b2-focus-fix.md. The phone pass above then checks praxis-v3.349.

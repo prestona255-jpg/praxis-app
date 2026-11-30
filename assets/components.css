@@ -18497,6 +18497,13 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
   .shelf.sh3 .sh3-bar .sh3-group{flex:0 1 auto;align-self:center;min-width:0;margin:0 auto 0 0}
   body:has(.shelf.sh3 .fb.is-sheet) .shelf.sh3 :is(.sh3-top,.sh3-bar){visibility:hidden}
 }
+/* B2 focus fix (v3.349; docs/checkpoints/b2-focus-fix.md). With reduced motion the app-wide rule (L1.2b) gives every
+   element a 0.01 ms transition of every property, visibility included, so in the instant Find a book's sheet leaves the
+   head is still `hidden` and the plus refuses the focus Done hands it. The head and the boxes down to the plus change
+   visibility at once instead (0 s and 0.01 ms look the same). Motion on: nothing changes. */
+@media (prefers-reduced-motion: reduce){
+  .shelf.sh3 .sh3-top,.shelf.sh3 .sh3-trow,.shelf.sh3 .sh3-acts,.shelf.sh3 .sh3-add{transition-duration:0s !important}
+}
 /* === B2 THE SHELF HEAD -- end === */
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's

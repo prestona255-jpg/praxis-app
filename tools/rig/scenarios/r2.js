@@ -86,6 +86,17 @@ rigSuite(async function () {
     'return "stubbed"; })()';
 
   const stub = (d) => d.ev(STUB);
+  // Reduced motion, as a phone with Reduce Motion (or GitHub's Windows machine) has it (B2 focus fix, v3.349). The rig has
+  // no way to emulate the media feature, so this switches the app's own rules: in every stylesheet, each
+  // (prefers-reduced-motion: reduce) condition becomes always true and each (prefers-reduced-motion: no-preference)
+  // condition always false; RM(false) puts every media text back. `on` reads the effect: the app-wide reduced-motion rule
+  // (components.css, L1.2b) shortens the body's transition to 0.01 ms.
+  const RM = (on) => '(function(){ var want = ' + (on ? 'true' : 'false') + ', i, k, s, td0 = parseFloat(getComputedStyle(document.body).transitionDuration), was = td0 > 0 && td0 < 0.001;' +
+    ' if (!window.__rmList) { window.__rmList = []; var walk = function (rules) { var j, r; for (j = 0; j < rules.length; j++) { r = rules[j]; if (r.media && r.cssRules) { if (/prefers-reduced-motion/.test(r.media.mediaText)) { window.__rmList.push({ r: r, t: r.media.mediaText }); } walk(r.cssRules); } } };' +
+    '   for (k = 0; k < document.styleSheets.length; k++) { s = document.styleSheets[k]; try { walk(s.cssRules); } catch (e) {} } }' +
+    ' for (i = 0; i < window.__rmList.length; i++) { var it = window.__rmList[i]; it.r.media.mediaText = want ? it.t.replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*reduce\\s*\\)/g, "(min-width: 0px)").replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*no-preference\\s*\\)/g, "(max-width: 0px)") : it.t; }' +
+    ' var td = parseFloat(getComputedStyle(document.body).transitionDuration), same = 0; for (i = 0; i < window.__rmList.length; i++) { if (window.__rmList[i].r.media.mediaText === window.__rmList[i].t) { same++; } }' +
+    ' return { rules: window.__rmList.length, was: was, on: td > 0 && td < 0.001, same: same }; })()';
   async function reopen(d) { d.close(); await d.open(); await d.waitFor(LATCHES_OPEN, 40000); await d.wait(1200); await stub(d); return d; }
   const go = async (d, h) => { await d.ev('location.hash = ' + J(h)); await d.wait(700); };
   const ev = (d, js) => d.ev('(function(){ ' + js + ' })()');
@@ -327,6 +338,13 @@ rigSuite(async function () {
   await openPanel(P);
   await clickText(P, '.shelf.sh3 .fb-done', 'Done');
   check('b Done closes it; the pill takes the focus', await ev(P, 'return [!!document.querySelector("#fb"), document.activeElement && document.activeElement.className];'), [false, 'sh3-add']);
+  // the same with reduced motion ON (B2 focus fix, v3.349; Checks run #12 failed here: GitHub's machine has it on)
+  const rmb = await P.ev(RM(true));
+  await openPanel(P);
+  await clickText(P, '.shelf.sh3 .fb-done', 'Done');
+  check('b with reduced motion on: Done closes it; the pill takes the focus', [rmb.on, !!(await ev(P, 'return !!document.querySelector("#fb");')), await ev(P, 'return document.activeElement && document.activeElement.className;')], [true, false, 'sh3-add']);
+  const rmboff = await P.ev(RM(false));
+  check('b reduced motion off again: every rule back, the page as it was before', { restored: rmboff.same + ' of ' + rmboff.rules, reduced: rmboff.on }, { restored: rmboff.rules + ' of ' + rmboff.rules, reduced: rmb.was });
 
   // ---------------------------------------------------------------- u (the red-team's F1)
   await stage('u', 'Undo ends when the reader leaves the room the book was added in');
