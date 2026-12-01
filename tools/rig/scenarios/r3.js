@@ -1,7 +1,7 @@
 // Praxis rig -- suite r3: the book page and its artifact (R3, L4b-3b, v3.343). Every step is driven through the
 // rendered pages (#book/<id>, #artifact/<id>), as a reader taps them.
 //   s  the saving proof: the artifact's words changed on its page with no signal, and "This moved me" turned on in
-//      "More about this book" with no signal; the app closed; the signal back; reopened: both kept, on the device and
+//      Details (B3, v3.350: the door was "More about this book" until then) with no signal; the app closed; the signal back; reopened: both kept, on the device and
 //      in the cloud, and a second device reads them.
 //   r  an existing artifact: Edit, every word cleared, Save; then spaces only, Save: what is stored each time.
 //   (R-4, Preston's rulings of 26 Nov: A -- the reader's own artifact counts as existing even with no words, "Open it",
@@ -51,8 +51,8 @@ rigSuite(async function () {
   await type(P, '.bk4 .bk4-ta', 'artifact S, rewritten with no signal');
   check('s Save', await clickText(P, '.bk4 .bk4-two button', 'Save'), true);
   await go(P, '#book/' + bS);
-  check('s More about this book opens', await click(P, '#bk4-mrow'), true);
-  check('s "This moved me" turns on', [await click(P, '.bk4 .bk4-more .bk-moved'), await moved(P, bS)], [true, true]);
+  check('s Details opens', await click(P, '#bk4-drow'), true);   // B3: the door was #bk4-mrow, "More about this book opens"
+  check('s "This moved me" turns on', [await click(P, '.kit-card.bk4d #bk4d-moved'), await moved(P, bS)], [true, true]);   // B3: was .bk4 .bk4-more .bk-moved
   check('s on the device at once; the cloud still the old (offline)', [(await art(P, kS)).body, cloudBody(kS), cloudMoved(bS)], ['artifact S, rewritten with no signal', 'the first words of artifact S', false]);
   await P.wait(400);
   P.close(); rig.cloud.offline.delete('phone'); await reopen(P);

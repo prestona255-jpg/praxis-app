@@ -595,6 +595,7 @@ function renderRoute() {
   if (parts[0] === 'book') { bk4Arrive(olPrev); }   // R3: the book page's Back returns to where it was opened from
   olPrev = rest || 'home';
   if (lxSheetOpen && location.hash !== lxSheetRoute) { lxSheetOpen(true); }   // a route CHANGE closes an open L4 sheet
+  kitRoute();   // B3: and whatever the kit has open (a card, a small pop-up)
 
   // UMBER dual-ground: tag <body> with the active route's ground so the
   // theme.css [data-ground="dark"] override resolves. Keyed off the RAW
@@ -2913,18 +2914,18 @@ function r2HandMode(ctx, on) {
 
 // ---------------------------------------------------------------- THE PANEL ON THE SHELF
 function r2BuildPanel(ctx) {
-  var fb = lxEl('div', 'fb'), head = lxEl('div', 'fb-head'), field = lxEl('label', 'fb-field'), inp = lxEl('input'), body = lxEl('div');
-  var grab = lxEl('div', 'fb-grab'), scroll = lxEl('div', 'fb-scroll');
+  var fb = lxEl('div', 'fb'), field = lxEl('label', 'fb-field'), inp = lxEl('input'), body = lxEl('div');
+  var scroll = lxEl('div', 'fb-scroll');
+  // B3: the sheet's top (its grabber, shown only as a sheet; the title; Done) is the kit card's (kitCardTop),
+  // keeping its own fb- names beside the kit's
+  var top = kitCardTop('Find a book', function () { r2Close(true); }, 'fb'), head = top.head;
   fb.id = 'fb';
   fb.setAttribute('role', 'search');
   fb.setAttribute('aria-label', 'Find a book');
-  grab.setAttribute('aria-hidden', 'true');   // B1: the sheet's grabber (shown only as a sheet)
-  fb.appendChild(grab);
-  ctx.h = lxEl('h2', 'fb-h', 'Find a book');
-  head.appendChild(ctx.h);
-  ctx.done = lxBtn('fb-done', 'Done', function () { r2Close(true); });
+  fb.appendChild(top.grab);
+  ctx.h = top.h;
+  ctx.done = top.done;
   ctx.done.id = 'fb-done';
-  head.appendChild(ctx.done);
   fb.appendChild(head);
   field.appendChild(r2Svg('find'));
   inp.id = 'fb-q';
@@ -2965,7 +2966,8 @@ function r2BuildPanel(ctx) {
 function r2SetFirst(ctx, first) {
   ctx.first = !!first;
   if (first) { ctx.inline = true; }
-  ctx.el.className = 'fb' + (first ? ' is-first' : '') + ((ctx.room === 'shelf' && !ctx.inline) ? ' is-sheet' : '') + (ctx.hand ? ' is-hand' : '');
+  // B3: as a sheet it is the kit's card too (.kit-card; the CSS makes it one only under 760, as before)
+  ctx.el.className = 'fb' + (first ? ' is-first' : '') + ((ctx.room === 'shelf' && !ctx.inline) ? ' is-sheet kit-card' : '') + (ctx.hand ? ' is-hand' : '');
   ctx.h.textContent = first ? 'Find your first book' : 'Find a book';
   if (first && ctx.done.parentNode) { ctx.head.removeChild(ctx.done); }
   if (!first && !ctx.done.parentNode) { ctx.head.appendChild(ctx.done); }
@@ -3027,7 +3029,8 @@ function r2Open(uid) {
 }
 function r2Close(giveBackFocus) {
   r2Drop();
-  if (giveBackFocus) { var pill = document.querySelector('.shelf.sh3 .sh3-add'); if (pill) { pill.focus(); } }
+  // B3: the kit's hand-back; the Shelf's plus is where the focus goes, as the B2 focus fix has it
+  if (giveBackFocus) { kitGiveBack(document.querySelector('.shelf.sh3 .sh3-add'), null, true); }
 }
 // Called at the end of renderShelf, signed in. Puts the panel back after a redraw (an add, a sync
 // landing), opens it on an empty shelf, on the way back from a book opened from it, and from Capture.
@@ -14837,54 +14840,35 @@ function buildBookLensPanel(bookId, user) {
   return panel;
 }
 
-// The Edit/more disclosure body: the surplus power-controls (fix-this-book,
-// ISBN re-fetch, tradition, remove-from-shelf) per the Stage 0 decision.
-function buildBookEditPanel(bookId, book, user) {
-  var panel = document.createElement('div');
-  panel.className = 'bk-edit-panel lum-glass';
-  panel.appendChild(bkBlabel('Edit details'));
-
-  var fixRow = document.createElement('div');
-  fixRow.className = 'bk-edit-row';
-  var fixBtn = document.createElement('button');
-  fixBtn.type = 'button';
-  fixBtn.className = 'bk-edit-btn';
-  fixBtn.textContent = '↺ Fix this book';
-  fixBtn.addEventListener('click', function() {
-    fixBtn.disabled = true;
-    fixBtn.textContent = 'Looking up…';
-    // SCAN-FIX.1 — noFallback: this button overwrites title/author/year/publisher, and the
-    // Open Library fallback keeps only the first author — one tap in a Google outage could
-    // drop a co-author with no undo. Opted out until this button has a preview (r22).
-    var q = (book.isbn && ('' + book.isbn).length > 0)
-      ? { kind: 'isbn', isbn: book.isbn, noFallback: true }
-      : { kind: 'title', title: book.title || '', author: book.author || '' };
-    resolveBook(q, function(result) {
-      if (!state.books[bookId]) { return; }
-      if (result && result.status !== 'none' && result.book) {
-        var rb = result.book, b = state.books[bookId];
-        if (rb.title) { b.title = rb.title; }
-        if (rb.author) { b.author = rb.author; }
-        if (rb.isbn) { b.isbn = rb.isbn; }
-        if (rb.year) { b.year = rb.year; }
-        if (typeof rb.pageCount === 'number') { b.pageCount = rb.pageCount; }
-        if (rb.publisher) { b.publisher = rb.publisher; }
-        if (rb.description) { b.description = rb.description; }
-        if (rb.coverUrl) { b.coverUrl = rb.coverUrl; }
-        markBooksDirty();
-        saveState();
-      }
-      renderBookDetail(bookId);
-    });
+// B3: three of the Edit/more panel's controls, hoisted out of it whole (statement for statement) so the earlier
+// page's panel and B3's Details card share ONE copy each: Fix this book's lookup, the ISBN field, the Category
+// picker. Each still ends in renderBookDetail(bookId), which redraws an open Details card too.
+function bkFixLookup(bookId, book) {
+  // SCAN-FIX.1 — noFallback: this button overwrites title/author/year/publisher, and the
+  // Open Library fallback keeps only the first author — one tap in a Google outage could
+  // drop a co-author with no undo. Opted out until this button has a preview (r22).
+  var q = (book.isbn && ('' + book.isbn).length > 0)
+    ? { kind: 'isbn', isbn: book.isbn, noFallback: true }
+    : { kind: 'title', title: book.title || '', author: book.author || '' };
+  resolveBook(q, function(result) {
+    if (!state.books[bookId]) { return; }
+    if (result && result.status !== 'none' && result.book) {
+      var rb = result.book, b = state.books[bookId];
+      if (rb.title) { b.title = rb.title; }
+      if (rb.author) { b.author = rb.author; }
+      if (rb.isbn) { b.isbn = rb.isbn; }
+      if (rb.year) { b.year = rb.year; }
+      if (typeof rb.pageCount === 'number') { b.pageCount = rb.pageCount; }
+      if (rb.publisher) { b.publisher = rb.publisher; }
+      if (rb.description) { b.description = rb.description; }
+      if (rb.coverUrl) { b.coverUrl = rb.coverUrl; }
+      markBooksDirty();
+      saveState();
+    }
+    renderBookDetail(bookId);
   });
-  fixRow.appendChild(fixBtn);
-  panel.appendChild(fixRow);
-
-  var isbnRow = document.createElement('div');
-  isbnRow.className = 'bk-edit-row';
-  var isbnLabel = document.createElement('label');
-  isbnLabel.className = 'bk-edit-label';
-  isbnLabel.textContent = 'ISBN';
+}
+function bkIsbnField(bookId, book) {
   var isbnField = document.createElement('input');
   isbnField.type = 'text';
   isbnField.className = 'bk-edit-input';
@@ -14914,6 +14898,69 @@ function buildBookEditPanel(bookId, book, user) {
       if (parts[0] === 'book' && parts[1] === bookId) { renderBookDetail(bookId); }
     });
   });
+  return isbnField;
+}
+function bkCategorySelect(bookId, book) {
+  var catSelect = document.createElement('select');
+  catSelect.className = 'bk-edit-select';
+  var curOverride = (typeof book.categoryOverride === 'string') ? book.categoryOverride : '';
+  var autoOpt = document.createElement('option');
+  autoOpt.value = '';
+  autoOpt.textContent = 'Auto (Praxis decides)';
+  if (curOverride === '') { autoOpt.selected = true; }
+  catSelect.appendChild(autoOpt);
+  var baseCats = (typeof SHELF_CATEGORIES !== 'undefined') ? SHELF_CATEGORIES : [];
+  var uncatLabel = (typeof CATEGORY_UNCATEGORIZED !== 'undefined') ? CATEGORY_UNCATEGORIZED : 'Uncategorized';
+  var catOpts = baseCats.concat([uncatLabel]);
+  var cci;
+  for (cci = 0; cci < catOpts.length; cci++) {
+    var copt = document.createElement('option');
+    copt.value = catOpts[cci];
+    copt.textContent = catOpts[cci];
+    if (catOpts[cci] === curOverride) { copt.selected = true; }
+    catSelect.appendChild(copt);
+  }
+  catSelect.onchange = function(ev) {
+    if (!state.books[bookId]) { return; }
+    var val = ev.target.value;
+    var b = state.books[bookId];
+    b.categoryOverride = val;
+    b.category = (val === '') ? '' : val;
+    ensureBookFields(b);
+    markBooksDirty();
+    saveState();
+    renderBookDetail(bookId);
+  };
+  return catSelect;
+}
+
+// The Edit/more disclosure body: the surplus power-controls (fix-this-book,
+// ISBN re-fetch, tradition, remove-from-shelf) per the Stage 0 decision.
+function buildBookEditPanel(bookId, book, user) {
+  var panel = document.createElement('div');
+  panel.className = 'bk-edit-panel lum-glass';
+  panel.appendChild(bkBlabel('Edit details'));
+
+  var fixRow = document.createElement('div');
+  fixRow.className = 'bk-edit-row';
+  var fixBtn = document.createElement('button');
+  fixBtn.type = 'button';
+  fixBtn.className = 'bk-edit-btn';
+  fixBtn.textContent = '↺ Fix this book';
+  fixBtn.addEventListener('click', function() {
+    fixBtn.disabled = true;
+    fixBtn.textContent = 'Looking up…';
+    bkFixLookup(bookId, book);
+  });
+  fixRow.appendChild(fixBtn);
+  panel.appendChild(fixRow);
+
+  var isbnRow = document.createElement('div');
+  isbnRow.className = 'bk-edit-row';
+  var isbnLabel = document.createElement('label');
+  isbnLabel.className = 'bk-edit-label';
+  isbnLabel.textContent = 'ISBN';
+  var isbnField = bkIsbnField(bookId, book);
   isbnRow.appendChild(isbnLabel);
   isbnRow.appendChild(isbnField);
   panel.appendChild(isbnRow);
@@ -14954,36 +15001,7 @@ function buildBookEditPanel(bookId, book, user) {
   var catLabel = document.createElement('label');
   catLabel.className = 'bk-edit-label';
   catLabel.textContent = 'Category';
-  var catSelect = document.createElement('select');
-  catSelect.className = 'bk-edit-select';
-  var curOverride = (typeof book.categoryOverride === 'string') ? book.categoryOverride : '';
-  var autoOpt = document.createElement('option');
-  autoOpt.value = '';
-  autoOpt.textContent = 'Auto (Praxis decides)';
-  if (curOverride === '') { autoOpt.selected = true; }
-  catSelect.appendChild(autoOpt);
-  var baseCats = (typeof SHELF_CATEGORIES !== 'undefined') ? SHELF_CATEGORIES : [];
-  var uncatLabel = (typeof CATEGORY_UNCATEGORIZED !== 'undefined') ? CATEGORY_UNCATEGORIZED : 'Uncategorized';
-  var catOpts = baseCats.concat([uncatLabel]);
-  var cci;
-  for (cci = 0; cci < catOpts.length; cci++) {
-    var copt = document.createElement('option');
-    copt.value = catOpts[cci];
-    copt.textContent = catOpts[cci];
-    if (catOpts[cci] === curOverride) { copt.selected = true; }
-    catSelect.appendChild(copt);
-  }
-  catSelect.onchange = function(ev) {
-    if (!state.books[bookId]) { return; }
-    var val = ev.target.value;
-    var b = state.books[bookId];
-    b.categoryOverride = val;
-    b.category = (val === '') ? '' : val;
-    ensureBookFields(b);
-    markBooksDirty();
-    saveState();
-    renderBookDetail(bookId);
-  };
+  var catSelect = bkCategorySelect(bookId, book);
   catRow.appendChild(catLabel);
   catRow.appendChild(catSelect);
   panel.appendChild(catRow);
@@ -15262,6 +15280,8 @@ function buildValueMarkRegister(kind, objId) {
 // closed "More about this book" row that keeps everything the drawing drops
 // (rating, moved-me, the finish date, arcs, sub-theories, values, the synopsis,
 // the book's details, Edit / more, Find this book) reachable.
+//   * B3 (v3.350): the status is a pill by the title and the foot is one Details row,
+//     which opens the Details card (bk4OpenDetails, below bk4Focus); the fold is gone.
 //   * Reading status at the foot is INTERIM (ruling 19 Nov): the cover tap (r94),
 //     the hold menu (r93) and the hint (r95) are L4b-4, which removes the row.
 //   * Signed out, the page is the earlier one (renderBookDetailV1): the drawing
@@ -15274,7 +15294,7 @@ function buildValueMarkRegister(kind, objId) {
 // artifact.yumiMayRead (the existing switch). No new field, no new storage key.
 // =====================================================================
 var BK4_ARTIFACT_PAGE = true;
-var bk4St = { notes: false, status: false, more: false };   // the book page's folds, kept across its own re-renders
+var bk4St = { notes: false };   // the book page's fold (See all notes), kept across its own re-renders (B3: the status and More folds are gone)
 var bk4aSt = { edit: false };                                // the artifact page: is Edit open
 var bk4aDrafts = {};                                         // unsaved artifact words by book id, in memory only, until Save or Cancel
 var bk4From = 'books';       // the room the book page was opened from (its Back and the word on it); memory only
@@ -15380,13 +15400,14 @@ function renderBookDetail(bookId) {
   if (!host) { return; }
   var uid = lxUid();
   if (!uid) { renderBookDetailV1(bookId); return; }
-  if (!bk4Here(host, 'book', bookId)) { bk4St = { notes: false, status: false, more: false }; }
+  if (!bk4Here(host, 'book', bookId)) { bk4St = { notes: false }; }
   host.innerHTML = '';
   var page = lxEl('section', 'lx lx-page ol bk4');
   page.setAttribute('data-bk4', 'book:' + bookId);
   host.appendChild(page);
   var book = (state.books && state.books[bookId]) || null;
   if (!book) {
+    if (bk4dApi && bk4dApi.data === bookId) { bk4dApi.close(true); }   // B3: its Details card goes with it
     bk4Plain(page, 'Book not found.', 'See your shelf', '#books');
     return;
   }
@@ -15414,6 +15435,7 @@ function renderBookDetail(bookId) {
   // a long title steps down a size (ruling 19 Nov): the cover card cuts it off, so the whole title must fit here
   tx.appendChild(lxEl('h2', (book.title || '').length > 40 ? 'long' : '', book.title || 'Untitled'));
   if (book.author) { tx.appendChild(lxEl('span', 'bk4-au', book.author)); }
+  tx.appendChild(bk4Pill(bookId, book, rerender));   // B3: the reading status, a pill by the title
   var cat = classifyBookLocal(book);
   if (cat) {
     // the category is a door to its page (ruling 19 Nov); that page's Back returns here
@@ -15509,108 +15531,220 @@ function renderBookDetail(bookId) {
   right.appendChild(as);
   col.appendChild(right);
 
-  // ---- the foot: Reading status (interim, until L4b-4), then More about this book ----
+  // ---- the foot: one Details row (B3, frame 6); it opens the Details card ----
   var foot = lxEl('div', 'bk4-foot');
   var fg = lxEl('div', 'ol-grp');
-  var cur = normalizeStatus(book.status);
-  var srow = lxBtn('ol-rw', '', function () { bk4St.status = !bk4St.status; rerender(); bk4Focus('bk4-srow'); });
-  srow.id = 'bk4-srow';
-  srow.setAttribute('aria-expanded', bk4St.status ? 'true' : 'false');
-  var stx = lxEl('span', 'ol-tx');
-  stx.appendChild(lxEl('span', 'bk4-rt', 'Reading status'));
-  srow.appendChild(stx);
-  srow.appendChild(lxEl('span', 'ol-chev' + (bk4St.status ? ' open' : ''), '›'));
-  fg.appendChild(srow);
-  if (bk4St.status) {
-    var segw = lxEl('div', 'bk4-segw');
-    var seg = lxEl('div', 'ol-seg');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'Reading status');
-    var opts = [['reading', 'Reading'], ['read', 'Have read'], ['will-read', 'Will read']];
-    for (i = 0; i < opts.length; i++) {
-      (function (o) {
-        var b = lxBtn('', o[1], function () {
-          if (!state.books[bookId]) { return; }
-          var was = state.books[bookId].status, hadFin = state.books[bookId].hasOwnProperty('finishedAt'), wasFin = state.books[bookId].finishedAt;
-          state.books[bookId].status = o[0];
-          // as before: the first time a book goes 'read', stamp finishedAt
-          if (o[0] === 'read' && !state.books[bookId].finishedAt) { state.books[bookId].finishedAt = Date.now(); }
-          markBooksDirty();
-          saveState();
-          bk4St.status = false;
-          rerender();
-          bk4Focus('bk4-srow');
-          // Undo puts back the status AND the finish stamp: a slip must not leave a Finished date for good
-          lxToast(o[1] + '.', function () {
-            if (!state.books[bookId]) { return; }
-            state.books[bookId].status = was;
-            if (hadFin) { state.books[bookId].finishedAt = wasFin; } else { delete state.books[bookId].finishedAt; }
-            markBooksDirty();
-            saveState();
-            rerender();
-          });
-        });
-        b.setAttribute('aria-pressed', cur === o[0] ? 'true' : 'false');
-        seg.appendChild(b);
-      })(opts[i]);
-    }
-    segw.appendChild(seg);
-    fg.appendChild(segw);
-  }
-  var mrow = lxBtn('ol-rw', '', function () { bk4St.more = !bk4St.more; rerender(); bk4Focus('bk4-mrow'); });
-  mrow.id = 'bk4-mrow';
-  mrow.setAttribute('aria-expanded', bk4St.more ? 'true' : 'false');
-  var mtx = lxEl('span', 'ol-tx');
-  mtx.appendChild(lxEl('span', 'bk4-rt', 'More about this book'));
-  mrow.appendChild(mtx);
-  mrow.appendChild(lxEl('span', 'ol-chev' + (bk4St.more ? ' open' : ''), '›'));
-  fg.appendChild(mrow);
+  var drow = lxBtn('ol-rw', '', function () { bk4OpenDetails(bookId, drow); });
+  drow.id = 'bk4-drow';
+  drow.setAttribute('aria-haspopup', 'dialog');
+  var dtx = lxEl('span', 'ol-tx');
+  dtx.appendChild(lxEl('span', 'bk4-rt', 'Details'));
+  dtx.appendChild(lxEl('span', 'ol-s', 'Rating, dates, edition and category'));
+  drow.appendChild(dtx);
+  drow.appendChild(lxEl('span', 'ol-chev', '›'));
+  fg.appendChild(drow);
   foot.appendChild(fg);
-  if (bk4St.more) { foot.appendChild(bk4More(bookId, book, user)); }
   page.appendChild(foot);
+  // an open Details card for this book is drawn again with the page (a star, a category, Fix this book)
+  if (bk4dApi && bk4dApi.data === bookId) { bk4dApi.redraw(); }
 }
 function bk4Focus(id) {
   var e = document.getElementById(id);
   if (e && typeof e.focus === 'function') { try { e.focus(); } catch (err) {} }
 }
 
-// "More about this book": everything the drawn page drops, kept as it was -- the
-// earlier page's own builders, in the earlier page's own dress (.bk-surface tokens),
-// so nothing a reader could do on #book/<id> is lost while the rooms are redrawn.
-function bk4More(bookId, book, user) {
-  var more = lxEl('div', 'bk4-more bk-surface lum-amber-deep');
-  var rooted = rootedSubTheories(bookId);
-  var i;
+// =====================================================================
+// B3 (v3.350; BETA.md row B3; docs/checkpoints/b3-book-details.md; the design kit of 27 Nov, frames 6 to 8;
+// the pattern page of 30 Nov; Preston's rulings of 30 Nov): the reading status is a pill by the title
+// (the pattern page's pill, D5), its three choices in the kit's small pop-up; the status row and the
+// "More about this book" fold become one Details row, which opens the Details card (the kit's card): the
+// drawn rows (Rating, Finished, This moved me; Category, Edition, ISBN, Values; Fix this book, Remove from
+// shelf), then everything the fold held that the drawing does not draw, in the fold's order and behaviour
+// (ruled 30 Nov). No Tradition picker. Remove asks first in the kit's ask, in words that say what deleteBook
+// does (D1): the artifact goes, the notes stay. Every write is the one the page made before.
+// =====================================================================
+var bk4dApi = null;   // the open Details card's api, or null
 
-  // the reader's own line: rating, the finish date, moved-me
-  var controls = lxEl('div', 'bk-controls bk-meta-line');
-  var rate = lxEl('div', 'bk-rate');
-  rate.appendChild(lxEl('span', 'bk-rk', 'Rating'));
-  rate.appendChild(buildBookRatingStars(bookId, book));
-  controls.appendChild(rate);
+// The pill: a dot and the status (the pattern page's .spill). Reading = a gold dot, Will read = a ring,
+// Have read = a filled ink-2 dot.
+function bk4Pill(bookId, book, rerender) {
+  var cur = normalizeStatus(book.status), label = bk4StLabel(cur);
+  var pill = lxBtn('bk4-pill is-' + cur, '', function () { bk4StatusPop(bookId, pill, rerender); });
+  var dot = lxEl('i');
+  pill.id = 'bk4-pill';
+  dot.setAttribute('aria-hidden', 'true');
+  pill.appendChild(dot);
+  pill.appendChild(lxEl('span', '', label));
+  pill.setAttribute('aria-haspopup', 'dialog');
+  pill.setAttribute('aria-label', 'Reading status: ' + label + '. Change it');
+  return pill;
+}
+function bk4StLabel(code) {
+  var i;
+  for (i = 0; i < R2_ST.length; i++) { if (R2_ST[i][0] === code) { return R2_ST[i][1]; } }
+  return R2_ST[0][1];
+}
+// The small pop-up by the pill: Reading, Will read, Have read; the one that stands is pressed. A choice saves
+// at once, with the Undo the status row gave (unchanged), and the focus goes back to the pill.
+function bk4StatusPop(bookId, pill, rerender) {
+  if (!state.books[bookId]) { return; }
+  var cur = normalizeStatus(state.books[bookId].status);
+  kitPop(pill, { label: 'Reading status', from: pill, fill: function (pop, api) {
+    var pa = lxEl('div', 'kit-pa'), i;
+    pop.appendChild(lxEl('span', 'kit-pop-k', 'Reading status'));
+    for (i = 0; i < R2_ST.length; i++) {
+      (function (o) {
+        var b = lxBtn('kit-btn' + (cur === o[0] ? ' is-ink' : ''), o[1], function () {
+          if (o[0] !== cur) { bk4SetStatus(bookId, o[0], o[1], rerender); }
+          api.close();   // after the redraw: the focus goes to the new pill (kitGiveBack finds it by its id)
+        });
+        b.setAttribute('aria-pressed', cur === o[0] ? 'true' : 'false');
+        pa.appendChild(b);
+      })(R2_ST[i]);
+    }
+    pop.appendChild(pa);
+  } });
+}
+// The status write the book page's Reading status row made, moved here unchanged (v3.349 views.js:15532-15551):
+// the status, the first finish stamp, the save, and the Undo that puts back the status AND the stamp.
+function bk4SetStatus(bookId, code, label, rerender) {
+  if (!state.books[bookId]) { return; }
+  var was = state.books[bookId].status, hadFin = state.books[bookId].hasOwnProperty('finishedAt'), wasFin = state.books[bookId].finishedAt;
+  state.books[bookId].status = code;
+  // as before: the first time a book goes 'read', stamp finishedAt
+  if (code === 'read' && !state.books[bookId].finishedAt) { state.books[bookId].finishedAt = Date.now(); }
+  markBooksDirty();
+  saveState();
+  rerender();
+  // Undo puts back the status AND the finish stamp: a slip must not leave a Finished date for good
+  lxToast(label + '.', function () {
+    if (!state.books[bookId]) { return; }
+    state.books[bookId].status = was;
+    if (hadFin) { state.books[bookId].finishedAt = wasFin; } else { delete state.books[bookId].finishedAt; }
+    markBooksDirty();
+    saveState();
+    rerender();
+  });
+}
+
+// The Details card. from: the Details row (the focus goes back to it).
+function bk4OpenDetails(bookId, from) {
+  var book = state.books && state.books[bookId];
+  if (!book) { return; }
+  if (bk4dApi) { bk4dApi.close(true); }
+  bk4dApi = kitCard({
+    title: 'Details', label: 'Details for ' + (book.title || 'this book'), from: from, cls: 'bk4d', data: bookId,
+    fill: function (body, api) { bk4DetailsFill(bookId, body, api); },
+    onClose: function (api) { if (bk4dApi === api) { bk4dApi = null; } }
+  });
+}
+function bk4dRow(label, forId) {
+  var row = lxEl('div', 'bk4d-row'), k = lxEl(forId ? 'label' : 'span', 'bk4d-k', label);
+  if (forId) { k.htmlFor = forId; }
+  row.appendChild(k);
+  return row;
+}
+// The finish date, as "More about this book" showed it: dateRead, else the finishedAt stamp.
+function bk4FinText(book) {
   var fin = '';
   if (book.dateRead) { fin = '' + book.dateRead; }
   else if (typeof book.finishedAt === 'number') {
     try { fin = new Date(book.finishedAt).toLocaleDateString(); } catch (eF) { fin = ''; }
   }
-  if (fin) {
-    var finWrap = lxEl('div', 'bk-finished');
-    finWrap.appendChild(lxEl('span', 'bk-rk', 'Finished'));
-    finWrap.appendChild(lxEl('span', 'bk-rv', fin));
-    controls.appendChild(finWrap);
-  }
-  var movedBtn = lxBtn('bk-moved' + (book.movedMe ? ' on' : ''), book.movedMe ? '♥ Moved you' : '♡ This moved me', function () {
+  return fin;
+}
+function bk4DetailsFill(bookId, body, api) {
+  var book = state.books && state.books[bookId], user = getCurrentUser(), uid = lxUid();
+  var g1, g2, g3, row, sw, sel, inp, ed, vreg, vwrap, fix, ft, rm, i;
+  if (!book || !uid) { return; }
+
+  // ---- Rating, Finished, This moved me ----
+  g1 = lxEl('div', 'bk4d-grp');
+  row = bk4dRow('Rating');
+  row.className = 'bk4d-row bk4d-rate';
+  row.appendChild(buildBookRatingStars(bookId, book));   // a star saves and redraws the page, and so this card
+  g1.appendChild(row);
+  row = bk4dRow('Finished');
+  row.appendChild(lxEl('span', 'bk4d-v', bk4FinText(book) || 'Not finished yet'));
+  g1.appendChild(row);
+  row = bk4dRow('This moved me', 'bk4d-moved');
+  sw = lxBtn('bk4d-sw', '', function () {
+    // the "This moved me" write, as the fold's button made it
     if (!state.books[bookId]) { return; }
     var on = !state.books[bookId].movedMe;
     state.books[bookId].movedMe = on;
     markBooksDirty();
     saveState();
-    movedBtn.classList.toggle('on', on);
-    movedBtn.textContent = on ? '♥ Moved you' : '♡ This moved me';
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
   });
-  controls.appendChild(movedBtn);
-  more.appendChild(controls);
+  sw.id = 'bk4d-moved';
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', book.movedMe ? 'true' : 'false');
+  row.appendChild(sw);
+  g1.appendChild(row);
+  body.appendChild(g1);
 
+  // ---- Category, Edition, ISBN, Values ----
+  g2 = lxEl('div', 'bk4d-grp');
+  row = bk4dRow('Category', 'bk4d-cat');
+  sel = bkCategorySelect(bookId, book);
+  sel.id = 'bk4d-cat';
+  sel.className = 'bk-edit-select bk4d-sel';
+  row.appendChild(sel);
+  row.appendChild(lxEl('span', 'bk4d-chev', '›'));
+  g2.appendChild(row);
+  ed = [];
+  if (book.year) { ed.push('' + book.year); }
+  if (book.publisher) { ed.push('' + book.publisher); }
+  if (ed.length) {   // as the fold's "The book" did, a row with nothing to say is left out
+    row = bk4dRow('Edition');
+    row.appendChild(lxEl('span', 'bk4d-v', ed.join(' · ')));
+    g2.appendChild(row);
+  }
+  row = bk4dRow('ISBN', 'bk4d-isbn');
+  inp = bkIsbnField(bookId, book);
+  inp.id = 'bk4d-isbn';
+  inp.className = 'bk-edit-input bk4d-in';
+  row.appendChild(inp);
+  g2.appendChild(row);
+  vreg = buildValueMarkRegister('book', bookId);
+  if (vreg) {
+    row = bk4dRow('Values');
+    row.className = 'bk4d-row bk4d-vrow';
+    // the register as the fold held it: in the fold's own dress (D3: unchanged)
+    vwrap = lxEl('div', 'bk4-more bk-surface lum-amber-deep bk4d-vr');
+    vwrap.appendChild(vreg);
+    row.appendChild(vwrap);
+    g2.appendChild(row);
+  }
+  body.appendChild(g2);
+
+  // ---- Fix this book, Remove from shelf ----
+  g3 = lxEl('div', 'bk4d-grp');
+  fix = lxBtn('bk4d-act', '', function () {
+    fix.disabled = true;
+    ft.textContent = 'Looking up…';
+    bkFixLookup(bookId, book);
+  });
+  fix.id = 'bk4d-fix';
+  ft = lxEl('span', 'bk4d-at', 'Fix this book');
+  fix.appendChild(ft);
+  fix.appendChild(lxEl('span', 'bk4d-as', 'Wrong cover, title or edition? Look it up again.'));
+  g3.appendChild(fix);
+  rm = lxBtn('bk4d-rm', 'Remove from shelf', function () { bk4AskRemove(bookId, rm); });
+  rm.id = 'bk4d-remove';
+  g3.appendChild(rm);
+  body.appendChild(g3);
+
+  // ---- what the fold held beyond the drawing, in its order, as it was (ruled 30 Nov) ----
+  body.appendChild(bk4dKept(bookId, book, user));
+}
+// The fold's other pieces (v3.349 bk4More, less what moved into the drawn rows above and less the Tradition
+// picker): the arcs and sub-theories, what it grew into, the synopsis, the page count, Find this book.
+function bk4dKept(bookId, book, user) {
+  var more = lxEl('div', 'bk4-more bk-surface lum-amber-deep bk4d-kept');
+  var rooted = rootedSubTheories(bookId);
+  var i;
   // arcs and sub-theories
   var arcChips = buildBookArcChips(bookId);
   if (arcChips) { more.appendChild(arcChips); }
@@ -15632,61 +15766,99 @@ function bk4More(bookId, book, user) {
     gsec.appendChild(glist);
     more.appendChild(gsec);
   }
-
-  // what your reading carries
-  var vreg = buildValueMarkRegister('book', bookId);
-  if (vreg) { more.appendChild(vreg); }
-
-  // what it's about, and the book's own details
+  // what it's about
   if (book.description && ('' + book.description).replace(/^\s+|\s+$/g, '') !== '') {
     var aboutBlock = lxEl('div', 'bk-block lum-glass');
     aboutBlock.appendChild(bkBlabel('What it’s about'));
     aboutBlock.appendChild(lxEl('p', 'bk-synopsis', '' + book.description));
     more.appendChild(aboutBlock);
   }
-  var metaBlock = lxEl('div', 'bk-block lum-glass bk-meta');
-  metaBlock.appendChild(bkBlabel('The book'));
-  var dl = document.createElement('dl');
-  function addMetaRow(term, val) {
-    if (val === null || val === undefined || ('' + val).replace(/^\s+|\s+$/g, '') === '') { return; }
-    dl.appendChild(lxEl('dt', '', term));
-    dl.appendChild(lxEl('dd', '', '' + val));
-  }
-  addMetaRow('First published', book.year ? ('' + book.year) : '');
-  addMetaRow('Pages', (typeof book.pageCount === 'number' && book.pageCount > 0) ? book.pageCount : '');
-  addMetaRow('Publisher', book.publisher || '');
-  addMetaRow('ISBN', book.isbn || '');
-  var subjects = [];
-  var btrad = book.traditionOverride || book.tradition;
-  if (btrad && btrad !== 'unassigned') {
-    subjects.push((typeof TRADITION_LABELS !== 'undefined' && TRADITION_LABELS[btrad]) ? TRADITION_LABELS[btrad] : btrad);
-  }
-  if (book.category && ('' + book.category).replace(/^\s+|\s+$/g, '') !== '') { subjects.push(book.category); }
-  if (subjects.length > 0) { addMetaRow('Subjects', subjects.join(' · ')); }
-  if (dl.childNodes.length > 0) {
+  // the page count (the fold's "The book" block; its year, publisher, ISBN and subjects are the drawn rows now)
+  if (typeof book.pageCount === 'number' && book.pageCount > 0) {
+    var metaBlock = lxEl('div', 'bk-block lum-glass bk-meta');
+    metaBlock.appendChild(bkBlabel('The book'));
+    var dl = document.createElement('dl');
+    dl.appendChild(lxEl('dt', '', 'Pages'));
+    dl.appendChild(lxEl('dd', '', '' + book.pageCount));
     metaBlock.appendChild(dl);
     more.appendChild(metaBlock);
   }
-
-  // Edit / more, and Find this book
-  var tail = lxEl('div', 'bk4-tail');
-  var editToggle = lxBtn('bk-edit-toggle', _bookDetailEditOpen ? 'Close edit' : 'Edit / more', function () {
-    _bookDetailEditOpen = !_bookDetailEditOpen;
-    renderBookDetail(bookId);
-  });
-  editToggle.setAttribute('aria-expanded', _bookDetailEditOpen ? 'true' : 'false');
-  tail.appendChild(editToggle);
+  // Find this book
   var findUrl = buildBookshopUrl(book.isbn);
   if (findUrl) {
+    var tail = lxEl('div', 'bk4-tail');
     var findLink = lxEl('a', 'bk-find', 'Find this book');
     findLink.href = findUrl;
     findLink.target = '_blank';
     findLink.rel = 'noopener noreferrer';
     tail.appendChild(findLink);
+    more.appendChild(tail);
   }
-  more.appendChild(tail);
-  if (_bookDetailEditOpen) { more.appendChild(buildBookEditPanel(bookId, book, user)); }
   return more;
+}
+
+// Remove asks first (D1, D2). The words say what deleteBook does: the reader's artifact for this book goes;
+// the notes stay in the Notebook, no longer filed to it; and (Preston's ruling of 30 Nov, at the first commit stop)
+// it leaves the arcs and lenses it is in, and the sub-theories holding it as evidence lose it. Each is counted the
+// way deleteBook walks it (its steps 3, 4 and 6). A clause is left out when there is nothing to say, so a book in no
+// arc, lens or sub-theory reads as before.
+function bk4RemoveWords(uid, bookId) {
+  var n = 0, k, e, j, s = '', arcs = 0, lenses = 0, subs = 0, list, leaves = [], sub = '';
+  if (state.notebookEntries) {
+    for (k in state.notebookEntries) {
+      if (!state.notebookEntries.hasOwnProperty(k)) { continue; }
+      e = state.notebookEntries[k];
+      if (!e || e.userId !== uid || !(e.bookIds instanceof Array)) { continue; }
+      for (j = 0; j < e.bookIds.length; j++) { if (e.bookIds[j] === bookId) { n++; break; } }
+    }
+  }
+  // deleteBook step 3: arc membership (an entry is {id, addedAt} or a bare id)
+  for (k in (state.arcs || {})) {
+    if (!state.arcs.hasOwnProperty(k) || !state.arcs[k] || !state.arcs[k].bookIds) { continue; }
+    list = state.arcs[k].bookIds;
+    for (j = 0; j < list.length; j++) { if (((list[j] && list[j].id) ? list[j].id : list[j]) === bookId) { arcs++; break; } }
+  }
+  // deleteBook step 4: sub-theory evidence of kind 'book'
+  for (k in (state.subTheories || {})) {
+    if (!state.subTheories.hasOwnProperty(k) || !state.subTheories[k] || !state.subTheories[k].evidence) { continue; }
+    list = state.subTheories[k].evidence;
+    for (j = 0; j < list.length; j++) { if (list[j] && list[j].kind === 'book' && list[j].refId === bookId) { subs++; break; } }
+  }
+  // deleteBook step 6: lens (theme) membership
+  for (k in (state.userThemes || {})) {
+    if (!state.userThemes.hasOwnProperty(k) || !state.userThemes[k] || !state.userThemes[k].bookIds) { continue; }
+    list = state.userThemes[k].bookIds;
+    for (j = 0; j < list.length; j++) { if (list[j] === bookId) { lenses++; break; } }
+  }
+  if (bk4Artifact(uid, bookId)) { s += 'Your artifact goes with it. '; }
+  if (n > 0) { s += 'Its ' + n + (n === 1 ? ' note stays' : ' notes stay') + ' in your Notebook. '; }
+  if (arcs > 0) { leaves.push(arcs + (arcs === 1 ? ' arc' : ' arcs')); }
+  if (lenses > 0) { leaves.push(lenses + (lenses === 1 ? ' lens' : ' lenses')); }
+  if (subs > 0) { sub = subs + (subs === 1 ? ' sub-theory loses' : ' sub-theories lose') + ' it as evidence'; }
+  if (leaves.length && sub) { s += 'It also leaves ' + leaves.join(' and ') + ', and ' + sub + '. '; }
+  else if (leaves.length) { s += 'It also leaves ' + leaves.join(' and ') + '. '; }
+  else if (sub) { s += sub.charAt(0).toUpperCase() + sub.slice(1) + '. '; }
+  return s + 'This can’t be undone.';
+}
+function bk4AskRemove(bookId, from) {
+  var uid = lxUid(), book = state.books && state.books[bookId];
+  if (!uid || !book) { return; }
+  kitAsk({
+    title: 'Remove ' + (book.title || 'this book') + '?',
+    words: bk4RemoveWords(uid, bookId),
+    keep: 'Keep it', go: 'Remove from shelf', from: from,
+    onGo: function (ask) {
+      // the existing delete, unchanged; then the Shelf, as the earlier confirm row did. No Undo.
+      if (deleteBook(uid, bookId)) {
+        ask.close(true);
+        if (bk4dApi) { bk4dApi.close(true); }
+        if (typeof showToast === 'function') { showToast('Removed from your shelf'); }
+        location.hash = 'books';
+      } else {
+        ask.close();
+      }
+    }
+  });
 }
 
 function renderArtifact(bookId) {
@@ -29510,6 +29682,234 @@ function lxOpenSheet(label, build) {
   if (first && first.focus) { first.focus(); }
   return api;
 }
+
+// =====================================================================
+// === KIT -- begin ===  (B3, v3.350; BETA.md row B3; docs/checkpoints/b3-book-details.md)
+// The touch kit's two shared parts, written ONCE here and in one CSS block (tools/kit-test fails on a second
+// copy of either):
+//   * the CARD (kitCard): under 760 px a sheet that rises from the bottom, its top 54 px down, a grabber, a
+//     title and Done; it closes by Done, by a pull down and by Escape. From 760 px a centred panel, 520 px
+//     wide (ruling D9). Find a book's sheet is built on the same top (kitCardTop) and the same CSS
+//     (.kit-card), with no pull down and no rise (ruling D11).
+//   * the SMALL POP-UP (kitPop): a small card by the control that opened it; kitAsk is the same pop-up in
+//     the middle of the screen, the way a book asks before it goes (the pattern page's rule 6).
+// Behaviour, sizes and timings are the approved pattern page's (30 Nov); the card's top is the live Find a
+// book sheet's look (ruling D8). Every card and pop-up gives the focus back to the control that opened it.
+// A part is drawn first and focused after, never un-hidden and focused in one instant, so the focus holds
+// with reduced motion on as well as off.
+// =====================================================================
+var kitCards = [];        // the open cards, the top one last (each its api)
+var kitPopApi = null;     // the open pop-up's api, or null
+var kitKeyOn = false;     // the one Escape listener is in place
+var KIT_GO_MS = 480;      // a card's way out on a phone (the pattern page's .48 s spring)
+var KIT_FADE_MS = 200;    // a pop-up's way out
+var KIT_PULL = 110;       // px: a pull further than this sends the card away
+
+function kitWide() { return !!(window.matchMedia && window.matchMedia('(min-width: 760px)').matches); }
+function kitDrop(el) { if (el && el.parentNode) { el.parentNode.removeChild(el); } }
+function kitFocusables(root) { return root.querySelectorAll('button, input, select, textarea, a[href]'); }
+// The control to give the focus back to: the one given, or the one carrying its id now (a redraw may have
+// replaced it); else the fallback. letScroll: the page may scroll to show it (Find a book's plus, as before).
+function kitFind(c) {
+  if (typeof c === 'string') { return document.getElementById(c); }
+  if (c && c.nodeType === 1 && !document.body.contains(c) && c.id) { return document.getElementById(c.id); }
+  return c || null;
+}
+function kitGiveBack(from, fallback, letScroll) {
+  var e = kitFind(from);
+  if (!e || !document.body.contains(e)) { e = kitFind(fallback); }
+  if (!e || !document.body.contains(e) || typeof e.focus !== 'function') { return null; }
+  if (letScroll) { e.focus(); return e; }
+  try { e.focus({ preventScroll: true }); } catch (err) { e.focus(); }
+  return e;
+}
+// Escape closes the open pop-up, else the top card. One listener for the whole app.
+function kitKeys() {
+  if (kitKeyOn) { return; }
+  kitKeyOn = true;
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.keyCode !== 27) { return; }
+    if (kitPopApi) { e.preventDefault(); kitPopApi.close(); return; }
+    if (kitCards.length) { e.preventDefault(); kitCards[kitCards.length - 1].close(); }
+  });
+}
+// A route change closes what the kit has open (renderRoute calls this, beside the L4 sheet's own close).
+function kitRoute() {
+  var i;
+  if (kitPopApi && location.hash !== kitPopApi.route) { kitPopApi.close(true); }
+  for (i = kitCards.length - 1; i >= 0; i--) { if (kitCards[i] && location.hash !== kitCards[i].route) { kitCards[i].close(true); } }
+}
+// The card's top: the grabber, the title and Done. own is the caller's own class stem: 'fb' gives fb-grab,
+// fb-head, fb-h and fb-done beside the kit's names, so Find a book keeps every name its rig reads.
+function kitCardTop(title, onDone, own) {
+  var t = {
+    grab: lxEl('div', (own ? own + '-grab ' : '') + 'kit-grab'),
+    head: lxEl('div', (own ? own + '-head ' : '') + 'kit-head'),
+    h: lxEl('h2', (own ? own + '-h ' : '') + 'kit-h', title),
+    done: lxBtn((own ? own + '-done ' : '') + 'kit-done', 'Done', onDone)
+  };
+  t.grab.setAttribute('aria-hidden', 'true');
+  t.head.appendChild(t.h);
+  t.head.appendChild(t.done);
+  return t;
+}
+// THE CARD. o: { title, label, from (the opener, or its id), cls, data, fill(body, api), onClose }.
+// api: { el, body, route, data, redraw(), close(quiet) }; quiet: no focus given back (the room is going).
+function kitCard(o) {
+  var el = lxEl('div', 'kit-card kit-float kit-rise kit-out' + (o.cls ? ' ' + o.cls : ''));
+  var body = lxEl('div', 'kit-body'), closed = false, api, top;
+  if (kitPopApi) { kitPopApi.close(true); }
+  top = kitCardTop(o.title, function () { api.close(); }, '');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', o.label || o.title);
+  el.appendChild(top.grab);
+  el.appendChild(top.head);
+  el.appendChild(body);
+  api = {
+    el: el, body: body, route: location.hash, data: o.data,
+    // the card's words drawn again where they stand: its scroll and the focus inside it are kept
+    redraw: function () {
+      var all = kitFocusables(body), at = -1, j, st = body.scrollTop;
+      for (j = 0; j < all.length; j++) { if (all[j] === document.activeElement) { at = j; } }
+      body.textContent = '';
+      o.fill(body, api);
+      body.scrollTop = st;
+      if (at !== -1) {
+        all = kitFocusables(body);
+        if (all[at]) { try { all[at].focus({ preventScroll: true }); } catch (e) { all[at].focus(); } }
+      }
+    },
+    close: function (quiet) {
+      var k;
+      if (closed) { return; }
+      closed = true;
+      for (k = kitCards.length - 1; k >= 0; k--) { if (kitCards[k] === api) { kitCards.splice(k, 1); } }
+      if (kitPopApi) { kitPopApi.close(true); }
+      el.classList.remove('kit-drag');
+      el.style.top = '';
+      el.style.bottom = '';
+      el.style.removeProperty('--kit-dim');
+      el.classList.add('kit-going');
+      el.classList.add('kit-out');
+      if (kitWide()) { kitDrop(el); } else { window.setTimeout(function () { kitDrop(el); }, KIT_GO_MS); }
+      if (!quiet) { kitGiveBack(o.from); }
+      if (o.onClose) { o.onClose(api); }
+    }
+  };
+  o.fill(body, api);
+  kitKeys();
+  document.body.appendChild(el);
+  kitCards.push(api);
+  void el.offsetHeight;          // drawn where it starts (under the screen on a phone), then sent up
+  el.classList.remove('kit-out');
+  kitPull(el, top, body, api);
+  try { top.done.focus({ preventScroll: true }); } catch (e2) { top.done.focus(); }
+  return api;
+}
+// The pull down, on a phone only: by the grabber or the title row, or by the body when it is at its top
+// (not while a field in it holds the focus). Further than KIT_PULL sends the card away; less springs back.
+function kitPull(el, top, body, api) {
+  var on = false, y0 = 0, dy = 0, base = 0, ty = 0, hs = [top.grab, top.head], i;
+  function start(y) { on = true; y0 = y; dy = 0; base = el.getBoundingClientRect().top; el.classList.add('kit-drag'); }
+  function pull(y) {
+    dy = Math.max(0, y - y0);
+    el.style.top = (base + dy) + 'px';
+    el.style.bottom = (-dy) + 'px';
+    el.style.setProperty('--kit-dim', String(Math.max(0.15, 1 - dy / 420)));
+  }
+  function end() {
+    if (!on) { return; }
+    on = false;
+    el.classList.remove('kit-drag');
+    if (dy > KIT_PULL) { api.close(); return; }
+    el.style.top = '';
+    el.style.bottom = '';
+    el.style.removeProperty('--kit-dim');
+  }
+  function down(e) {
+    if (kitWide() || e.button > 0 || (e.target && e.target.closest && e.target.closest('.kit-done'))) { return; }
+    start(e.clientY);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function move(e) { if (on) { pull(e.clientY); } }
+  for (i = 0; i < hs.length; i++) {
+    hs[i].addEventListener('pointerdown', down);
+    hs[i].addEventListener('pointermove', move);
+    hs[i].addEventListener('pointerup', end);
+    hs[i].addEventListener('pointercancel', end);
+  }
+  body.addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
+  body.addEventListener('touchmove', function (e) {
+    var d = e.touches[0].clientY - ty, a = document.activeElement;
+    if (!on && !kitWide() && d > 8 && body.scrollTop <= 0 && !(a && body.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { start(ty); }
+    if (on) { if (e.cancelable) { e.preventDefault(); } pull(e.touches[0].clientY); }
+  }, { passive: false });
+  body.addEventListener('touchend', end);
+  body.addEventListener('touchcancel', end);
+}
+// THE SMALL POP-UP. anchor: the control it pops from (null for an ask). o: { label, from, ask, fill(pop, api) }.
+// It stands 8 px under its control, or over it when there is no room under; 12 px from either edge. A tap
+// outside it or Escape closes it; its first button takes the focus.
+function kitPop(anchor, o) {
+  var layer, pop, closed = false, api, r, w, h, vw, vh, cx, left, top, below, f;
+  if (kitPopApi) { kitPopApi.close(true); }
+  layer = lxEl('div', 'kit-layer');
+  pop = lxEl('div', 'kit-pop' + (o.ask ? ' kit-ask' : ''));
+  pop.setAttribute('role', o.ask ? 'alertdialog' : 'dialog');
+  pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-label', o.label);
+  layer.appendChild(pop);
+  api = {
+    el: pop, route: location.hash,
+    close: function (quiet) {
+      if (closed) { return; }
+      closed = true;
+      if (kitPopApi === api) { kitPopApi = null; }
+      layer.classList.add('kit-going');
+      layer.classList.remove('kit-on');
+      window.setTimeout(function () { kitDrop(layer); }, KIT_FADE_MS);
+      if (!quiet) { kitGiveBack(o.from || anchor); }
+    }
+  };
+  o.fill(pop, api);
+  layer.addEventListener('click', function (e) { if (e.target === layer) { api.close(); } });
+  kitKeys();
+  document.body.appendChild(layer);
+  kitPopApi = api;
+  if (!o.ask && anchor) {
+    r = anchor.getBoundingClientRect();
+    vw = document.documentElement.clientWidth;
+    vh = window.innerHeight;
+    w = pop.offsetWidth;
+    h = pop.offsetHeight;
+    cx = r.left + r.width / 2;
+    left = Math.max(12, Math.min(vw - w - 12, cx - w / 2));
+    below = r.bottom + 8;
+    top = (below + h < vh - 12) ? below : Math.max(12, r.top - h - 8);
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+    pop.style.transformOrigin = Math.round(cx - left) + 'px ' + (top === below ? '0' : '100%');
+  }
+  void layer.offsetHeight;       // drawn small and clear, then grown in
+  layer.classList.add('kit-on');
+  f = pop.querySelector('button');
+  if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+  return api;
+}
+// The ask: the small pop-up in the middle of the screen. Keep comes first, is the main button and takes the
+// focus (the pattern page's askRemove). o: { title, words, keep, go, from, onGo(api) }.
+function kitAsk(o) {
+  return kitPop(null, { ask: true, label: o.title, from: o.from, fill: function (pop, api) {
+    var pa = lxEl('div', 'kit-pa');
+    pop.appendChild(lxEl('h2', 'kit-ask-t', o.title));
+    pop.appendChild(lxEl('p', 'kit-ask-p', o.words));
+    pa.appendChild(lxBtn('kit-btn is-gold kit-keep', o.keep, function () { api.close(); }));
+    pa.appendChild(lxBtn('kit-btn kit-go', o.go, function () { o.onGo(api); }));
+    pop.appendChild(pa);
+  } });
+}
+// === KIT -- end ===
 
 // ---- covers + her reading -----------------------------------------------------
 // ids in book order; outIds = left-out books (dimmed, dashed); pick = the tapped

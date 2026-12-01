@@ -656,7 +656,8 @@ output, screenshots where useful). **A single FAIL blocks "done."**
 ## Operational notes
 
 - Z-INDEX LEDGER (consult before adding stacked chrome): Yumi Bloom 9999
-  · app modals/pickers 10021 · intro panels 10005 · intro summon 9990 ·
+  · app modals/pickers 10021 (the kit card too) · the kit's small pop-up
+  10022 (over a kit card; B3) · intro panels 10005 · intro summon 9990 ·
   intro journey 10060.
 - RENDER RIG: clear the service worker + caches before verifying any edit
   (the SW precaches index.html/components.css, so stale files serve

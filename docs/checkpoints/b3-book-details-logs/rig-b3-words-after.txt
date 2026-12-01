@@ -1,0 +1,307 @@
+== B3 book details and Remove, on words-after ==
+
+[setup] a reader with seven books: The Overstory (every detail), and six to remove (0, 1 and 3 notes, with and without an artifact)
+  PASS  setup the page helpers are in
+  PASS  setup the cloud holds the eleven books
+  PASS  setup the cloud holds the twelve notes and the four artifacts
+  PASS  setup the cloud holds the linked sub-theories' book evidence (rL2 in two, rL1 in one, rSO in one)
+
+[P5-words] the ask's words for each of the ten, at 390 Night
+  PASS  P5 the words for 0 notes, no artifact (Remove None)
+  PASS  P5 the words for 0 notes, an artifact (Remove Art)
+  PASS  P5 the words for 1 note, no artifact (Remove One)
+  PASS  P5 the words for 1 note, an artifact (Remove One Art)
+  PASS  P5 the words for 3 notes, no artifact (Remove Three)
+  PASS  P5 the words for 3 notes, an artifact (Remove Three Art)
+  PASS  P5 the words for 3 notes, an artifact, in 2 arcs, 2 lenses and 2 sub-theories (Remove Linked)
+  PASS  P5 the words for 0 notes, no artifact, in 1 arc, 1 lens and 1 sub-theory (Remove Linked One)
+  PASS  P5 the words for 0 notes, no artifact, evidence in 1 sub-theory only (Remove Evidence Only)
+  PASS  P5 the words for 1 note, no artifact, in 1 lens only (Remove Lens Only)
+
+[P5-linked] Remove Linked One, removed through the ask; what deleteBook did to its arc, lens and sub-theory
+  PASS  P5 Remove Linked One: gone; its arc, its lens and its sub-theory hold it no more; the others' links untouched (device)
+  PASS  P5 Remove Linked One: and in the cloud, its sub-theory holds it no more
+
+[B-390-night] the book page's behaviour, 390 night
+  PASS  P1 390 night: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+  PASS  P1 390 night: no Reading status row at the foot
+  PASS  P1 390 night: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+  PASS  P1 390 night: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+  PASS  P1 390 night: Have read: saved, with the finish stamp, on the device and in the cloud
+  PASS  P1 390 night: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+  PASS  P1 390 night: Reading: saved on the device and in the cloud
+  PASS  P2 390 night, reduced motion off: the switch took
+  PASS  P2 390 night, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 390 night, reduced motion off: the flower steps aside while the pop-up is open and comes back
+  PASS  P2 390 night, reduced motion on: the switch took
+  PASS  P2 390 night, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 390 night, reduced motion on: the flower steps aside while the pop-up is open and comes back
+  PASS  P3 390 night: one Details row (its line as drawn), 44 px or more; no More about this book
+  PASS  P3 390 night: a tap on it opens the Details card, Done focused
+  PASS  P3 390 night: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+  PASS  P3 390 night: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+  PASS  P3 390 night: a star: 2 saved on the device and in the cloud; the card stays open, drawn again with 2 lit, the focus kept on the star
+  PASS  P3 390 night: This moved me, a switch: turned on, on the device and in the cloud
+  PASS  P3 390 night: Category: Genre Fiction chosen, saved on the device and in the cloud, the card drawn again showing it
+  PASS  P3 390 night: ISBN: changed and left, saved on the device and in the cloud
+  PASS  P3 390 night: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+  PASS  P3 390 night: Add to an arc and Send to sub-theory open their pickers inside the card
+  PASS  P4 390 night, reduced motion off: the switch took
+  PASS  P4 390 night, reduced motion off: Done closes the card; the focus on the Details row
+  PASS  P4 390 night, reduced motion off: a short pull (60 px) moves the card with the finger and springs back
+  PASS  P4 390 night, reduced motion off: a pull of 160 px by the title row sends it away; the focus on the Details row
+  PASS  P4 390 night, reduced motion off: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+  PASS  P4 390 night, reduced motion off: Escape closes the card; the focus on the Details row
+  PASS  P4 390 night, reduced motion on: the switch took
+  PASS  P4 390 night, reduced motion on: Done closes the card; the focus on the Details row
+  PASS  P4 390 night, reduced motion on: a short pull (60 px) moves the card with the finger and springs back
+  PASS  P4 390 night, reduced motion on: a pull of 160 px by the title row sends it away; the focus on the Details row
+  PASS  P4 390 night, reduced motion on: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+  PASS  P4 390 night, reduced motion on: Escape closes the card; the focus on the Details row
+  PASS  P5 390 night: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+  PASS  P5 390 night: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+  PASS  P5 390 night: Remove from shelf: deleted once; gone from the device; its 1 note kept, filed to it no more; its artifact gone; no Undo; the Shelf
+  PASS  P5 390 night: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+  PASS  P8 390 night: Find a book opens by the plus as the sheet
+  PASS  P8 390 night: Find a book's sheet computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  PASS  P8 390 night: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+  PASS  P8 390 night: Done closes it, the focus on the plus
+
+[B-1360-night] the book page's behaviour, 1360 night
+  PASS  P1 1360 night: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+  PASS  P1 1360 night: no Reading status row at the foot
+  PASS  P1 1360 night: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+  PASS  P1 1360 night: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+  PASS  P1 1360 night: Have read: saved, with the finish stamp, on the device and in the cloud
+  PASS  P1 1360 night: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+  PASS  P1 1360 night: Reading: saved on the device and in the cloud
+  PASS  P2 1360 night, reduced motion off: the switch took
+  PASS  P2 1360 night, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 1360 night, reduced motion off: the flower steps aside while the pop-up is open and comes back
+  PASS  P2 1360 night, reduced motion on: the switch took
+  PASS  P2 1360 night, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 1360 night, reduced motion on: the flower steps aside while the pop-up is open and comes back
+  PASS  P3 1360 night: one Details row (its line as drawn), 44 px or more; no More about this book
+  PASS  P3 1360 night: a tap on it opens the Details card, Done focused
+  PASS  P3 1360 night: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+  PASS  P3 1360 night: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+  PASS  P3 1360 night: a star: 3 saved on the device and in the cloud; the card stays open, drawn again with 3 lit, the focus kept on the star
+  PASS  P3 1360 night: This moved me, a switch: turned off, on the device and in the cloud
+  PASS  P3 1360 night: Category: Theory & Philosophy chosen, saved on the device and in the cloud, the card drawn again showing it
+  PASS  P3 1360 night: ISBN: changed and left, saved on the device and in the cloud
+  PASS  P3 1360 night: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+  PASS  P3 1360 night: Add to an arc and Send to sub-theory open their pickers inside the card
+  PASS  P4 1360 night, reduced motion off: the switch took
+  PASS  P4 1360 night, reduced motion off: Done closes the card; the focus on the Details row
+  PASS  P4 1360 night, reduced motion off: Escape closes the card; the focus on the Details row
+  PASS  P4 1360 night, reduced motion on: the switch took
+  PASS  P4 1360 night, reduced motion on: Done closes the card; the focus on the Details row
+  PASS  P4 1360 night, reduced motion on: Escape closes the card; the focus on the Details row
+  PASS  P5 1360 night: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+  PASS  P5 1360 night: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+  PASS  P5 1360 night: Remove from shelf: deleted once; gone from the device; its 3 notes kept, filed to it no more; no artifact; no Undo; the Shelf
+  PASS  P5 1360 night: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+  PASS  P8 1360 night: Find a book opens by the plus
+  PASS  P8 1360 night: Find a book inline computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  PASS  P8 1360 night: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+  PASS  P8 1360 night: Done closes it, the focus on the plus
+
+[B-390-day] the book page's behaviour, 390 day
+  PASS  P1 390 day: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+  PASS  P1 390 day: no Reading status row at the foot
+  PASS  P1 390 day: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+  PASS  P1 390 day: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+  PASS  P1 390 day: Have read: saved, with the finish stamp, on the device and in the cloud
+  PASS  P1 390 day: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+  PASS  P1 390 day: Reading: saved on the device and in the cloud
+  PASS  P2 390 day, reduced motion off: the switch took
+  PASS  P2 390 day, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 390 day, reduced motion off: the flower steps aside while the pop-up is open and comes back
+  PASS  P2 390 day, reduced motion on: the switch took
+  PASS  P2 390 day, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 390 day, reduced motion on: the flower steps aside while the pop-up is open and comes back
+  PASS  P3 390 day: one Details row (its line as drawn), 44 px or more; no More about this book
+  PASS  P3 390 day: a tap on it opens the Details card, Done focused
+  PASS  P3 390 day: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+  PASS  P3 390 day: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+  PASS  P3 390 day: a star: 4 saved on the device and in the cloud; the card stays open, drawn again with 4 lit, the focus kept on the star
+  PASS  P3 390 day: This moved me, a switch: turned on, on the device and in the cloud
+  PASS  P3 390 day: Category: Social & Political Thought chosen, saved on the device and in the cloud, the card drawn again showing it
+  PASS  P3 390 day: ISBN: changed and left, saved on the device and in the cloud
+  PASS  P3 390 day: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+  PASS  P3 390 day: Add to an arc and Send to sub-theory open their pickers inside the card
+  PASS  P4 390 day, reduced motion off: the switch took
+  PASS  P4 390 day, reduced motion off: Done closes the card; the focus on the Details row
+  PASS  P4 390 day, reduced motion off: a short pull (60 px) moves the card with the finger and springs back
+  PASS  P4 390 day, reduced motion off: a pull of 160 px by the title row sends it away; the focus on the Details row
+  PASS  P4 390 day, reduced motion off: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+  PASS  P4 390 day, reduced motion off: Escape closes the card; the focus on the Details row
+  PASS  P4 390 day, reduced motion on: the switch took
+  PASS  P4 390 day, reduced motion on: Done closes the card; the focus on the Details row
+  PASS  P4 390 day, reduced motion on: a short pull (60 px) moves the card with the finger and springs back
+  PASS  P4 390 day, reduced motion on: a pull of 160 px by the title row sends it away; the focus on the Details row
+  PASS  P4 390 day, reduced motion on: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+  PASS  P4 390 day, reduced motion on: Escape closes the card; the focus on the Details row
+  PASS  P5 390 day: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+  PASS  P5 390 day: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+  PASS  P5 390 day: Remove from shelf: deleted once; gone from the device; its 3 notes kept, filed to it no more; its artifact gone; no Undo; the Shelf
+  PASS  P5 390 day: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+  PASS  P8 390 day: Find a book opens by the plus as the sheet
+  PASS  P8 390 day: Find a book's sheet computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  PASS  P8 390 day: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+  PASS  P8 390 day: Done closes it, the focus on the plus
+
+[B-1360-day] the book page's behaviour, 1360 day
+  PASS  P1 1360 day: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+  PASS  P1 1360 day: no Reading status row at the foot
+  PASS  P1 1360 day: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+  PASS  P1 1360 day: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+  PASS  P1 1360 day: Have read: saved, with the finish stamp, on the device and in the cloud
+  PASS  P1 1360 day: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+  PASS  P1 1360 day: Reading: saved on the device and in the cloud
+  PASS  P2 1360 day, reduced motion off: the switch took
+  PASS  P2 1360 day, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 1360 day, reduced motion off: the flower steps aside while the pop-up is open and comes back
+  PASS  P2 1360 day, reduced motion on: the switch took
+  PASS  P2 1360 day, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+  PASS  P6 1360 day, reduced motion on: the flower steps aside while the pop-up is open and comes back
+  PASS  P3 1360 day: one Details row (its line as drawn), 44 px or more; no More about this book
+  PASS  P3 1360 day: a tap on it opens the Details card, Done focused
+  PASS  P3 1360 day: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+  PASS  P3 1360 day: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+  PASS  P3 1360 day: a star: 5 saved on the device and in the cloud; the card stays open, drawn again with 5 lit, the focus kept on the star
+  PASS  P3 1360 day: This moved me, a switch: turned off, on the device and in the cloud
+  PASS  P3 1360 day: Category: Race & Identity chosen, saved on the device and in the cloud, the card drawn again showing it
+  PASS  P3 1360 day: ISBN: changed and left, saved on the device and in the cloud
+  PASS  P3 1360 day: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+  PASS  P3 1360 day: Add to an arc and Send to sub-theory open their pickers inside the card
+  PASS  P4 1360 day, reduced motion off: the switch took
+  PASS  P4 1360 day, reduced motion off: Done closes the card; the focus on the Details row
+  PASS  P4 1360 day, reduced motion off: Escape closes the card; the focus on the Details row
+  PASS  P4 1360 day, reduced motion on: the switch took
+  PASS  P4 1360 day, reduced motion on: Done closes the card; the focus on the Details row
+  PASS  P4 1360 day, reduced motion on: Escape closes the card; the focus on the Details row
+  PASS  P5 1360 day: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+  PASS  P5 1360 day: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+  PASS  P5 1360 day: Remove from shelf: deleted once; gone from the device; its 0 notes kept, filed to it no more; its artifact gone; no Undo; the Shelf
+  PASS  P5 1360 day: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+  PASS  P8 1360 day: Find a book opens by the plus
+  PASS  P8 1360 day: Find a book inline computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  PASS  P8 1360 day: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+  PASS  P8 1360 day: Done closes it, the focus on the plus
+
+[L-320-night] the book page, the card, the pop-up and the ask, 320 night
+  PASS  P7 320 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 320 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 320 night: the card's ground is the page colour of this mood
+  PASS  P7 320 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 320 night: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 320 night: the ask in view, its buttons 44 px or more, 272 px wide
+  PASS  P7 320 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-360-night] the book page, the card, the pop-up and the ask, 360 night
+  PASS  P7 360 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 360 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 360 night: the card's ground is the page colour of this mood
+  PASS  P7 360 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 360 night: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 360 night: the ask in view, its buttons 44 px or more, 312 px wide
+  PASS  P7 360 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-390-night] the book page, the card, the pop-up and the ask, 390 night
+  PASS  P7 390 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 390 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 390 night: the card's ground is the page colour of this mood
+  PASS  P7 390 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 390 night: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 390 night: the ask in view, its buttons 44 px or more, 342 px wide
+  PASS  P7 390 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-430-night] the book page, the card, the pop-up and the ask, 430 night
+  PASS  P7 430 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 430 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 430 night: the card's ground is the page colour of this mood
+  PASS  P7 430 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 430 night: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 430 night: the ask in view, its buttons 44 px or more, 382 px wide
+  PASS  P7 430 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-760-night] the book page, the card, the pop-up and the ask, 760 night
+  PASS  P7 760 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 760 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 760 night: the card's ground is the page colour of this mood
+  PASS  P7 760 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 760 night: from 760 the card is a centred panel, 520 px wide, 28 px corners, no grabber, at most 88% of the window high
+  PASS  P7 760 night: the ask in view, its buttons 44 px or more, 400 px wide
+  PASS  P7 760 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-1360-night] the book page, the card, the pop-up and the ask, 1360 night
+  PASS  P7 1360 night: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 1360 night: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 1360 night: the card's ground is the page colour of this mood
+  PASS  P7 1360 night: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 1360 night: from 760 the card is a centred panel, 520 px wide, 28 px corners, no grabber, at most 88% of the window high
+  PASS  P7 1360 night: the ask in view, its buttons 44 px or more, 400 px wide
+  PASS  P7 1360 night: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-320-day] the book page, the card, the pop-up and the ask, 320 day
+  PASS  P7 320 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 320 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 320 day: the card's ground is the page colour of this mood
+  PASS  P7 320 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 320 day: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 320 day: the ask in view, its buttons 44 px or more, 272 px wide
+  PASS  P7 320 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-360-day] the book page, the card, the pop-up and the ask, 360 day
+  PASS  P7 360 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 360 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 360 day: the card's ground is the page colour of this mood
+  PASS  P7 360 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 360 day: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 360 day: the ask in view, its buttons 44 px or more, 312 px wide
+  PASS  P7 360 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-390-day] the book page, the card, the pop-up and the ask, 390 day
+  PASS  P7 390 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 390 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 390 day: the card's ground is the page colour of this mood
+  PASS  P7 390 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 390 day: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 390 day: the ask in view, its buttons 44 px or more, 342 px wide
+  PASS  P7 390 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-430-day] the book page, the card, the pop-up and the ask, 430 day
+  PASS  P7 430 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 430 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 430 day: the card's ground is the page colour of this mood
+  PASS  P7 430 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 430 day: under 760 the card is a sheet: fixed, full width, its top 54 px down, to the bottom, 28 px top corners, a grabber
+  PASS  P7 430 day: the ask in view, its buttons 44 px or more, 382 px wide
+  PASS  P7 430 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-760-day] the book page, the card, the pop-up and the ask, 760 day
+  PASS  P7 760 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 760 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 760 day: the card's ground is the page colour of this mood
+  PASS  P7 760 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 760 day: from 760 the card is a centred panel, 520 px wide, 28 px corners, no grabber, at most 88% of the window high
+  PASS  P7 760 day: the ask in view, its buttons 44 px or more, 400 px wide
+  PASS  P7 760 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+
+[L-1360-day] the book page, the card, the pop-up and the ask, 1360 day
+  PASS  P7 1360 day: the page reaches past no edge; the pill and the Details row 44 px or more
+  PASS  P7 1360 day: every control in the card 44 px or more on its short side, every field 16 px or more; nothing scrolls sideways
+  PASS  P7 1360 day: the card's ground is the page colour of this mood
+  PASS  P7 1360 day: the stars drop to their own line only when the row is too narrow for them, and never reach past it
+  PASS  P7 1360 day: from 760 the card is a centred panel, 520 px wide, 28 px corners, no grabber, at most 88% of the window high
+  PASS  P7 1360 day: the ask in view, its buttons 44 px or more, 400 px wide
+  PASS  P7 1360 day: the status pop-up, 268 px, 12 px or more from either edge, its buttons 44 px or more
+  PASS  P7 Night and Day give the card different grounds (each the page colour of its mood)
+
+[E] no page errors
+  PASS  E page errors on the device
+
+words-after: 262 / 262 passed, 0 failed
+RIG-DONE
+RUNNER: words-after took 298 s, 2026-11-30 15:47

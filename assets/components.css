@@ -18373,19 +18373,6 @@ html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(-
 .lx.ol.bk4 .bk4-host:empty{display:none}
 .lx.ol.bk4 .bk4-foot{box-sizing:border-box;display:flex;flex-direction:column;gap:18px;width:100%;max-width:680px;margin:0 auto;padding:0 20px 120px}
 .lx.ol.bk4 .bk4-rt{font:500 var(--ts-reading)/1.3 var(--font-body);color:var(--ink)}
-.lx.ol.bk4 .ol-chev.open{transform:rotate(90deg)}
-.lx.ol.bk4 .bk4-segw{padding:0 14px 14px}
-.lx.ol.bk4 .bk4-segw .ol-seg{background:var(--card-2)}
-.lx.ol.bk4 .bk4-segw .ol-seg button{white-space:nowrap}
-.lx.ol.bk4 .bk4-segw .ol-seg button[aria-pressed="true"]{background:var(--card-1)}
-.lx.ol.bk4 .bk4-more{box-sizing:border-box;width:100%;min-height:0;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;gap:14px}
-.lx.ol.bk4 .bk4-more > *{margin:0}
-.lx.ol.bk4 .bk4-more .bk-actions{display:flex;flex-wrap:wrap;gap:8px}
-.lx.ol.bk4 .bk4-more .bk-actionbtn,.lx.ol.bk4 .bk4-more .bk-edit-toggle{box-sizing:border-box;min-height:44px;padding:0 16px;border-radius:12px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:500 var(--ts-body) var(--font-body);letter-spacing:0;text-transform:none;text-align:center}
-.lx.ol.bk4 .bk4-more .bk-find{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;color:var(--gold-ink);font:500 var(--ts-body) var(--font-body)}
-.lx.ol.bk4 .bk4-more .bk-moved,.lx.ol.bk4 .bk4-more .bk-star{min-height:44px;min-width:44px}
-.lx.ol.bk4 .bk4-more .vr-add,.lx.ol.bk4 .bk4-more .bk-edit-btn,.lx.ol.bk4 .bk4-more .bk-edit-remove{min-height:44px}
-.lx.ol.bk4 .bk4-tail{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .lx.ol.bk4.bk4a .bk4-ahead{box-sizing:border-box;display:flex;flex-direction:column;gap:4px;width:100%;max-width:680px;margin:0 auto;padding:6px 20px 0}
 .lx.ol.bk4 .bk4-kick{font:500 var(--ts-note)/1.2 var(--font-body);color:var(--ink-2);margin-top:6px}
 .lx.ol.bk4 .bk4-name{margin:2px 0 0;font:500 var(--ts-display)/1.05 var(--font-serif);letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
@@ -18505,6 +18492,129 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
   .shelf.sh3 .sh3-top,.shelf.sh3 .sh3-trow,.shelf.sh3 .sh3-acts,.shelf.sh3 .sh3-add{transition-duration:0s !important}
 }
 /* === B2 THE SHELF HEAD -- end === */
+/* === KIT -- begin ===
+   B3 (v3.350; BETA.md row B3; docs/checkpoints/b3-book-details.md). The touch kit's two shared parts, written
+   ONCE (js/views.js has the one JS block of the same name; tools/kit-test fails on a second copy):
+   * the CARD (.kit-card): under 760 px a sheet, its top 54 px down (or 8 px under a taller status strip), 28 px
+     top corners, a 40 x 5 grabber, a serif 26 px title and Done (the live Find a book sheet's look, ruling D8),
+     the page behind dimmed (::before, which takes the taps) and locked. Find a book's sheet IS this card (it
+     carries .kit-card as a sheet). A card the kit mounts itself (.kit-float: Details) also rises from the
+     bottom and follows a pull down (.kit-rise, .kit-drag); from 760 px it is a centred panel, 520 px wide,
+     28 px corners, no grabber, at most 88% of the window high, scrolling inside (ruling D9: undrawn, owed
+     Preston's look on a computer).
+   * the SMALL POP-UP (.kit-pop in a .kit-layer): 268 px, 18 px corners, on the page dimmed; it grows from the
+     control it came from (.32 s spring). As an ask (.kit-ask) it stands in the middle (pattern page, askRemove).
+   Yumi's flower steps aside while a card or a pop-up is open. Tokens only; the type on the seven-size scale
+   except the card title, which is Find a book's 26 px (D8). The block stands before Find a book's (whose own block ends the file,
+   tools/r2-test), so the card's title and Done carry their element (h2, button) to outrank Find a book's own .fb-h and .fb-done. z-index: the card 10021 (the modal tier), the
+   pop-up 10022, over a card (CLAUDE.md's ledger). */
+.kit-grab{display:none}
+.kit-float > .kit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;flex:none}
+.kit-float > .kit-head > .kit-h{margin:0;font:600 26px/1.15 var(--font-serif);letter-spacing:-.015em;color:var(--ink)}
+.kit-float > .kit-head > .kit-done{appearance:none;-webkit-appearance:none;min-height:44px;margin-right:-8px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:600 17px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
+.kit-float > .kit-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:14px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.kit-float > .kit-body > *{flex:none}
+.kit-float{color:var(--ink);font-family:var(--font-body)}
+@media (max-width: 759px){
+  html:has(.kit-card:not(.kit-going)),html:has(.kit-card:not(.kit-going)) body{overflow:hidden}
+  .kit-card{position:fixed;top:max(54px, calc(env(safe-area-inset-top, 0px) + 8px));right:0;bottom:0;left:0;z-index:10021;box-sizing:border-box;padding:8px 20px 0;border-radius:28px 28px 0 0}
+  .kit-card::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;background:var(--scrim);opacity:var(--kit-dim, 1)}
+  .kit-card::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;border-radius:inherit;background:var(--page);box-shadow:var(--shadow-float)}
+  .kit-card > .kit-grab{display:block;flex:none;align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line)}
+  .kit-card > .kit-head{flex:none}
+  .kit-card > .kit-head > h2.kit-h{margin:0;font:600 26px/1.15 var(--font-serif);letter-spacing:-.015em;color:var(--ink)}
+  .kit-card > .kit-head > button.kit-done{min-height:44px;margin-right:-8px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:600 17px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
+  .kit-card.kit-float{display:flex;flex-direction:column;gap:12px}
+  .kit-card.kit-float > .kit-body{margin:0 -20px;padding:2px 20px calc(24px + env(safe-area-inset-bottom, 0px))}
+  /* a card the kit mounts rises from under the screen, and a pull down moves it with the finger */
+  .kit-card.kit-rise{transition:top .48s cubic-bezier(.32,.72,0,1),bottom .48s cubic-bezier(.32,.72,0,1)}
+  .kit-card.kit-rise::before{transition:opacity .35s ease}
+  .kit-card.kit-rise.kit-out{top:100%;bottom:calc(max(54px, calc(env(safe-area-inset-top, 0px) + 8px)) - 100%)}
+  .kit-card.kit-rise.kit-out::before{opacity:0}
+  .kit-card.kit-drag,.kit-card.kit-drag::before{transition:none}
+  .kit-card.kit-rise > .kit-grab,.kit-card.kit-rise > .kit-head{touch-action:none}
+  body:has(.kit-card:not(.kit-going)) #yumi-bloom{visibility:hidden}
+}
+@media (min-width: 760px){
+  .kit-card.kit-float{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10021;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:min(520px, calc(100% - 48px));height:max-content;max-height:88vh;margin:auto;padding:16px 24px 0;border-radius:28px}
+  .kit-card.kit-float::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;background:var(--scrim)}
+  .kit-card.kit-float::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;border-radius:inherit;background:var(--page);box-shadow:var(--shadow-float)}
+  .kit-card.kit-float > .kit-body{margin:0 -24px;padding:2px 24px 24px}
+  body:has(.kit-float:not(.kit-going)) #yumi-bloom{visibility:hidden}
+}
+.kit-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10022}
+.kit-layer::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:var(--scrim);opacity:0;transition:opacity .3s ease}
+.kit-layer.kit-on::before{opacity:1}
+.kit-layer.kit-going,.kit-card.kit-going{pointer-events:none}   /* a part on its way out takes no tap */
+body:has(.kit-layer:not(.kit-going)) #yumi-bloom{visibility:hidden}
+.kit-pop{position:absolute;box-sizing:border-box;width:268px;max-width:calc(100% - 24px);padding:14px;border-radius:18px;background:var(--card-1);box-shadow:var(--shadow-float),inset 0 0 0 1px var(--line);color:var(--ink);font-family:var(--font-body);transform:scale(.6);opacity:0;transition:transform .32s cubic-bezier(.32,.72,0,1),opacity .18s ease}
+.kit-layer.kit-on > .kit-pop{transform:scale(1);opacity:1}
+.kit-pop.kit-ask{left:50%;top:50%;width:min(400px, calc(100% - 48px));max-width:none;padding:20px;border-radius:20px;transform:translate(-50%,-50%) scale(.9)}
+.kit-layer.kit-on > .kit-pop.kit-ask{transform:translate(-50%,-50%) scale(1)}
+.kit-pop-k{display:block;font:500 var(--ts-note)/1.35 var(--font-body);color:var(--ink-2)}
+.kit-ask-t{margin:0;font:500 var(--ts-heading)/1.2 var(--font-serif);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.kit-ask-p{margin:8px 0 16px;font:400 var(--ts-body)/1.45 var(--font-body);color:var(--ink-2)}
+.kit-pa{display:grid;gap:8px;margin-top:12px}
+.kit-ask .kit-pa{margin-top:0}
+.kit-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:46px;margin:0;padding:8px 14px;border:0;border-radius:14px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:600 var(--ts-body)/1.15 var(--font-body);text-align:center;cursor:pointer}
+.kit-btn.is-ink{background:var(--ink);color:var(--page);box-shadow:none}
+.kit-btn.is-gold{background:var(--gold);color:var(--on-gold);box-shadow:none}
+.kit-ask .kit-btn{min-height:50px}
+.kit-btn:focus-visible,.kit-float > .kit-head > .kit-done:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+/* === KIT -- end === */
+/* === B3 BOOK DETAILS -- begin ===
+   B3 (v3.350; BETA.md row B3; docs/checkpoints/b3-book-details.md; kit frames 6 to 8; the pattern page of 30 Nov).
+   The book page's reading status is a pill by the title: the pattern page's pill (ruling D5), a dot and the
+   status, a 44 px hit area (Reading a gold dot, Will read a ring, Have read a filled ink-2 dot). Its choices are
+   the kit's small pop-up. The Details card (.kit-card.bk4d) holds three groups of rows (frame 7): Rating (44 px
+   stars that drop to their own line when the row is too narrow, D6), Finished, This moved me (the gold toggle,
+   D7); Category, Edition, ISBN (fields 16 px, the floor), Values (the existing register, D3); Fix this book and
+   Remove from shelf (--danger, D7). Under them, what the old "More about this book" fold held beyond the drawing,
+   in the fold's own dress, moved here from the R3 block (ruled 30 Nov). Tokens only. */
+.lx.ol.bk4 .bk4-pill{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:8px;align-self:flex-start;box-sizing:border-box;min-height:44px;max-width:100%;margin:4px 0 0;padding:0 16px;border:0;border-radius:999px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:500 var(--ts-body)/1.2 var(--font-body);cursor:pointer;transition:transform .15s}
+.lx.ol.bk4 .bk4-pill:active{transform:scale(.96)}
+.lx.ol.bk4 .bk4-pill:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+.lx.ol.bk4 .bk4-pill i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--gold)}
+.lx.ol.bk4 .bk4-pill.is-will-read i{background:none;box-shadow:inset 0 0 0 2px var(--ink-2)}
+.lx.ol.bk4 .bk4-pill.is-read i{background:var(--ink-2)}
+.kit-card.bk4d .bk4d-grp{display:flex;flex-direction:column;border-radius:18px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.kit-card.bk4d .bk4d-row{display:flex;align-items:center;justify-content:space-between;gap:10px;box-sizing:border-box;min-height:54px;padding:0 16px}
+.kit-card.bk4d .bk4d-k{flex:none;font:400 var(--ts-reading)/1.3 var(--font-body);color:var(--ink)}
+.kit-card.bk4d .bk4d-v{flex:1 1 auto;min-width:0;text-align:right;font:400 var(--ts-body)/1.3 var(--font-body);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kit-card.bk4d .bk4d-rate{flex-wrap:wrap;row-gap:0;padding:5px 4px 5px 16px}
+.kit-card.bk4d .bk-rate-stars{display:flex;margin-left:auto}
+.kit-card.bk4d .bk-star{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:10px;background:none;color:var(--ink-4);font:400 var(--ts-heading)/1 var(--font-body);cursor:pointer}
+.kit-card.bk4d .bk-star.on{color:var(--gold-star)}
+.kit-card.bk4d .bk4d-sw{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:44px;margin:0;padding:0;border:0;border-radius:16px;background:none;cursor:pointer}
+.kit-card.bk4d .bk4d-sw::before{content:'';position:absolute;left:0;top:6px;width:52px;height:32px;border-radius:16px;background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line);transition:background-color .2s}
+.kit-card.bk4d .bk4d-sw::after{content:'';position:absolute;left:3px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--ink-2);transition:transform .3s cubic-bezier(.32,.72,0,1),background-color .2s}
+.kit-card.bk4d .bk4d-sw[aria-checked="true"]::before{background:var(--gold);box-shadow:none}
+.kit-card.bk4d .bk4d-sw[aria-checked="true"]::after{background:var(--on-gold);transform:translateX(20px)}
+.kit-card.bk4d .bk4d-sel,.kit-card.bk4d .bk4d-in{appearance:none;-webkit-appearance:none;flex:1 1 auto;min-width:0;max-width:65%;box-sizing:border-box;height:44px;margin:0;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:400 16px/1.2 var(--font-body);text-align:right}
+.kit-card.bk4d .bk4d-sel{text-align-last:right;cursor:pointer}
+.kit-card.bk4d .bk4d-sel option{color:var(--ink);background:var(--page)}
+.kit-card.bk4d .bk4d-in::placeholder{color:var(--ink-3)}
+.kit-card.bk4d .bk4d-chev{flex:none;margin-left:-6px;color:var(--ink-2);font-size:var(--ts-reading);pointer-events:none}
+.kit-card.bk4d .bk4d-vrow{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:14px 16px}
+.kit-card.bk4d .bk4d-act,.kit-card.bk4d .bk4d-rm{appearance:none;-webkit-appearance:none;display:flex;box-sizing:border-box;width:100%;margin:0;border:0;border-radius:0;background:none;text-align:left;cursor:pointer}
+.kit-card.bk4d .bk4d-act{flex-direction:column;justify-content:center;gap:2px;min-height:60px;padding:8px 16px;color:var(--ink)}
+.kit-card.bk4d .bk4d-act:disabled{cursor:default;opacity:.6}
+.kit-card.bk4d .bk4d-at{font:500 var(--ts-reading)/1.3 var(--font-body)}
+.kit-card.bk4d .bk4d-as{font:400 var(--ts-note)/1.35 var(--font-body);color:var(--ink-2)}
+.kit-card.bk4d .bk4d-rm{align-items:center;min-height:54px;padding:0 16px;color:var(--danger);font:500 var(--ts-reading)/1.3 var(--font-body)}
+.kit-card.bk4d .bk4d-grp > * + *{border-top:1px solid var(--line)}
+.kit-card.bk4d .bk4d-sw:focus-visible,.kit-card.bk4d .bk-star:focus-visible,.kit-card.bk4d .bk4d-sel:focus-visible,.kit-card.bk4d .bk4d-in:focus-visible,.kit-card.bk4d .bk4d-act:focus-visible,.kit-card.bk4d .bk4d-rm:focus-visible{outline:2px solid var(--gold-ink);outline-offset:-2px}
+/* the fold's own dress, as the R3 block gave it on the page (its .bk4-more rules, re-scoped to the card) */
+.kit-card.bk4d .bk4-more{box-sizing:border-box;width:100%;min-height:0;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;gap:14px}
+.kit-card.bk4d .bk4-more > *{margin:0}
+.kit-card.bk4d .bk4-more .bk-actions{display:flex;flex-wrap:wrap;gap:8px}
+.kit-card.bk4d .bk4-more .bk-actionbtn{box-sizing:border-box;min-height:44px;padding:0 16px;border-radius:12px;background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:500 var(--ts-body) var(--font-body);letter-spacing:0;text-transform:none;text-align:center}
+.kit-card.bk4d .bk4-more .bk-find{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;color:var(--gold-ink);font:500 var(--ts-body) var(--font-body)}
+.kit-card.bk4d .bk4-more .vr-add{min-height:44px}
+/* the arc chips (links) take the 44 px floor every control in the card keeps; nothing else of theirs changes */
+.kit-card.bk4d .bk4-more .bk-arcchip{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px}
+.kit-card.bk4d .bk4-tail{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* === B3 BOOK DETAILS -- end === */
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's
    "All books" side, so those are scoped under :is(.shelf.sh3,.r1-search). Only fb- classes. Tokens only.
@@ -18516,7 +18626,6 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
    editions as one inset block inside the row's card, the two scan tiles, the by-hand step, and under 760 px
    the panel as a sheet when the shelf has books. The fields are still .fb-field input and .fb-in. */
 .shelf.sh3 .fb{display:flex;flex-direction:column;gap:12px;min-width:0}
-.shelf.sh3 .fb-grab{display:none}
 .shelf.sh3 .fb-scroll{display:contents}
 .shelf.sh3 .fb.is-hand > .fb-head,.shelf.sh3 .fb.is-hand > .fb-field{display:none}
 :is(.shelf.sh3,.r1-search) .fb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
@@ -18618,25 +18727,15 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
    the flower steps aside only while the reader is working inside it. The same on Search's "All books" side. */
 @media (max-width: 759px){
   body:has(.shelf.sh3 .fb:not(.is-first)) #yumi-bloom,body:has(.shelf.sh3 .fb:focus-within) #yumi-bloom,body:has(.r1-search .fb-list) #yumi-bloom{visibility:hidden}
-  /* B1: the SHEET (a phone, books on the shelf). Fixed, its top 54 px down (or 8 px under a taller status
-     strip), above the Shelf's compact bar (40) and the tab bar, on the modal tier (z-index ledger 10021).
-     ::before is the dimmed page behind (it takes the taps, so nothing behind is reached); ::after is the
-     sheet's own ground. The page behind is locked by these rules, not by an inline style, so the Shelf's
-     redraw (renderShelf clears body.style.overflow) cannot unlock it while the sheet is there. */
-  html:has(.shelf.sh3 .fb.is-sheet),html:has(.shelf.sh3 .fb.is-sheet) body{overflow:hidden}
+  /* B1: the SHEET (a phone, books on the shelf). From B3 its shape, the dimmed page behind, its ground, its
+     grabber, its title and Done, and the lock on the page behind are the kit card's (.kit-card, the KIT block
+     just before this one); what stays here is Find a book's own. */
   /* The Shelf is a stacking context (its isolation, and the arrival fade every room holds: #app > * route-fade-in,
      fill both), so the sheet's z-index counts only inside the Shelf, under the app bar (30) and the tab bar (50).
      Touching either replays the fade when the sheet closes (measured in the rig, 27 Nov). So while the sheet is
      open the two bars step away instead, as frame 2 draws it: the page behind dimmed, no bar, no tab bar; and
      nothing behind a modal sheet can take the focus. */
   body:has(.shelf.sh3 .fb.is-sheet) .app-nav,body:has(.shelf.sh3 .fb.is-sheet) .tabbar{visibility:hidden}
-  .shelf.sh3 .fb.is-sheet{position:fixed;top:max(54px, calc(env(safe-area-inset-top, 0px) + 8px));right:0;bottom:0;left:0;z-index:10021;box-sizing:border-box;padding:8px 20px 0;border-radius:28px 28px 0 0}
-  .shelf.sh3 .fb.is-sheet::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;background:var(--scrim)}
-  .shelf.sh3 .fb.is-sheet::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;border-radius:inherit;background:var(--page);box-shadow:var(--shadow-float)}
-  .shelf.sh3 .fb.is-sheet .fb-grab{display:block;flex:none;align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line)}
-  .shelf.sh3 .fb.is-sheet .fb-head{flex:none}
-  .shelf.sh3 .fb.is-sheet .fb-h{font-size:26px;font-weight:600}
-  .shelf.sh3 .fb.is-sheet .fb-done{font-size:17px;font-weight:600}
   .shelf.sh3 .fb.is-sheet .fb-field{flex:none;min-height:50px}
   /* it scrolls inside itself: the field stays at the top while the results scroll under it */
   .shelf.sh3 .fb.is-sheet .fb-scroll{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -20px;padding:2px 20px calc(24px + env(safe-area-inset-bottom, 0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}

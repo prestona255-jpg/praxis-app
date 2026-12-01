@@ -1,0 +1,184 @@
+// tools/kit-test -- B3 (v3.350): the touch kit's card and small pop-up exist ONCE.
+// The kit is one marked block in js/views.js and one in assets/components.css. This harness FAILS when a second
+// copy of either part appears anywhere in the served JS or CSS, and it proves it can fail: before reading the
+// tree it runs the same scan on planted copies (a second kitCard, a second pop-up layer, a new rising sheet in
+// the CSS, Find a book's own sheet shape put back, a kit rule outside the block) and on a tree with no kit,
+// and each of those must be refused.
+//   K1  the JS block: one begin and one end marker, in js/views.js only
+//   K2  every kit function (kitCard, kitPop, kitAsk, kitCardTop, kitPull, kitGiveBack, kitFind, kitKeys, kitRoute)
+//       is defined once in all of js/, inside the block
+//   K3  outside the block no JS names a kit part's own class (kit-card, kit-layer, kit-pop, kit-ask, kit-grab,
+//       kit-head, kit-h, kit-done, kit-float, kit-rise, kit-out, kit-going, kit-drag, kit-body), but for the one
+//       line where Find a book's sheet takes the kit-card class; and no JS builds a grabber or handle of its own
+//       beside the two older ones (lx-handle, capdoor-handle)
+//   K4  the CSS block: one begin and one end marker, in assets/components.css only
+//   K5  outside the block every CSS selector naming a .kit- class is content INSIDE the Details card
+//       (".kit-card.bk4d ..."), never the card or the pop-up themselves
+//   K6  outside the block no CSS rule draws a rising sheet (fixed, at the bottom, rounded top corners only) but
+//       the older sheets B3 left alone (ruling D10): capdoor, shelf-manage, yes, stb, lx, af, scan-wk, and the sub-theory
+//       rail on a phone (found by this harness's first run; Stage 0 counted seven)
+// EXTENSIONLESS on purpose (see tools/parse-check). ASCII-only.
+// Usage:  cscript //nologo //E:jscript tools/kit-test [root]
+// Exit:   0 = every case passed . 1 = a case failed . 2 = could not load, or the self-test did not fail as it must
+
+var fso = new ActiveXObject('Scripting.FileSystemObject');
+var root = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName));
+if (WScript.Arguments.length > 0) { root = String(WScript.Arguments(0)); }
+function readFile(p) { var s = fso.OpenTextFile(p, 1, false); var t = s.ReadAll(); s.Close(); return t.replace(/\r/g, ''); }
+
+var failures = 0, total = 0;
+function check(name, got, want) { total++; if (got === want) { WScript.Echo('  PASS  ' + name + '  = ' + got); } else { failures++; WScript.Echo('  FAIL  ' + name + '\n        got  ' + got + '\n        want ' + want); } }
+(function () { var b = failures; check('self-check (expected to FAIL)', 1, 2); if (failures - b !== 1) { WScript.Echo('HARNESS SELF-CHECK FAILED'); WScript.Quit(2); } failures = b; total--; })();
+
+function count(src, a) { var n = 0, i = src.indexOf(a); while (i !== -1) { n++; i = src.indexOf(a, i + 1); } return n; }
+var JS_BEG = '// === KIT -- begin ===', JS_END = '// === KIT -- end ===';
+var CSS_BEG = '/* === KIT -- begin ===', CSS_END = '/* === KIT -- end === */';
+var KIT_FNS = ['kitCard', 'kitPop', 'kitAsk', 'kitCardTop', 'kitPull', 'kitGiveBack', 'kitFind', 'kitKeys', 'kitRoute'];
+var OWN = /['" ]kit-(card|layer|pop|ask|grab|head|h|done|float|rise|out|going|drag|body)['" ]/g;
+var FB_LINE = "' is-sheet kit-card'";
+var GRABS_OK = { 'lx-handle': 1, 'capdoor-handle': 1 };
+// the seven Stage 0 named (D10), and an eighth this harness found on its first run: the sub-theory rail as a phone sheet
+var SHEETS_OK = ['capdoor-sheet', 'shelf-manage-sheet', 'yes-sheet', 'stb-sheet', 'lx-sheet', 'af-sheet', 'scan-wk-sheet', 'subtheory-rail-mobile-open'];
+
+// the text outside a marked block (the whole text when the block is missing or broken)
+function outside(src, beg, end) {
+  var i = src.indexOf(beg), j = src.indexOf(end);
+  if (i < 0 || j < i) { return src; }
+  return src.slice(0, i) + src.slice(j + end.length);
+}
+function inside(src, beg, end) {
+  var i = src.indexOf(beg), j = src.indexOf(end);
+  if (i < 0 || j < i) { return ''; }
+  return src.slice(i, j);
+}
+// every innermost CSS rule: [selector, declarations]; comments dropped
+function rules(css) {
+  var out = [], re = /([^{}]+)\{([^{}]*)\}/g, m, t = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  while ((m = re.exec(t)) !== null) { out.push([m[1].replace(/^\s+|\s+$/g, ''), m[2]]); }
+  return out;
+}
+function decls(body) {
+  var o = {}, parts = body.split(';'), i, k, v, c;
+  for (i = 0; i < parts.length; i++) {
+    c = parts[i].indexOf(':');
+    if (c < 0) { continue; }
+    k = parts[i].slice(0, c).replace(/\s+/g, '').toLowerCase();
+    v = parts[i].slice(c + 1).replace(/!important/g, '').replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
+    o[k] = v;
+  }
+  return o;
+}
+function zero(v) { return v === '0' || v === '0px'; }
+// a rising sheet: fixed, at the bottom, its top corners rounded and its bottom ones square
+function isSheetShape(d) {
+  if (d.position !== 'fixed' || !zero(d.bottom || '')) { return false; }
+  var r = d['border-radius'], p;
+  if (r) { p = r.split(' '); return p.length === 4 && !zero(p[0]) && zero(p[2]) && zero(p[3]); }
+  return !!(d['border-top-left-radius'] && !zero(d['border-top-left-radius']) && zero(d['border-bottom-left-radius'] || '0'));
+}
+
+// js: { name: text } for every served script; css: { name: text } for every stylesheet. Returns the problems found.
+function scan(js, css) {
+  var bad = [], n, f, i, k, all = '', out, m, okLine, rs, sel, parts, j, d, hit, g;
+  // K1
+  for (f in js) {
+    if (!js.hasOwnProperty(f)) { continue; }
+    all += js[f] + '\n';
+    if (f === 'views.js') {
+      if (count(js[f], JS_BEG) !== 1 || count(js[f], JS_END) !== 1) { bad.push('K1 views.js has ' + count(js[f], JS_BEG) + ' begin / ' + count(js[f], JS_END) + ' end markers'); }
+    } else if (count(js[f], JS_BEG) + count(js[f], JS_END) > 0) { bad.push('K1 a kit marker in ' + f); }
+  }
+  // K2
+  for (i = 0; i < KIT_FNS.length; i++) {
+    n = count(all, 'function ' + KIT_FNS[i] + '(');
+    if (n !== 1) { bad.push('K2 function ' + KIT_FNS[i] + ' defined ' + n + ' times'); }
+    else if (count(inside(js['views.js'] || '', JS_BEG, JS_END), 'function ' + KIT_FNS[i] + '(') !== 1) { bad.push('K2 function ' + KIT_FNS[i] + ' outside the block'); }
+  }
+  // K3
+  for (f in js) {
+    if (!js.hasOwnProperty(f)) { continue; }
+    out = (f === 'views.js') ? outside(js[f], JS_BEG, JS_END) : js[f];
+    okLine = count(out, FB_LINE);
+    if (f === 'views.js' && okLine !== 1) { bad.push('K3 Find a book takes the kit-card class ' + okLine + ' times'); }
+    out = out.split(FB_LINE).join("''");
+    OWN.lastIndex = 0;
+    while ((m = OWN.exec(out)) !== null) { bad.push('K3 ' + f + ' names kit-' + m[1] + ' outside the block'); }
+    g = /['"]([a-z0-9-]+-(grab|grabber|handle))['"]/g;
+    while ((m = g.exec(out)) !== null) { if (!GRABS_OK[m[1]]) { bad.push('K3 ' + f + ' builds a grabber of its own: ' + m[1]); } }
+  }
+  // K4, K5, K6
+  for (f in css) {
+    if (!css.hasOwnProperty(f)) { continue; }
+    if (f === 'components.css') {
+      if (count(css[f], CSS_BEG) !== 1 || count(css[f], CSS_END) !== 1) { bad.push('K4 components.css has ' + count(css[f], CSS_BEG) + ' begin / ' + count(css[f], CSS_END) + ' end markers'); }
+    } else if (count(css[f], CSS_BEG) + count(css[f], CSS_END) > 0) { bad.push('K4 a kit marker in ' + f); }
+    out = (f === 'components.css') ? outside(css[f], CSS_BEG, CSS_END) : css[f];
+    rs = rules(out);
+    for (i = 0; i < rs.length; i++) {
+      sel = rs[i][0];
+      if (sel.charAt(0) === '@') { continue; }
+      if (sel.indexOf('.kit-') !== -1) {
+        parts = sel.split(',');
+        for (j = 0; j < parts.length; j++) {
+          if (!/^\s*\.kit-card\.bk4d\s+\S/.test(parts[j])) { bad.push('K5 ' + f + ' draws a kit part outside the block: ' + parts[j].replace(/^\s+|\s+$/g, '')); }
+        }
+      }
+      d = decls(rs[i][1]);
+      if (isSheetShape(d)) {
+        hit = false;
+        for (k = 0; k < SHEETS_OK.length; k++) { if (sel.indexOf(SHEETS_OK[k]) !== -1) { hit = true; } }
+        if (!hit) { bad.push('K6 ' + f + ' draws a rising sheet of its own: ' + sel); }
+      }
+    }
+  }
+  return bad;
+}
+
+function listDir(dir, ext) {
+  var o = {}, fo = fso.GetFolder(fso.BuildPath(root, dir)), e = new Enumerator(fo.Files), fl;
+  for (; !e.atEnd(); e.moveNext()) { fl = e.item(); if (fl.Name.slice(-ext.length) === ext) { o[fl.Name] = readFile(fl.Path); } }
+  return o;
+}
+function copyOf(o) { var c = {}, k; for (k in o) { if (o.hasOwnProperty(k)) { c[k] = o[k]; } } return c; }
+function has(list, prefix) { var i; for (i = 0; i < list.length; i++) { if (list[i].indexOf(prefix) === 0) { return true; } } return false; }
+
+var JS, CSS;
+try {
+  JS = listDir('js', '.js');
+  CSS = listDir('assets', '.css');
+  if (!JS['views.js'] || !CSS['components.css']) { throw new Error('views.js or components.css missing'); }
+} catch (e) { WScript.Echo('COULD NOT LOAD: ' + e.message); WScript.Quit(2); }
+
+// ---- the self-test: each planted copy must be refused, or this harness proves nothing
+WScript.Echo('\nSELF-TEST (each must be refused)');
+var plant = [
+  ['a second kitCard after the block', 'js', 'views.js', function (t) { return t + '\nfunction kitCard(o) { return null; }\n'; }, 'K2'],
+  ['a second pop-up layer built outside the block', 'js', 'app.js', function (t) { return t + "\nvar x = document.createElement('div'); x.className = 'kit-layer';\n"; }, 'K3'],
+  ['a grabber of its own outside the block', 'js', 'app.js', function (t) { return t + "\nvar g = lxEl('div', 'note-grab');\n"; }, 'K3'],
+  ['a second card rule outside the block', 'css', 'components.css', function (t) { return t + '\n.kit-card{position:fixed}\n'; }, 'K5'],
+  ['a new rising sheet in the CSS', 'css', 'components.css', function (t) { return t + '\n.note-sheet{position:fixed;left:0;right:0;bottom:0;border-radius:28px 28px 0 0}\n'; }, 'K6'],
+  ["Find a book's own sheet shape put back", 'css', 'components.css', function (t) { return t + '\n@media (max-width: 759px){\n  .shelf.sh3 .fb.is-sheet{position:fixed;top:max(54px, calc(env(safe-area-inset-top, 0px) + 8px));right:0;bottom:0;left:0;z-index:10021;box-sizing:border-box;padding:8px 20px 0;border-radius:28px 28px 0 0}\n}\n'; }, 'K6'],
+  ['no kit block at all (the tree before B3)', 'both', '', function (t) { return t.split(JS_BEG).join('// gone').split(CSS_BEG).join('/* gone'); }, 'K1']
+];
+var pi, pj, pjs, pcss, got;
+for (pi = 0; pi < plant.length; pi++) {
+  pjs = copyOf(JS); pcss = copyOf(CSS);
+  if (plant[pi][1] === 'js') { pjs[plant[pi][2]] = plant[pi][3](pjs[plant[pi][2]] || ''); }
+  else if (plant[pi][1] === 'css') { pcss[plant[pi][2]] = plant[pi][3](pcss[plant[pi][2]] || ''); }
+  else { pjs['views.js'] = plant[pi][3](pjs['views.js']); pcss['components.css'] = plant[pi][3](pcss['components.css']); }
+  got = scan(pjs, pcss);
+  check('refused: ' + plant[pi][0] + ' (' + plant[pi][4] + ')', has(got, plant[pi][4]), true);
+}
+if (failures) { WScript.Echo('\nTHE SELF-TEST DID NOT FAIL AS IT MUST: this harness cannot be trusted'); WScript.Quit(2); }
+
+// ---- the tree
+WScript.Echo('\nTHE TREE');
+var found = scan(JS, CSS), fi;
+for (fi = 0; fi < found.length; fi++) { WScript.Echo('        ' + found[fi]); }
+var nj = 0, nc = 0, kk; for (kk in JS) { if (JS.hasOwnProperty(kk)) { nj++; } } for (kk in CSS) { if (CSS.hasOwnProperty(kk)) { nc++; } }
+check('no second copy of the card or the small pop-up (' + nj + ' scripts, ' + nc + ' stylesheets read)', found.length, 0);
+check('  the JS block holds the kit functions (12)', count(inside(JS['views.js'], JS_BEG, JS_END), 'function kit'), 12);
+check('  the CSS block holds the card and the pop-up', count(inside(CSS['components.css'], CSS_BEG, CSS_END), '.kit-card') > 0 && count(inside(CSS['components.css'], CSS_BEG, CSS_END), '.kit-pop') > 0, true);
+
+WScript.Echo('\n' + (total - failures) + '/' + total + ' passed');
+WScript.Quit(failures ? 1 : 0);

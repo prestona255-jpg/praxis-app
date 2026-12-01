@@ -64,7 +64,9 @@ check('the begin marker, once', count(csrc, CB), 1);
 check('the end marker, once', count(csrc, CE), 1);
 check('  begin before end', csrc.indexOf(CB) < csrc.indexOf(CE), true);
 var cblk = csrc.slice(csrc.indexOf(CB), csrc.indexOf(CE) + CE.length + 1);
-check('  the block and its closing line feed are B1\'s 18,050 bytes (was R2\'s 11,698; ASCII: chars = bytes)', cblk.length, 18050);
+// B3 (v3.350): the sheet's shape, dimmed page, ground, grabber, title and Done sizes and the page lock moved to the KIT block
+// (Find a book moved onto the kit's card, ruled in the B3 brief); the block keeps everything else of Find a book's own.
+check('  the block and its closing line feed are B3\'s 16,858 bytes (B1\'s 18,050 less what moved to the KIT block; R2\'s 11,698; ASCII: chars = bytes)', cblk.length, 16858);
 check('  it ends the file', csrc.slice(csrc.length - cblk.length) === cblk, true);
 check('no hex colour in the block', /#[0-9A-Fa-f]{3,8}\b/.test(cblk), false);
 var rule16 = between(csrc, ':is(input:not([type="checkbox"])', '){font-size:16px !important}');
