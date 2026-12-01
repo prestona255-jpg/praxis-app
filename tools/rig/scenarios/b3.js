@@ -112,6 +112,11 @@ rigSuite(async function () {
   const P = await (await rig.device('phone').open()).sign_in(U);
   await P.waitFor(LATCHES_OPEN, 40000); await P.wait(800);
   check('setup the page helpers are in', await P.ev(HELP), 'helped');
+  // The machine's own reduced-motion setting, read once before any switching (as b2 reads rm9.was): this machine has it
+  // off; GitHub's Windows machine has it on (the B2 focus fix; Checks run #15). The second pass of P2 and P4 runs under it.
+  const RM0 = await ev(P, 'return ' + RM(false) + ';');
+  const MACHINE_RM = RM0.on;
+  print('  (this machine: reduced motion ' + (MACHINE_RM ? 'on' : 'off') + ', ' + RM0.rules + ' reduced-motion rules found)');
   await ev(P, 'var k = ["home", "shelf", "notebook", "yumi", "sees", "memory", "lenses", "profile", "about", "field", "search", "commons", "scan", "arcs", "book"], i; for (i = 0; i < k.length; i++) { localStorage.setItem("praxis_intro_" + k[i], "true"); }' +
     ' var s = document.getElementById("ij-skip"); if (s) { s.click(); } var p = document.querySelector(".intro-panel-wrap"); if (p && p.parentNode) { p.parentNode.removeChild(p); } return 1;');
   await P.wait(600);
@@ -222,10 +227,11 @@ rigSuite(async function () {
     await ev(P, 'var t = document.getElementById("lx-toast"); if (t) { t.classList.remove("is-show"); } return 1;');
 
     // ---- P2 and P6: the pop-up's ways to close, the focus, the flower; reduced motion off and on
-    for (const rm of [false, true]) {
-      const rmTag = tag + (rm ? ', reduced motion on' : ', reduced motion off');
+    for (const rm of [true, false]) {
+      const rmTag = tag + (rm ? ', reduced motion on' : ', reduced motion as this machine has it');
       const rs = await ev(P, 'return ' + RM(rm) + ';');
-      check('P2 ' + rmTag + ': the switch took', rs.on, rm);
+      // on: the switch took; as the machine has it: every rule back, and the motion setting the machine's own (b2's P9 line)
+      check('P2 ' + rmTag + (rm ? ': the switch took' : ': every rule back, the motion setting the machine' + String.fromCharCode(39) + 's own'), rm ? rs.on : { restored: rs.same + ' of ' + rs.rules, reduced: rs.on }, rm ? true : { restored: rs.rules + ' of ' + rs.rules, reduced: MACHINE_RM });
       const out = {};
       await tap(P, '#bk4-pill', 600); out.flowerOpen = await ev(P, 'return __b3.flower();');
       await ev(P, 'return __b3.esc();'); await P.wait(400);
@@ -291,10 +297,10 @@ rigSuite(async function () {
 
     // ---- P4 and P6: the card's ways to close, the focus, the flower; reduced motion off and on
     await ev(P, 'var c = document.querySelector(".kit-card.bk4d"); if (c) { var d = c.querySelector(".kit-done"); if (d) { d.click(); } } return 1;'); await P.wait(800);
-    for (const rm of [false, true]) {
-      const rmTag = tag + (rm ? ', reduced motion on' : ', reduced motion off');
+    for (const rm of [true, false]) {
+      const rmTag = tag + (rm ? ', reduced motion on' : ', reduced motion as this machine has it');
       const rs = await ev(P, 'return ' + RM(rm) + ';');
-      check('P4 ' + rmTag + ': the switch took', rs.on, rm);
+      check('P4 ' + rmTag + (rm ? ': the switch took' : ': every rule back, the motion setting the machine' + String.fromCharCode(39) + 's own'), rm ? rs.on : { restored: rs.same + ' of ' + rs.rules, reduced: rs.on }, rm ? true : { restored: rs.rules + ' of ' + rs.rules, reduced: MACHINE_RM });
       const open = async () => { await tap(P, '#bk4-drow', 800); return ev(P, 'return { open: !!document.querySelector(".kit-card.bk4d:not(.kit-going)"), flower: __b3.flower() };'); };
       const shut = async () => { await P.wait(700); return ev(P, 'return { open: !!document.querySelector(".kit-card"), focus: document.activeElement && document.activeElement.id, flower: __b3.flower(), locked: getComputedStyle(document.documentElement).overflow === "hidden" };'); };
       const SHUT = { open: false, focus: 'bk4-drow', flower: 'visible', locked: false };

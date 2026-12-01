@@ -329,3 +329,84 @@ Reading deleteBook and the suite cases, and both before-runs: about 16 (to 15:41
 Before restaging, the unstaged change (working tree against the index) was written to
 C:\Users\pallen\Downloads\b3-words-delta-diff.txt; then everything restaged by explicit path and
 C:\Users\pallen\Downloads\b3-staged-diff.txt rewritten. Sizes and md5s are in the session's message. Nothing committed.
+
+## Push (1 Dec 2026)
+- Committed 90c1c28 on Preston's "commit"; pushed on his "push": b6e53b9..90c1c28, HEAD == origin/main == 90c1c28.
+- GitHub Checks run #15 (id 46669989070) on 90c1c28: **RED** — "CHECKS: 42 of 43 passed, 1 failed -- failed: rig b3"
+  (b3: 254 / 262). The 8 failures are all b3's own instrument line "P2/P4 <width> <mood>, reduced motion off: the switch
+  took". GitHub's Windows machine has reduced motion ON at the system level (as the B2 focus fix found), so the rig's
+  "off" puts the rules back to the machine's own state, which there is ON; the line expected off. Every behaviour line
+  passed there, P2 and P4 included (with reduced motion on in both passes). b2 already reads this correctly (its
+  "off again" line expects the machine's own state, rm9.was); b3 did not copy that. A fault in the suite, not the app.
+- Proposed fix (not made; awaiting Preston): read the machine's own state once before any switching and expect it for
+  the "off" pass, naming that pass "reduced motion as this machine has it". tools/ only: no app code, no sw.js bump.
+- The live site: not checked. From this machine https://praxis-reading.netlify.app/sw.js answers 000 (curl exit 56),
+  so the deployed CACHE_VERSION is Preston's to confirm on his phone (step 1 of the phone check above: praxis-v3.350).
+
+## The rig fix for Checks run #15 (1 Dec 2026; test only; Preston's GO)
+Protocol docs: CLAUDE.md, docs/FIX-PROTOCOL.md and the seven files in .claude/agents found; no FIX-PROTOCOL.md at the root
+(it lives in docs/).
+
+### The 8 failing lines, word for word from the run #15 log (job 142722263707)
+```
+  FAIL  P2 390 night, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P4 390 night, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P2 1360 night, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P4 1360 night, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P2 390 day, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P4 390 day, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P2 1360 day, reduced motion off: the switch took
+        got  true
+        want false
+  FAIL  P4 1360 day, reduced motion off: the switch took
+        got  true
+        want false
+```
+The log holds 8 FAIL lines in all, these; no other b3 line and no other suite failed ("b3: 254 / 262 passed, 8 failed";
+"CHECKS: 42 of 43 passed, 1 failed -- failed: rig b3").
+
+### The fix (tools/rig/scenarios/b3.js only)
+- The machine's own reduced-motion setting is read once in setup, before any switching (RM0 = the switch's first call,
+  which changes nothing), and printed: "(this machine: reduced motion off, 47 reduced-motion rules found)".
+- P2 and P4 now run reduced motion ON first, then "reduced motion as this machine has it" (the order b2 uses: on, then
+  back). The second pass expects every rule back and the motion setting the machine's own: { restored: "47 of 47",
+  reduced: <the machine's own> }, as b2's P9 "off again" line expects rm9.was. The ON pass keeps "the switch took".
+- b2's helper is a constant inside b2's suite file and cannot be shared without editing b2, so b3 keeps its own copy of
+  the same switch (it already had one); nothing in b2, any other suite, any harness, checks.ps1 or the app changed.
+
+### The changed line can fail
+With the switch broken on purpose (the "back" call skipping every rule, so the rules stay switched on), b3:
+`rmfix-BROKEN-restore: 254 / 262 passed, 8 failed`, the 8 exactly the changed lines, e.g.
+`FAIL  P2 390 night, reduced motion as this machine has it: every rule back, the motion setting the machine's own`
+`got {"reduced":true,"restored":"0 of 47"}  want {"reduced":false,"restored":"47 of 47"}`.
+The break undone (the file compared byte for byte with the fix): `rmfix: 262 / 262 passed, 0 failed`, e.g.
+`PASS  P2 390 night, reduced motion as this machine has it: every rule back, the motion setting the machine's own`.
+
+### Which motion setting each pass runs under
+- This machine (reduced motion off): P2 and P4's first pass with reduced motion ON (switched by the rig); the second pass
+  with it OFF (the machine's own). Every other b3 check runs with it off.
+- GitHub's Windows machine (reduced motion on): both passes run with reduced motion ON (the first switched on, which it
+  already is; the second the machine's own, also on). Every other b3 check runs with it on there too. So on GitHub the
+  focus and close checks are proven with it on only; this machine supplies the "off" proof.
+
+### Runs on this machine
+- b3 alone on the fix: `rmfix: 262 / 262 passed, 0 failed`.
+- tools/checks.ps1 in full (1 Dec 09:21–09:46): `CHECKS: 43 of 43 passed, 0 failed` (b3 262/262 inside it).
+- Logs kept locally, not staged (the GO stages b3.js and this file only): b3-book-details-logs/rig-b3-rmfix-broken.txt,
+  rig-b3-rmfix-after.txt, checks-rmfix.txt; the result lines are quoted above.
+
+### Stop before commit
+Staged: tools/rig/scenarios/b3.js and this file. The staged diff is C:\Users\pallen\Downloads\b3-rig-fix-staged-diff.txt
+(size and md5 in the session's message). Commit on "commit"; push on "push", then the GitHub Checks run.
