@@ -183,7 +183,16 @@ state → tradition-forms-arc → arc-constellation → integrations → yumi-br
 ## Environment & deploy
 - Node is blocked on the Windows machine — never run `npm` or `node`. The standard parse harness is `tools/parse-check` (cscript JScript, ES3, `new Function()`; run `cscript //nologo //E:jscript tools/parse-check <file.js>`): it neutralizes reserved-word method names (`.catch`/`.delete`/`.finally`) so promise-using files DO parse; ES5+ *syntax* (arrow, `const`, `let`, backtick) still fails — correct, since Praxis is ES3-only. It checks syntax, not runtime, so still live-verify integrations.js, yumi-brain.js, and sw.js on the deploy as a backstop.
 - Every push to `main` is checked by a machine: the Checks workflow (`.github/workflows/checks.yml`) runs `tools/checks.ps1` on a GitHub Windows machine, which runs the parse check on every served script, every cscript harness and every rig suite. Before any commit gate that stages a served file or a file under `tools/`, run the same command yourself and paste its `CHECKS:` line: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1`. The workflow reports after the push; it does not stop Netlify. A red run is fixed before the next build starts.
-- Deploy = commit + push to `main`; Netlify auto-builds. No Drop, no branches, no preview deploys. Verify live behavior on praxis-reading.netlify.app AFTER the push.
+- Deploy = commit on a build branch, then main moved to that commit ONLY after its Checks run is green (TOOLING,
+  1 Dec 2026). A build is committed on `build/<name>`. Preston's one word "push" runs
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools/promote.ps1 -Branch build/<name>`: it pushes the branch,
+  waits for the Checks run on that exact commit, and on green moves main with `git push origin <sha>:refs/heads/main`
+  (never forced). On a red run, a cancelled run, no run in 10 minutes, or a main that has moved, it stops, main is
+  untouched, and the session reports the failing lines it printed. The proof of a push is the run number, its CHECKS
+  line, and main == the commit. Netlify builds main only: no Drop, no preview deploys, and sign-in would not work on a
+  branch link anyway (Firebase allows only its listed hosts). While working, run only the suites you touched
+  (`tools/checks.ps1 -Only <names>`); the full `tools/checks.ps1` runs once, at the end, and its `CHECKS:` line is the
+  one pasted at the commit gate. Verify live behavior on praxis-reading.netlify.app AFTER main moves.
 - Commit subjects use an em-dash (—).
 - Every JS change after a CACHE_VERSION bump needs its own bump, or the service worker serves a stale bundle. An already-open tab keeps the old SW until the user accepts the "new version ready — Reload" banner.
 
@@ -312,7 +321,7 @@ state → tradition-forms-arc → arc-constellation → integrations → yumi-br
 - Open every task with Stage 0 recon: read the files, confirm anchors, report stats, then STOP for go-ahead.
 - Byte deltas are measured before AND after — never back-derived. Report grep counts. (Git stores text blobs as LF though the working tree is CRLF, so the autocrlf warning is cosmetic; prove "no EOL flip" with a small diff stat, not the warning.)
   - CAVEAT — the diffstat test is NECESSARY BUT NOT SUFFICIENT, and was over-trusted until DW-STP2 (2026-07-14). With `core.autocrlf=true` the clean filter normalizes CRLF→LF **before every comparison git makes** (diff, numstat, staging), so a pure EOL flip of otherwise-unchanged lines is **structurally invisible** to it — a small diffstat reads small either way. It proves the CONTENT change is surgical; it cannot prove EOL held. For the EOL question use `git ls-files --eol` (compare `i/` vs `w/`), or a scratch-clone checkout. And note the practical floor: when every blob is already LF (`git show HEAD:<f> | tr -cd '\r' | wc -c` == 0 — true across this repo), a working-tree flip is **immaterial to what commits**, because the blob is LF regardless and any fresh checkout re-materializes CRLF regardless.
-- Never commit or push until Preston sends the exact words "commit and push." Then prove it: commit hash, the subject (`git log -1 --format=%s`, em-dash intact), and `HEAD == origin/main`.
+- Commit and push are two separate words from Preston: never commit until he sends "commit", which commits on the build branch, and never push until he sends "push", which runs `tools/promote.ps1`. Then prove it: commit hash, the subject (`git log -1 --format=%s`, em-dash intact), and `HEAD == origin/main`.
 - "I did X" is never proof on its own — show the diff/grep/count.
 - THE SHARED RIG LIVES IN `tools/rig/` (RIG-1, 2026-11-23). It loads the real app into several devices over
   one fake cloud and drives behaviour scenarios; the build chat and Claude Code run the same files. Here (no

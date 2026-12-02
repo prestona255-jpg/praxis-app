@@ -1,6 +1,6 @@
 # PROTOCOL.md — Praxis Wave Build Protocol
 
-**Version:** 1.2
+**Version:** 1.3
 **Applies to:** every surface conversion and feature wave in praxis-app.
 **Read this first, every wave. Obey it exactly. It overrides convenience, momentum, and your own judgment about what would be faster.**
 
@@ -8,6 +8,9 @@
 > - BOX 1 now requires a **mockup-derived fidelity manifest** for any wave with a design target — enumerated from the file (never from memory), presented for Preston's approval at the HALT, and mapped against the build row-by-row (§2, §3).
 > - §4: the **759 responsive reflow is a built deliverable**, not a verify-only afterthought — build it, then verify at true 390.
 > - §9: **live-deployed-bundle verification** is required after push (fetch the deployed origin, not the local server), and byte reconciliation is done via `git diff --stat` (fully determined) rather than summed self-reports.
+
+> **Changes in v1.3** (TOOLING, 2026-12-01):
+> - §8, §9: a build is committed on `build/<name>`; "push" runs `tools/promote.ps1`, which pushes the branch, waits for its Checks run and moves main to the same commit only on green. One-room checks while working, the full checks once at the end. How to read a failed run without signing in.
 
 > **Changes in v1.2** (canon update, 2026-09-03):
 > - §9: named how the live-deployed-bundle verification is **discharged when the build machine cannot reach the origin** — it is never dropped and never claimed.
@@ -139,7 +142,7 @@ Stop and wait for Preston before doing any of the following. No exceptions, no "
 
 Every factual claim in every box carries independent evidence: a byte size, a grep count, parse output, a render artifact, or a commit hash. "I did X" with no attached evidence is treated as **not done**.
 
-**Commit discipline:** `Awaiting go-ahead`, or any close-out that ends without a commit, means **nothing is committed** — the work is still in the working tree. A commit is real only when you report its **hash**. No hash = not committed. Preston relays an explicit `commit and push` before you commit; you confirm with the hash.
+**Commit discipline:** `Awaiting go-ahead`, or any close-out that ends without a commit, means **nothing is committed** — the work is still in the working tree. A commit is real only when you report its **hash**. No hash = not committed. Preston's word `commit` comes before you commit, and you confirm with the hash. `push` is a separate word, and it means the push routine in §9: the branch first, main only after a green Checks run.
 
 ---
 
@@ -149,7 +152,10 @@ Every factual claim in every box carries independent evidence: a byte size, a gr
 - **Decision log:** every autonomous call you made in BOX 2 (§5), plus every divergence Preston ruled on (§3), one line each.
 - **Byte reconciliation:** report final **absolute** byte size per touched file. The canonical wave delta is `git diff --stat <base-hash>..<head-hash>` — fully determined by the commit, not by summed self-reports. Use it.
 - New version number.
-- Await the explicit `commit and push`. On instruction: commit with explicit-file staging, push, and report the **hash** + `HEAD == origin/main`.
+- **Checks while working, and once at the end.** While building, run only what you touched: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1 -Only <names>` (rig suites, harness ids, `parse`, `self`; comma-separated). Its last line reads `CHECKS (only ...)` and never stands in for the full run. The full `tools/checks.ps1` runs **once**, at the end of the build, and its `CHECKS:` line is the one pasted at the commit gate.
+- Await the word `commit`. On it: commit **on the build branch** `build/<name>` with explicit-file staging, and report the **hash**.
+- **Push = the branch first, main only after green.** Await the separate word `push`. On it run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/promote.ps1 -Branch build/<name>`. It pushes the branch, waits for the Checks run on that exact commit, and on green moves main with `git push origin <sha>:refs/heads/main` (never forced). It **stops with main untouched** when the run is red or cancelled, when no run appears within 10 minutes, or when main has moved (rebase the branch on main and push again). Report the run number, the run's `CHECKS:` line (the script prints it) and what main points at (`main == <hash>`). Red: report the failing lines it printed and stop; the fix is the next build. Main's own Checks run then sees the commit already passed and skips the 25-minute Windows job; it trusts only an earlier push run of the same commit whose Windows job itself ran every check and passed.
+- **Reading a failed run, from this machine, without signing in.** On a red run, `tools/checks.ps1` writes each failed check's failing lines as an error note on the run (first failing lines first; GitHub keeps 10 error notes a step, so 9 checks get a note and the last is the `CHECKS:` line). Anyone can read the notes: `tools/promote.ps1 -Commit <sha> -NoPush` prints them, or `curl.exe -s -H "User-Agent: praxis" https://api.github.com/repos/<owner>/<repo>/check-runs/<job id>/annotations` (the job id is in `.../actions/runs/<run id>/jobs`). The full job log needs a signed-in account with admin rights (the API answers 403 to anyone else); **never use Preston's stored login or any credential to read it.**
 - **Live verification (deployed bundle, after push):** the local preview browser is scoped to the local dev server — verifying `localhost` proves nothing about the deploy. Confirm on the **live origin**: fetch the deployed URL directly (WebFetch) to confirm `CACHE_VERSION` shipped, then render the live site (SW + caches cleared → re-registered) to confirm each surface carries its atmosphere on the deployed bundle. **No hash + no live confirm = not shipped.** **If the build machine cannot reach the origin** — measured, not assumed (`curl -s -o /dev/null -w "%{http_code}" https://praxis-reading.netlify.app/sw.js` → `000`, exit 56 from this box, re-confirmed 2026-09-03) — the requirement is **discharged by Preston on device, from a click-path the executor writes into the checkpoint** (hard-refresh, the exact CACHE_VERSION to confirm, the taps, the pass condition). It is never dropped and never claimed. See `docs/FIX-PROTOCOL.md` §1 Stage 2.
 
 ---

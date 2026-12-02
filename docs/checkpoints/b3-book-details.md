@@ -410,3 +410,8 @@ The break undone (the file compared byte for byte with the fix): `rmfix: 262 / 2
 ### Stop before commit
 Staged: tools/rig/scenarios/b3.js and this file. The staged diff is C:\Users\pallen\Downloads\b3-rig-fix-staged-diff.txt
 (size and md5 in the session's message). Commit on "commit"; push on "push", then the GitHub Checks run.
+
+### Push of the rig fix (1 Dec 2026)
+Committed f71c378 on Preston's "commit"; pushed on his "push": 90c1c28..f71c378, HEAD == origin/main == f71c378.
+GitHub Checks run #16 (id 46706470439) on f71c378: conclusion success, "CHECKS: 43 of 43 passed, 0 failed"
+(b3: 262 / 262). Main is green again. The live site was not checked (unreachable from this machine).

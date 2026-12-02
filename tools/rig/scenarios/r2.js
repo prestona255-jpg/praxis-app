@@ -63,7 +63,10 @@ rigSuite(async function () {
     'if (window.__r2Stubbed) { return "again"; } window.__r2Stubbed = true;' +
     'window.__r2RealOLS = window.openLibrarySearch; window.__r2RealOLE = window.openLibraryEditions;' +   // B1: the shipped lookup, put back for the B1 stages (fetch is faked there instead)
     'var CAT = ' + JSON.stringify(CAT) + ';' +
-    'window.__r2Mode = { ol: "ok", gb: "ok", rbFail: false, eds: "ok", delay: {} };' +
+    'window.__r2Mode = { ol: "ok", gb: "ok", rbFail: false, eds: "ok", delay: {}, online: true };' +
+    // TOOLING (Issues #37): the online signal is the stand-in's too, as every lookup is: findBooks answers "offline" at once
+    // when navigator.onLine is false, and this suite needs no network, so the real machine's signal stays out of it (7 sets it)
+    'Object.defineProperty(navigator, "onLine", { configurable: true, get: function () { return window.__r2Mode.online !== false; } });' +
     'window.__r2Calls = { ol: [], gb: [], rb: [], eds: [], del: [] };' +
     'function norm(s){ return String(s).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\\s+/g, " ").trim(); }' +
     'function look(q){ var nq = norm(q), toks = nq.split(" ").filter(Boolean); var l = CAT.filter(function(b){ var k = norm(b.t + " " + b.a); return toks.every(function(t){ return k.indexOf(t) !== -1; }); });' +
@@ -86,17 +89,7 @@ rigSuite(async function () {
     'return "stubbed"; })()';
 
   const stub = (d) => d.ev(STUB);
-  // Reduced motion, as a phone with Reduce Motion (or GitHub's Windows machine) has it (B2 focus fix, v3.349). The rig has
-  // no way to emulate the media feature, so this switches the app's own rules: in every stylesheet, each
-  // (prefers-reduced-motion: reduce) condition becomes always true and each (prefers-reduced-motion: no-preference)
-  // condition always false; RM(false) puts every media text back. `on` reads the effect: the app-wide reduced-motion rule
-  // (components.css, L1.2b) shortens the body's transition to 0.01 ms.
-  const RM = (on) => '(function(){ var want = ' + (on ? 'true' : 'false') + ', i, k, s, td0 = parseFloat(getComputedStyle(document.body).transitionDuration), was = td0 > 0 && td0 < 0.001;' +
-    ' if (!window.__rmList) { window.__rmList = []; var walk = function (rules) { var j, r; for (j = 0; j < rules.length; j++) { r = rules[j]; if (r.media && r.cssRules) { if (/prefers-reduced-motion/.test(r.media.mediaText)) { window.__rmList.push({ r: r, t: r.media.mediaText }); } walk(r.cssRules); } } };' +
-    '   for (k = 0; k < document.styleSheets.length; k++) { s = document.styleSheets[k]; try { walk(s.cssRules); } catch (e) {} } }' +
-    ' for (i = 0; i < window.__rmList.length; i++) { var it = window.__rmList[i]; it.r.media.mediaText = want ? it.t.replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*reduce\\s*\\)/g, "(min-width: 0px)").replace(/\\(\\s*prefers-reduced-motion\\s*:\\s*no-preference\\s*\\)/g, "(max-width: 0px)") : it.t; }' +
-    ' var td = parseFloat(getComputedStyle(document.body).transitionDuration), same = 0; for (i = 0; i < window.__rmList.length; i++) { if (window.__rmList[i].r.media.mediaText === window.__rmList[i].t) { same++; } }' +
-    ' return { rules: window.__rmList.length, was: was, on: td > 0 && td < 0.001, same: same }; })()';
+  // Reduced motion on and off: the shared switch, motion() in tools/rig/motion.js (TOOLING, 1 Dec 2026).
   async function reopen(d) { d.close(); await d.open(); await d.waitFor(LATCHES_OPEN, 40000); await d.wait(1200); await stub(d); return d; }
   const go = async (d, h) => { await d.ev('location.hash = ' + J(h)); await d.wait(700); };
   const ev = (d, js) => d.ev('(function(){ ' + js + ' })()');
@@ -118,7 +111,12 @@ rigSuite(async function () {
   const openPanel = async (d) => { await go(d, '#books'); await click(d, '.shelf.sh3 .sh3-add'); return ev(d, 'return { panel: !!document.querySelector("#shelf-editor-host > .fb"), focus: document.activeElement && document.activeElement.id };'); };
   const panelState = (d) => ev(d, 'var q = document.getElementById("fb-q"), a = document.activeElement; return { q: q ? q.value : null, focus: !!(a && a === q), caret: (a === q) ? [q.selectionStart, q.selectionEnd] : null, rows: document.querySelectorAll("#fb-body .fb-row:not(.is-way)").length, inShelf: !!document.querySelector(".shelf.sh3 #shelf-editor-host > .fb") };');
   const mode = (d, m) => ev(d, 'var k, m = ' + J(m) + '; for (k in m) { window.__r2Mode[k] = m[k]; } return true;');
-  const calls = (d) => ev(d, 'return { ol: __r2Calls.ol.length, gb: __r2Calls.gb.length, rb: __r2Calls.rb.length, eds: __r2Calls.eds.length, del: __r2Calls.del.slice() };');
+  // what Find a book's results holder shows: rows (added, owned, plus), waiting rows, a card, a line, the scan tiles
+  const diag = (d) => ev(d, 'var b = document.getElementById("fb-body"), n = b ? b.querySelector(".fb-note b") : null, ln = b ? b.querySelector(".fb-line") : null;' +
+    ' return { body: !!b, rows: b ? b.querySelectorAll(".fb-row:not(.is-way):not(.is-wait)").length : null, wait: b ? b.querySelectorAll(".fb-row.is-wait").length : null,' +
+    ' card: n ? n.textContent : null, line: ln ? ln.textContent : null, ways: b ? b.querySelectorAll(".fb-way").length : null,' +
+    ' asked: { ol: __r2Calls.ol.length, gb: __r2Calls.gb.length, rb: __r2Calls.rb.length }, onLine: navigator.onLine, machineOnLine: Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine").get.call(navigator), q: (document.getElementById("fb-q") || {}).value };');
+  const calls = (d) => ev(d,'return { ol: __r2Calls.ol.length, gb: __r2Calls.gb.length, rb: __r2Calls.rb.length, eds: __r2Calls.eds.length, del: __r2Calls.del.slice() };');
 
   await stage('setup', 'a reader with three books on the shelf: All About Love (Have read), Teaching Community (Have read), Empire of AI (Reading)');
   const P = await (await rig.device('phone').open()).sign_in(U);
@@ -137,6 +135,10 @@ rigSuite(async function () {
   check('1 nothing typed: the two scan rows', await ev(P, 'var l = document.querySelectorAll("#fb-body .fb-way .fb-tx b"), o = [], i; for (i = 0; i < l.length; i++) { o.push(l[i].textContent); } return o;'), ['Scan a book', 'Scan a shelf']);
   check('1 the count line before', await countLine(P), '3 books');
   await type(P, '#fb-q', 'teach');
+  // TOOLING (Issues #37): one diagnostic line, printed on every run (not a check). Twice (27 and 30 Nov) a full Checks
+  // run found no rows here, not even the three waiting rows, seconds later; this says what the panel showed instead,
+  // how many lookups the stand-in was asked for, and the online signal the app reads (findBooks answers "offline" at once).
+  print('  (r2 diag, 1 "teach": ' + J(await diag(P)) + ')');
   check('1 "teach": three rows, the shelved one as owned', await rows(P), ['Teaching to Transgress', '=Teaching Community', 'Teaching Critical Thinking']);
   check('1 the plus\'s name', await tapRow(P, 'Teaching to Transgress', 900), 'Add Teaching to Transgress by bell hooks to your shelf');
   check('1 the row is the added row: the tick, On your shelf · Undo, Will read pressed', await rowInfo(P, 'Teaching to Transgress'),
@@ -286,13 +288,13 @@ rigSuite(async function () {
   await type(P, '#fb-q', 'zzzz nothing', 900);
   check('7 both empty: no results', (await card(P)).title, 'No book matches “zzzz nothing”');
   await mode(P, { ol: 'ok', gb: 'ok' });
-  await ev(P, 'Object.defineProperty(navigator, "onLine", { configurable: true, get: function () { return false; } }); return true;');
+  await mode(P, { online: false });
   c7 = await calls(P);
   await type(P, '#fb-q', 'origins', 900);
   check('7 offline: the offline card', await card(P), { title: 'You’re offline', text: 'Finding a book needs a connection. You can still add one by hand.', btns: ['Add it by hand', 'Try again'] });
   const c7b = await calls(P);
   check('7 offline: nothing was asked', [c7b.ol - c7.ol, c7b.gb - c7.gb, c7b.rb - c7.rb], [0, 0, 0]);
-  await ev(P, 'delete navigator.onLine; return navigator.onLine;');
+  await mode(P, { online: true });
   await clickText(P, '#fb-body .fb-btn', 'Try again');
   await P.wait(500);
   check('7 back online, Try again: the rows', await rows(P), ['The Origins of Totalitarianism']);
@@ -338,13 +340,16 @@ rigSuite(async function () {
   await openPanel(P);
   await clickText(P, '.shelf.sh3 .fb-done', 'Done');
   check('b Done closes it; the pill takes the focus', await ev(P, 'return [!!document.querySelector("#fb"), document.activeElement && document.activeElement.className];'), [false, 'sh3-add']);
-  // the same with reduced motion ON (B2 focus fix, v3.349; Checks run #12 failed here: GitHub's machine has it on)
-  const rmb = await P.ev(RM(true));
-  await openPanel(P);
-  await clickText(P, '.shelf.sh3 .fb-done', 'Done');
-  check('b with reduced motion on: Done closes it; the pill takes the focus', [rmb.on, !!(await ev(P, 'return !!document.querySelector("#fb");')), await ev(P, 'return document.activeElement && document.activeElement.className;')], [true, false, 'sh3-add']);
-  const rmboff = await P.ev(RM(false));
-  check('b reduced motion off again: every rule back, the page as it was before', { restored: rmboff.same + ' of ' + rmboff.rules, reduced: rmboff.on }, { restored: rmboff.rules + ' of ' + rmboff.rules, reduced: rmb.was });
+  // the same with reduced motion forced ON, then forced OFF (B2 focus fix, v3.349; Checks run #12 failed here: GitHub's
+  // machine has it on). TOOLING (1 Dec): the shared switch (tools/rig/motion.js) forces off too, on every machine.
+  for (const rmm of ['on', 'off']) {
+    const rmb = await P.ev(motion(rmm));
+    await openPanel(P);
+    await clickText(P, '.shelf.sh3 .fb-done', 'Done');
+    check('b with reduced motion ' + rmm + ': Done closes it; the pill takes the focus', [motionTook(rmb), !!(await ev(P, 'return !!document.querySelector("#fb");')), await ev(P, 'return document.activeElement && document.activeElement.className;')], [motionWant(rmm, rmb), false, 'sh3-add']);
+  }
+  const rmback = await P.ev(motion('machine'));
+  check('b reduced motion back to the machine' + String.fromCharCode(39) + 's own: every rule back, the real matchMedia', motionTook(rmback), motionWant('machine', rmback));
 
   // ---------------------------------------------------------------- u (the red-team's F1)
   await stage('u', 'Undo ends when the reader leaves the room the book was added in');

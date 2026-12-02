@@ -95,6 +95,12 @@ Rules for the queue:
 - Every push to main is checked by a machine (P1): the Checks workflow on GitHub runs
   tools/checks.ps1. A new harness is added to that script's list; a new rig suite is
   picked up by itself. A red run is fixed before the next build starts.
+  From TOOLING (1 Dec 2026) a build goes to GitHub on its own branch, build/<name>, first:
+  Checks runs there, and tools/promote.ps1 moves main to that commit only when the run is
+  green, so a red run no longer reaches main. Main's own run then sees the commit already
+  passed and skips the 25-minute Windows job. While working, `tools/checks.ps1 -Only
+  <names>` runs just the suites touched; the full run is once, at the end. A failed run's
+  failing lines are notes on the run, readable without signing in (PROTOCOL.md 9).
 - The rows of the 22 Nov beta-readiness audit ride with the room they belong to. The
   audit report is held locally and is not pushed.
 

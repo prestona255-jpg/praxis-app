@@ -1,4 +1,4 @@
-# PRAXIS — Fix & Build Protocol (v1.3)
+# PRAXIS — Fix & Build Protocol (v1.4)
 
 Standing instruction set for **any staged code change** in praxis-app. Claude
 Code loads this every session (via the pointer in CLAUDE.md). A fix prompt should
@@ -19,6 +19,8 @@ before planning against it (#9) and states any ORDERING DEPENDENCY (#10); Stage 
 **VISUAL GATE** (#11) — this protocol carried no visual step at all before this version;
 Stage 2's live-verify names how it is discharged when the origin is unreachable; §9
 dispatches against a frozen tree and points at the conditional agent bar, as does §1#8.
+**New in v1.4 (TOOLING, 2026-12-01):** the push step is `tools/promote.ps1` (§1 Stage 2): a build is committed on
+`build/<name>`, pushed there, and main moves to the same commit only after its Checks run is green.
 
 ---
 
@@ -112,7 +114,12 @@ either self-driven (§5) or a HALT (§5.5).
   active board): what shipped, its SHA, the remaining launch-critical set. Mirrors
   the BOARD-rides-with-commit rule.
 - `git show --stat` = exactly the intended files + the ledger.
-- Push; confirm `HEAD == origin`; report the SHA.
+- Push = the branch first, main only after green (TOOLING, 2026-12-01; PROTOCOL.md §9). The commit is made on
+  `build/<name>`; on the word `push` run
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools/promote.ps1 -Branch build/<name>`. It pushes the branch,
+  waits for the Checks run on that commit, and moves main to it with `git push origin <sha>:refs/heads/main` (never
+  forced) only when the run is green. Red, cancelled, no run within 10 minutes, or main moved: it stops and main is
+  untouched. Report the run number, its `CHECKS:` line and `main == <SHA>`.
 - Re-md5 the byte-locked foundations (§2); confirm unchanged.
 - Live-verify the deployed CACHE_VERSION. **When egress to the live origin is blocked
   from the build machine — MEASURED, not assumed (`curl -s -o /dev/null -w "%{http_code}"
@@ -217,14 +224,14 @@ to its checkpoint file. Three paths, by tier:
 - every proof and check is green, AND
 - the red-team pass (§9) came back clean —
 then Claude Code executes Stage 2 itself: stage the intended files + ledger,
-`git show --stat` self-check, push, re-md5 foundations, live-verify. The
+`git show --stat` self-check, push (`tools/promote.ps1`: main moves only on green), re-md5 foundations, live-verify. The
 `hooks/pre-commit` gate (§2) is the hard backstop on staging mistakes. **Abort
 before push on any self-check or hook failure and report.** No human hop.
 
 **B. Final pass (HALT) — NOVEL, non-data-loss.** A novel fix that does not touch
 the data-loss / state tier is not a proven pattern, so it does not self-drive:
 HALT and emit the FINAL-PASS SUMMARY (§5.5); Preston reads it and types
-`commit and push`.
+`commit`, then the separate word `push` (Stage 2: branch first, main only on green).
 
 **C. Data-loss / state tier — hands-off ONLY when doubly gated.** A fix that
 touches data-loss / state-corruption logic ships **hands-off** ONLY when BOTH:
@@ -237,7 +244,7 @@ Both green → Claude Code drives Stage 2 itself, as in path A.
 > data-loss tier does NOT ship hands-off. Interim rule: red-team clean + the
 > FINAL-PASS SUMMARY (§5.5) + a **genuine human read** of that summary — at least
 > as thorough as path B's read, and Preston may route it to Claude-chat — before
-> he types `commit and push`. This is deliberately NOT a glance or a one-tap: the
+> he types `commit` (and later `push`). This is deliberately NOT a glance or a one-tap: the
 > scariest tier gets the MOST human scrutiny in the interim, not the least. The
 > fix-red-team subagent (§9) raises the floor beneath that read; it does not lower
 > the bar or replace it. Any red-team finding, or any non-green proof, still
@@ -400,8 +407,8 @@ To undo a pushed commit **X** that shipped a bad change:
 3. **Update `docs/LAUNCH-STATUS.md`** in the SAME commit: mark X reverted (its
    SHA), record the rollback SHA + new CACHE_VERSION, and re-open whatever X had
    closed.
-4. **Commit** (explicit-file, em-dash subject), **push**, wait for the Netlify
-   build.
+4. **Commit** (explicit-file, em-dash subject) on `build/<name>`, **push** with `tools/promote.ps1`
+   (main moves only on a green Checks run; Stage 2), wait for the Netlify build.
 5. **Live-verify** the deployed CACHE_VERSION per §2 — use the header check to
    tell build-queue lag from edge cache before declaring failure.
 

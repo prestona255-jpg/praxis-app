@@ -1,6 +1,8 @@
 # Praxis rig -- one run of one suite, on Windows. Meets "The contract between a launcher and the page" in README.md.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/rig/run.ps1 -Suite <name> -Tree <folder holding index.html>
-#              -Label <text> -Out <log file> [-TimeoutSec 900] [-Chrome <path to chrome.exe>]
+#              -Label <text> -Out <log file> [-TimeoutSec 900] [-Chrome <path to chrome.exe>] [-MachineReducedMotion]
+# -MachineReducedMotion (TOOLING, 1 Dec 2026): Chrome starts with --force-prefers-reduced-motion, so this machine answers
+# as GitHub's Windows machine does (reduced motion on). For trying a suite against that machine before a push; Checks never passes it.
 # -Suite names a file in tools/rig/scenarios/ (fb-1a runs scenarios/fb-1a.js); nothing else about a suite is known here.
 # Starts serve.ps1 on the tree, opens the driver page in the installed Chrome, headless, with a FRESH profile (so every
 # device's storage starts empty), waits for the driver's RIG-DONE line, then stops Chrome and the server. Downloads nothing.
@@ -8,7 +10,7 @@
 # failed or the run stopped (or no summary line was printed); 2 when RIG-DONE never came within the timeout, or when
 # a rig server was already answering on the ports (it would have taken this run's log lines). Chrome and the server
 # are stopped however the run ends.
-param([string]$Suite, [string]$Tree, [string]$Label, [string]$Out, [int]$TimeoutSec = 900, [string]$Chrome = '')
+param([string]$Suite, [string]$Tree, [string]$Label, [string]$Out, [int]$TimeoutSec = 900, [string]$Chrome = '', [switch]$MachineReducedMotion)
 $ErrorActionPreference = 'Stop'
 if (-not $Suite -or -not $Tree -or -not $Label -or -not $Out) { Write-Output 'usage: run.ps1 -Suite <name> -Tree <folder> -Label <text> -Out <log file>'; exit 2 }
 if (-not (Test-Path -LiteralPath (Join-Path $Tree 'index.html') -PathType Leaf)) { Write-Output '-Tree must hold index.html'; exit 2 }
@@ -52,8 +54,9 @@ try {
   if ($ok -and $srv.HasExited) { $ok = $false }   # something answered, but our server is gone: it is not ours
   if (-not $ok) { Write-Output 'the rig server did not start (is something else on ports 8800-8806?)'; exit 2 }
   $url = 'http://localhost:8800/__rig/driver.html?suite=' + [Uri]::EscapeDataString($Suite) + '&label=' + [Uri]::EscapeDataString($Label)
-  $cp = Start-Process -FilePath $Chrome -PassThru -ArgumentList @('--headless=new', ('--user-data-dir=' + (Q $prof)), '--no-first-run', '--no-default-browser-check',
-    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1400,900', $url)
+  $rmArg = @(); if ($MachineReducedMotion) { $rmArg = @('--force-prefers-reduced-motion') }
+  $cp = Start-Process -FilePath $Chrome -PassThru -ArgumentList ($rmArg + @('--headless=new', ('--user-data-dir=' + (Q $prof)), '--no-first-run', '--no-default-browser-check',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1400,900', $url))
   $t0 = Get-Date
   while (((Get-Date) - $t0).TotalSeconds -lt $TimeoutSec) {
     Start-Sleep -Seconds 2

@@ -29,6 +29,7 @@ suite is one file. `docs/checkpoints/fb-1a-shots/` stays as the record of what p
 | `fake-firebase.js` | answers the app's request for Firebase: auth, Firestore reads and writes, all routed to the driver's cloud |
 | `helpers.js` | `T.*`, loaded into each device after it opens: the app's own write sites, statement for statement (`T.addBook`, `T.note`, `T.editArc`, `T.latches`, `T.pending`, `T.del`, ...) |
 | `helpers-guard.js` | put into each device's `index.html`: records every toast in `window.__toasts` |
+| `motion.js` | THE reduced-motion switch, `motion('on' / 'off' / 'machine')`, loaded by the driver page before `core.js` (TOOLING, 1 Dec 2026): see Reduced motion below |
 | `serve.ps1`, `run.ps1` | the Windows launcher (PowerShell and the installed Chrome) |
 | `run.py` | the launcher for machines with Python 3 and Chrome (Linux, macOS); standard library only |
 
@@ -38,7 +39,9 @@ On Windows (no Python needed), from the repo root:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/rig/run.ps1 -Suite fb-1a -Tree . -Label "HEAD" -Out rig-fb-1a.txt
 
-Optional: `-TimeoutSec 900`, `-Chrome <path to chrome.exe>` (else the usual install folders are tried).
+Optional: `-TimeoutSec 900`, `-Chrome <path to chrome.exe>` (else the usual install folders are tried),
+`-MachineReducedMotion` (Chrome is started with `--force-prefers-reduced-motion`, so this machine answers as GitHub's
+Windows machine does: reduced motion on. For trying a suite against that machine before a push; Checks never passes it).
 
 On Linux or macOS:
 
@@ -79,6 +82,35 @@ The log is written as the run goes; its last lines are the summary and `RIG-DONE
 When the suite named has no file, the page says so in one line, prints `RIG-DONE`, and the launcher exits 1
 (there is no summary line, so the run is not clean). It does not wait for the timeout.
 
+## Reduced motion
+
+GitHub's Windows machine has reduced motion ON; this laptop has it off. Two pushes in a row (B2, B3) went red because
+each suite switched it its own way. Now there is one switch, `motion(mode)` in `motion.js`, and every suite uses it:
+
+- `await d.ev(motion('on'))` forces reduced motion on, `motion('off')` forces it off, whatever the machine has;
+  `motion('machine')` puts everything back. Each answers `{ mode, machine, rules, own, css, js, real }`: `machine` is
+  the machine's own setting, read from the browser before anything was forced.
+- It switches the stylesheets (every `@media` condition naming prefers-reduced-motion made always true or always
+  false, its own text kept and put back) AND the app's direct reads (`window.matchMedia` answers the forced setting
+  for a reduced-motion query; views.js and yumi-ui.js read it that way). `hand.js` reads it once at load, before any
+  suite can switch, so the Shelf sky keeps the machine's own setting. Known limit (1 Dec): a `<style>` the page
+  adds after it has loaded has its rules rewritten, but Chrome was not seen to restyle its elements after a switch;
+  the app's own sheets do switch. The answer comes after two frames, as a promise `d.ev()` waits on.
+- A check line compares `motionTook(r)` with `motionWant(mode, r)`: on → css and js true; off → both false; machine
+  → every rule's own text, the real matchMedia, and css and js equal to the machine's own setting.
+- A focus or close check that depends on motion runs once forced on and once forced off, so every machine proves both.
+- No suite keeps a copy: `tools/checks.ps1`'s "guard one-motion-switch" fails when any other file under `tools/rig/`
+  writes a media rule's text (`.mediaText =`) or replaces `matchMedia`. The suite `motion-switch` proves the switch
+  itself on whatever machine runs it.
+
+## One room at a time
+
+While working, run only the suites you touched, through the checks script so the guard runs too:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1 -Only b2,b3
+
+Its last line reads `CHECKS (only ...)`. The full `tools/checks.ps1` runs once, at the end of a build, and its
+`CHECKS:` line is the one pasted at the commit gate.
 ## How to add a suite
 
 Adding a suite is adding one file. Nothing else changes: not `core.js`, not either launcher.
@@ -141,6 +173,7 @@ after a push and with Preston's phone.
 | `fb-1a-extras` | FB-1a: X0 to X7, Claude Code's own (the composers, Undo, the timer steps, the real sort and lens render) | 20 / 20 |
 | `d1a` | D1a (v3.341): a to h, the brief's (offline edits kept across a close, the rulings on which edit wins, the switch, the merge's artifact site, the size meter); i, j, k, Preston's additions (an edit before the sign-in event, one collection's read failing, a save sent but never acknowledged); l to o, Preston's ruling at the commit gate (an artifact whose book is gone, and a sub-theory whose arc is gone, stay deleted; a note is kept; D1a's memory cleared on an account switch and a wipe). Imitates behaviours 2, 3, 4, 5 and 6 | 82 / 82; on `0b0a730` (before D1a) 43 / 82 |
 | `r3` | R3 (v3.343), the book page and its artifact, driven through the rendered pages: s, the artifact's words edited on its page and "This moved me" turned on, both with no signal, kept across a close and on a second device; r, an Edit that clears every word (or leaves spaces) is refused; a to d, Preston's R-4 rulings of 26 Nov (an artifact with a title and no words offers "Open it", its words go in by Edit and are kept; "Write your artifact" refuses a title and no words; Write with words still saves on the new page, with the switch off and on the earlier page). Imitates behaviour 5 | 32 / 32; with the R-4 fix taken out 21 / 32 |
+| `motion-switch` | TOOLING (1 Dec 2026): the shared reduced-motion switch, M0 to M6 (on, off, back to the machine's own; the app's own reads; a sheet added later: its rules rewritten) | 12 / 12 here, and 12 / 12 with `-MachineReducedMotion`; with ON, OFF or restore broken on purpose, M1, M2 or M3 and M4 FAIL |
 | `_template` | nothing: the smallest suite that works | 1 / 1 |
 
 D1a changed one fb-1a check, as the record: S13 used to record the known limit "the EDIT reverted to the

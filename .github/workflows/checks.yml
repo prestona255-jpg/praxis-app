@@ -1,14 +1,16 @@
 # P1 -- the Praxis checks.
-# Runs tools/checks.ps1 on a GitHub Windows machine on every push to main, and by
-# hand from the Actions tab. That script runs the parse check on every served
-# script, every cscript harness and every rig suite, and exits 1 when any fails.
-# It reports; it does not stop a deploy: Netlify builds main whether this run is
-# green or red. A red run is fixed before the next build starts (BETA.md).
+# Runs tools/checks.ps1 on a GitHub Windows machine on every push to main and to a build branch (build/<name>), and by
+# hand from the Actions tab. That script runs the parse check on every served script, every cscript harness and every
+# rig suite, and exits 1 when any fails. It reports; it does not stop a deploy: Netlify builds main whether this run is
+# green or red.
+# TOOLING (1 Dec 2026): a build is pushed to build/<name> first; tools/promote.ps1 waits for this run on that commit and
+# moves main to the same commit only when it is green (CLAUDE.md, PROTOCOL.md 9). Main then gets a push of a commit
+# that already went green, and the first job below sees that and skips the 25-minute Windows job.
 name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'build/**']
   workflow_dispatch:
     inputs:
       prove_red:
@@ -18,9 +20,48 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  # Has this exact commit already passed the full checks? Only a REAL earlier run counts: a run of this workflow, on a
+  # push (so never a "prove red" run, which is started by hand), on the same commit SHA, that concluded success AND whose
+  # Windows job "checks" itself ran and concluded success (a run that skipped it has that job "skipped"; a cancelled run
+  # is not "success"). If the lookup fails in any way, nothing is skipped.
+  already-green:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - name: Look for a real green run on this commit
+        id: look
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?head_sha=$SHA&status=success&per_page=50" \
+            --jq ".workflow_runs[] | select(.head_sha == \"$SHA\" and .event == \"push\" and .conclusion == \"success\" and .id != $THIS_RUN) | .id")
+          for id in $ids; do
+            real=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+              --jq '[.jobs[] | select(.name == "checks" and .conclusion == "success") | select([.steps[] | select(.name == "Run every check" and .conclusion == "success")] | length == 1)] | length')
+            if [ "$real" = "1" ]; then
+              num=$(gh api "repos/$REPO/actions/runs/$id" --jq '.run_number')
+              echo "run=$id" >> "$GITHUB_OUTPUT"
+              echo "::notice title=Praxis checks::Already green on this commit: run #$num (id $id) ran every check and passed. The Windows job is skipped."
+              echo "## Already green: run #$num (id $id) ran every check on $SHA and passed; the Windows job is skipped" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "No real green run on $SHA yet: the Windows job runs."
+
   checks:
+    needs: already-green
+    if: ${{ !cancelled() && needs.already-green.outputs.run == '' }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
