@@ -44,19 +44,28 @@ jobs:
           THIS_RUN: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          ids=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?head_sha=$SHA&status=success&per_page=50" \
-            --jq ".workflow_runs[] | select(.head_sha == \"$SHA\" and .event == \"push\" and .conclusion == \"success\" and .id != $THIS_RUN) | .id")
-          for id in $ids; do
-            real=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
-              --jq '[.jobs[] | select(.name == "checks" and .conclusion == "success") | select([.steps[] | select(.name == "Run every check" and .conclusion == "success")] | length == 1)] | length')
-            if [ "$real" = "1" ]; then
-              num=$(gh api "repos/$REPO/actions/runs/$id" --jq '.run_number')
-              echo "run=$id" >> "$GITHUB_OUTPUT"
-              echo "::notice title=Praxis checks::Already green on this commit: run #$num (id $id) ran every check and passed. The Windows job is skipped."
-              echo "## Already green: run #$num (id $id) ran every check on $SHA and passed; the Windows job is skipped" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          done
+          pick=".workflow_runs[] | select(.head_sha == \"$SHA\" and .event == \"push\" and .conclusion == \"success\" and .id != $THIS_RUN) | .id"
+          try_ids() {
+            for id in $1; do
+              real=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+                --jq '[.jobs[] | select(.name == "checks" and .conclusion == "success") | select([.steps[] | select(.name == "Run every check" and .conclusion == "success")] | length == 1)] | length')
+              if [ "$real" = "1" ]; then
+                num=$(gh api "repos/$REPO/actions/runs/$id" --jq '.run_number')
+                echo "run=$id" >> "$GITHUB_OUTPUT"
+                echo "::notice title=Praxis checks::Already green on this commit: run #$num (id $id) ran every check and passed ($2). The Windows job is skipped."
+                echo "## Already green: run #$num (id $id) ran every check on $SHA and passed ($2); the Windows job is skipped" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            done
+          }
+          ids=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?head_sha=$SHA&status=success&per_page=50" --jq "$pick")
+          try_ids "$ids" "found in the list filtered by commit"
+          # PUSH-SCRIPT FIX (2 Dec 2026): GitHub's list filtered by commit can miss a run that exists (3294b31: run #21
+          # was never listed there, so main ran every check again as run #22). When it shows no real green run, read the
+          # workflow's whole recent list (the newest 100 runs) and match the run here with the same test as above: the
+          # same commit, a push, concluded success, not this run; then the same Windows-job check.
+          wide=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?per_page=100" --jq "$pick")
+          try_ids "$wide" "found in the workflow's full list; the list filtered by commit missed it"
           echo "No real green run on $SHA yet: the Windows job runs."
 
   checks:

@@ -8,8 +8,16 @@
 # an ancestor of the commit, so landing it would not be a fast-forward; git would refuse it anyway, and this says so
 # first). "Green" means the Windows job "checks" itself ran every check and passed, on this run or, when this run
 # skipped it as already green, on an earlier push run of the same commit.
+# PUSH-SCRIPT FIX (2 Dec 2026, Issues #45), after the FIX ROUND A push:
+# - A GitHub read that times out or fails is tried again every 15 s, inside the same two time limits (a run must appear
+#   within -AppearMinutes, and finish within -FinishMinutes, both counted from the start of the wait). The script gives
+#   up only when a limit is reached, and says which one. (It used to give up on a read after six tries.)
+# - GitHub's run list filtered by commit can miss a run that exists (3294b31: run #21 was never listed there). When it
+#   shows no run, the script reads the Checks workflow's whole recent list and matches the run itself: the same commit,
+#   a push, the same branch. The earlier-green lookup does the same. What counts as green is unchanged.
 # Read-only use (moves nothing, pushes nothing):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/promote.ps1 -Commit <sha> -NoPush
+#   (add -Branch build/<name> to match the run on that branch only)
 # -NoPush skips step 1 and step 3: it reads the run and says whether it WOULD promote, and why not.
 # Exit: 0 main is on the commit (moved now, or already there; with -NoPush: it would promote); 1 refused, main untouched;
 # 2 the script could not finish (main untouched).
@@ -29,36 +37,48 @@ function Say([string]$s) { [Console]::Out.WriteLine($s); [Console]::Out.Flush() 
 function Stamp { return (Get-Date -Format 'HH:mm:ss') }
 function Refuse([string]$why) { Say ('PROMOTE: REFUSED -- ' + $why); Say 'PROMOTE: main untouched.'; exit 1 }
 
-# One GET on the public API. A rate limit hit waits for its reset (the unauthenticated limit is 60 an hour).
-function Get-Json([string]$url) {
-  for ($try = 0; $try -lt 6; $try++) {
-    try {
-      $r = Invoke-WebRequest -UseBasicParsing -Uri $url -Headers @{ 'User-Agent' = 'praxis-promote'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
-      return ($utf8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json)
-    } catch {
+# One GET on the public API, one try: the parsed answer, or an exception.
+function Read-Once([string]$url) {
+  $r = Invoke-WebRequest -UseBasicParsing -Uri $url -Headers @{ 'User-Agent' = 'praxis-promote'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
+  return ($utf8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json)
+}
+# One GET on the public API, tried until it answers or the time limit $until passes ($limit names that limit). A read
+# that times out or fails is tried again every 15 s; a used-up rate limit (the unauthenticated limit is 60 an hour)
+# waits for its reset. Past the limit it refuses, naming the limit and GitHub's last answer. Nothing here can make a
+# run green: a failed read only ever delays, and in the end refuses.
+function Get-Json([string]$url, [datetime]$until, [string]$limit) {
+  for (;;) {
+    $pause = 15
+    try { return (Read-Once $url) }
+    catch {
+      $last = $_.Exception.Message
       $resp = $_.Exception.Response
       if ($resp -and ([int]$resp.StatusCode -eq 403 -or [int]$resp.StatusCode -eq 429) -and $resp.Headers['X-RateLimit-Remaining'] -eq '0') {
         $reset = [int64]$resp.Headers['X-RateLimit-Reset']
-        $wait = [Math]::Max(5, $reset - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 5)
-        Say ((Stamp) + ' the GitHub API limit is used up; waiting ' + $wait + ' s for it to reset')
-        Start-Sleep -Seconds ([Math]::Min($wait, 3700)); continue
+        $pause = [Math]::Max(5, $reset - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 5)
+        $last = 'the GitHub API limit is used up; it resets in ' + $pause + ' s'
       }
-      if ($try -lt 5) { Start-Sleep -Seconds 10; continue }
-      throw
     }
+    $left = [Math]::Floor(($until - (Get-Date)).TotalSeconds)
+    if ($left -le 0) { Refuse ('the ' + $limit + ' was reached while GitHub did not answer a read (last: ' + $last + ')') }
+    $pause = [Math]::Max(1, [Math]::Min($pause, $left))
+    Say ((Stamp) + ' a GitHub read failed (' + $last + '); trying again in ' + $pause + ' s, inside the ' + $limit)
+    Start-Sleep -Seconds $pause
   }
 }
 function Git([string[]]$a) {
   # git writes progress and "remote:" lines to stderr. Under Windows PowerShell 5.1 with ErrorActionPreference Stop,
   # 2>&1 turns each such line into a terminating error, so the first real push died after it had pushed (1 Dec, the
-  # TOOLING push). Here stderr is only text; the exit code alone says whether git failed.
+  # TOOLING push). Here stderr is only text; the exit code alone says whether git failed. A stderr line arrives as an
+  # error record: its text is the record's message ("$_" printed an empty one as "System.Management.Automation.
+  # RemoteException", the stray line of the FIX ROUND A push).
   $ErrorActionPreference = 'Continue'
-  $out = & git.exe @a 2>&1 | ForEach-Object { "$_" }
+  $out = & git.exe @a 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }
   return @{ code = $LASTEXITCODE; out = ($out -join "`n") }
 }
 # The Windows job of a run, when it ran every check and passed (its step "Run every check" concluded success).
 function Real-Green($runId) {
-  $jobs = Get-Json ($Api + '/actions/runs/' + $runId + '/jobs')
+  $jobs = Get-Json ($Api + '/actions/runs/' + $runId + '/jobs') $finishBy $FinishLimit
   foreach ($j in $jobs.jobs) {
     if ($j.name -eq 'checks' -and $j.conclusion -eq 'success') {
       foreach ($s in $j.steps) { if ($s.name -eq 'Run every check' -and $s.conclusion -eq 'success') { return $j } }
@@ -67,8 +87,30 @@ function Real-Green($runId) {
   return $null
 }
 # The error and notice notes of a job (anyone can read them): the CHECKS line, and on a red run the failing lines.
+# Notes only inform; a read that fails three times is skipped, as before.
 function Notes($jobId) {
-  try { return @(Get-Json ($Api + '/check-runs/' + $jobId + '/annotations')) } catch { return @() }
+  for ($try = 0; $try -lt 3; $try++) {
+    try { return @(Read-Once ($Api + '/check-runs/' + $jobId + '/annotations')) } catch { if ($try -lt 2) { Start-Sleep -Seconds 10 } }
+  }
+  return @()
+}
+# A run of the Checks workflow for this commit: the same commit, a push, and (when -Branch is given) the same branch.
+function Is-Ours($r) {
+  return ($r.head_sha -eq $sha -and $r.event -eq 'push' -and (-not $Branch -or $r.head_branch -eq $Branch))
+}
+# The newest run of this commit. First GitHub's list filtered by commit; when that shows none, the workflow's whole
+# recent list (the newest 100 runs), matched here by Is-Ours. Newest first in both.
+function Find-Run {
+  $q = $Api + '/actions/workflows/checks.yml/runs?head_sha=' + $sha + '&event=push&per_page=20'
+  if ($Branch) { $q += '&branch=' + [Uri]::EscapeDataString($Branch) }
+  $runs = @((Get-Json $q $appearBy $AppearLimit).workflow_runs | Where-Object { Is-Ours $_ })
+  if ($runs.Count -gt 0) { return $runs[0] }
+  $runs = @((Get-Json ($Api + '/actions/workflows/checks.yml/runs?per_page=100') $appearBy $AppearLimit).workflow_runs | Where-Object { Is-Ours $_ })
+  if ($runs.Count -gt 0) {
+    Say ((Stamp) + ' the list filtered by commit shows no run; the workflow''s full list has run #' + $runs[0].run_number + ' (id ' + $runs[0].id + ', ' + $runs[0].head_branch + ', ' + $runs[0].event + ') on ' + $sha.Substring(0, 7))
+    return $runs[0]
+  }
+  return $null
 }
 
 try {
@@ -102,27 +144,30 @@ try {
     Say ((Stamp) + ' pushed ' + $Branch + ' at ' + $sha.Substring(0, 7))
   }
 
-  # wait for the run on this commit
-  $t0 = Get-Date; $run = $null
+  # wait for the run on this commit; both limits count from here
+  $t0 = Get-Date
+  $appearBy = $t0.AddMinutes($AppearMinutes); $AppearLimit = 'run-appears limit (' + $AppearMinutes + ' minutes)'
+  $finishBy = $t0.AddMinutes($FinishMinutes); $FinishLimit = 'run-finishes limit (' + $FinishMinutes + ' minutes)'
+  $run = $null
   for (;;) {
-    $q = $Api + '/actions/workflows/checks.yml/runs?head_sha=' + $sha + '&event=push&per_page=20'
-    if ($Branch) { $q += '&branch=' + [Uri]::EscapeDataString($Branch) }
-    $runs = @((Get-Json $q).workflow_runs | Where-Object { $_.head_sha -eq $sha })
-    if ($runs.Count -gt 0) { $run = $runs[0] }   # newest first
-    $mins = ((Get-Date) - $t0).TotalMinutes
-    if (-not $run) {
-      if ($mins -ge $AppearMinutes) { Refuse ('no Checks run appeared for ' + $sha.Substring(0, 7) + ' within ' + $AppearMinutes + ' minutes') }
-      Say ((Stamp) + ' no run yet on ' + $sha.Substring(0, 7)); Start-Sleep -Seconds $PollSeconds; continue
-    }
+    $run = Find-Run
+    if ($run) { break }
+    if ((Get-Date) -ge $appearBy) { Refuse ('no Checks run appeared for ' + $sha.Substring(0, 7) + ': the ' + $AppearLimit + ' was reached') }
+    Say ((Stamp) + ' no run yet on ' + $sha.Substring(0, 7)); Start-Sleep -Seconds $PollSeconds
+  }
+  # then follow that run, read by its id, until it finishes
+  for (;;) {
     if ($run.status -eq 'completed') { break }
-    if ($mins -ge $FinishMinutes) { Refuse ('run #' + $run.run_number + ' (id ' + $run.id + ') is still ' + $run.status + ' after ' + $FinishMinutes + ' minutes') }
+    if ((Get-Date) -ge $finishBy) { Refuse ('run #' + $run.run_number + ' (id ' + $run.id + ') is still ' + $run.status + ': the ' + $FinishLimit + ' was reached') }
     Say ((Stamp) + ' run #' + $run.run_number + ' (id ' + $run.id + ') ' + $run.status)
     Start-Sleep -Seconds $PollSeconds
+    $run = Get-Json ($Api + '/actions/runs/' + $run.id) $finishBy $FinishLimit
+    if (-not (Is-Ours $run)) { Refuse ('run id ' + $run.id + ' no longer reads as a push run of ' + $sha.Substring(0, 7)) }
   }
   Say ('PROMOTE: run #' + $run.run_number + ' (id ' + $run.id + ', ' + $run.head_branch + ', ' + $run.event + ') ' + $run.status + ', conclusion ' + $run.conclusion)
 
   # its notes: the CHECKS line, and on a red run every failing line it carried
-  $jobs = Get-Json ($Api + '/actions/runs/' + $run.id + '/jobs')
+  $jobs = Get-Json ($Api + '/actions/runs/' + $run.id + '/jobs') $finishBy $FinishLimit
   foreach ($j in $jobs.jobs) {
     foreach ($n in (Notes $j.id)) {
       if ($n.title -or $n.message) { Say ('  [' + $j.name + ' ' + $n.annotation_level + '] ' + $(if ($n.title) { $n.title + ': ' } else { '' }) + ($n.message -replace "`n", "`n      ")) }
@@ -136,8 +181,14 @@ try {
   if ($real) { Say ('PROMOTE: green -- run #' + $run.run_number + ' ran every check and passed') }
   else {
     # the run skipped its Windows job as already green: that must be true of an earlier push run of this commit
-    $all = @((Get-Json ($Api + '/actions/workflows/checks.yml/runs?head_sha=' + $sha + '&event=push&status=success&per_page=50')).workflow_runs | Where-Object { $_.head_sha -eq $sha -and $_.id -ne $run.id })
-    foreach ($r in $all) { if (Real-Green $r.id) { $real = $r; break } }
+    # (any branch, as before). The list filtered by commit first; when no real green run is there, the whole list.
+    $all = @((Get-Json ($Api + '/actions/workflows/checks.yml/runs?head_sha=' + $sha + '&event=push&status=success&per_page=50') $finishBy $FinishLimit).workflow_runs | Where-Object { $_.head_sha -eq $sha -and $_.id -ne $run.id })
+    $seen = @{}
+    foreach ($r in $all) { $seen[[string]$r.id] = 1; if (Real-Green $r.id) { $real = $r; break } }
+    if (-not $real) {
+      $all = @((Get-Json ($Api + '/actions/workflows/checks.yml/runs?per_page=100') $finishBy $FinishLimit).workflow_runs | Where-Object { $_.head_sha -eq $sha -and $_.event -eq 'push' -and $_.conclusion -eq 'success' -and $_.id -ne $run.id -and -not $seen.ContainsKey([string]$_.id) })
+      foreach ($r in $all) { if (Real-Green $r.id) { $real = $r; break } }
+    }
     if (-not $real) { Refuse ('run #' + $run.run_number + ' is "success" but its Windows job did not run every check, and no earlier run of this commit did') }
     Say ('PROMOTE: green -- run #' + $run.run_number + ' skipped the Windows job; run #' + $real.run_number + ' (id ' + $real.id + ') ran every check on this commit and passed')
   }

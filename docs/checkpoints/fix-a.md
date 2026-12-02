@@ -108,3 +108,28 @@ changed the code, and one ran 45 of 46, r3-test 67/68 (the change listed above).
 - A real keyboard and a screen reader (the rig sends key events).
 - The live site (this machine cannot reach it).
 - Noted for the next block, not built: none beyond the ruled six.
+
+## Push (2 Dec 2026): main moved by hand, a one-time exception
+- Committed 3294b31 on `build/fix-a` on Preston's "commit". On "push", the committed `tools/promote.ps1 -Branch
+  build/fix-a` ran unedited: it pushed the branch (`* [new branch] 3294b31 -> build/fix-a`, 10:51:55), then stopped with
+  "PROMOTE: could not finish: The operation has timed out." and "main untouched." Per docs/FIX-PROTOCOL.md (Stage 2) the
+  session stopped and reported; the script was neither re-run nor edited.
+- Checks run #21 (id 46929335544) on `build/fix-a`, 3294b31, push: completed, success, `CHECKS: 46 of 46 passed, 0
+  failed`; its Windows job ran every check.
+- WHY BY HAND: GitHub did not list run #21 by its commit. The list promote.ps1 reads (the Checks workflow's runs,
+  filtered by head_sha) returned total_count 0 for 3294b31 an hour after the push (by file name and by workflow id,
+  and the general runs list by head_sha as well), while the same filter returned 2 runs each for 413442a and e064dd7,
+  and the workflow's unfiltered list showed #21 at the top. A re-run of the script would have waited 10 minutes and
+  refused ("no Checks run appeared").
+- RULED by Preston (2 Dec 2026), a ONE-TIME EXCEPTION, NOT A PRECEDENT: land main by hand, without editing
+  tools/promote.ps1, only after re-confirming read-only that run #21 on 3294b31 concluded success with 46 of 46 and
+  that origin main was still 413442a. Both confirmed at 12:04; then `git push origin 3294b31...:refs/heads/main` (no
+  force): `413442a..3294b31 -> main`. `git ls-remote`: main == build/fix-a == 3294b31. Every later push goes through
+  the committed promote.ps1 as before; when it fails, the rule in FIX-PROTOCOL.md (stop, report, main untouched) holds,
+  and only a new ruling from Preston can allow another hand move.
+- The script weaknesses this showed (one slow API call ends the run; it trusts only the commit-filtered list, which
+  can miss a run) are for their own tools build, committed first and pushed through the committed script.
+- Main's own run: Checks run #22 (id 46935541949), main, 3294b31: success, `CHECKS: 46 of 46 passed, 0 failed`. Its
+  `already-green` job found no earlier green run (the same commit filter returned nothing), so it did not skip: the
+  Windows job ran every check again (12:05-12:30). That is the fail-safe working; the cost is a second full run.
+- Netlify builds main from 3294b31 (praxis-v3.351). The live site was not checked (this machine cannot reach it).
