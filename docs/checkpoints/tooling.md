@@ -190,3 +190,17 @@ question 12 (two attempts, then stopped); checks.ps1 (guard, -Only, notes) 20; w
   skipped. One full run for the commit, not two.
 - Netlify builds main from e064dd7; no app file changed (still praxis-v3.350). The live site was not checked (this
   machine cannot reach it).
+
+## Push of the promote.ps1 fix (1 Dec 2026, on Preston's "push"; recorded in FIX ROUND A)
+- Committed 413442a on `build/tooling` on Preston's "commit": the `Git` helper's stderr fix and this file's first push
+  record (2 files, 24 insertions).
+- `tools/promote.ps1 -Branch build/tooling`, the committed script, start to finish, unedited: pushed the branch
+  (`e064dd7..413442a -> build/tooling`) and waited without stopping this time.
+- The branch's run: Checks run #19 (id 46790196206), build/tooling, 413442a: success, `CHECKS: 45 of 45 passed, 0
+  failed`. The script then moved main: `e064dd7..413442a -> main`, not forced; `PROMOTE: DONE -- main is 413442a...`,
+  exit 0; `git ls-remote`: main == build/tooling == 413442a.
+- Main's own run: Checks run #20 (id 46793381870), main, 413442a: success. Its `already-green` note: "Already green on
+  this commit: run #19 (id 46790196206) ran every check and passed. The Windows job is skipped." Job `checks`: skipped.
+- Ruled afterwards (FIX ROUND A brief): the first push of e064dd7 moved main with an uncommitted copy of the fixed
+  script. That is no longer allowed: if promote.ps1 fails or behaves unexpectedly, stop and report with main untouched
+  (docs/FIX-PROTOCOL.md, Stage 2).

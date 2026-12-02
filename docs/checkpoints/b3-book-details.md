@@ -171,6 +171,7 @@ lines included), both before any visible change (step 1) and on the final CSS.
 ### Residuals (logged, not fixed)
 - R-1 D9: the 520 px panel from 760 is undrawn; owed Preston's look on a computer (shot b3-details-1360-night.jpg).
 - R-2 D11: Find a book has no pull-down (Done only, as before); for Preston's ruling.
+  Ruled 2 Dec (FIX ROUND A, #31): D11 is lifted for Find a book. Its sheet now closes by the kit's own pull down too (kitPull), only while it is a sheet; Done stays. See docs/checkpoints/fix-a.md.
 - R-3 D4: frame 6's round "Book details" button is not built.
 - R-4 The hard-moment looks (waiting, nothing here yet, couldn't reach): out of B3, for the Notebook build.
 - R-5 Choosing the status that already stands closes the pop-up and saves nothing (the old row re-saved and toasted).

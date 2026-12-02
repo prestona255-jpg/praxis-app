@@ -2959,6 +2959,9 @@ function r2BuildPanel(ctx) {
     if (ev.keyCode === 27 && !ctx.first) { r2Close(true); }
   });
   ctx.el = fb; ctx.head = head; ctx.inp = inp; ctx.x = x; ctx.body = body;
+  // FIX ROUND A (#31): the sheet closes by a pull down too, the kit's own pull (kitPull), as Done closes it; only
+  // while the panel is a sheet (r2SheetOn), never inline on a first shelf or from 760
+  kitPull(fb, top, scroll, { close: function () { r2Close(true); } }, function () { return r2SheetOn(ctx); });
 }
 // An empty shelf: the panel is always there, headed for the first book, with no Done.
 // B1: under 760 px a panel opened on a shelf that has books is a sheet (.is-sheet; the CSS makes it one only
@@ -6593,7 +6596,7 @@ function renderShelf() {
     if (shelfManageEscapeHandler) { document.removeEventListener('keydown', shelfManageEscapeHandler); }
     shelfManageEscapeHandler = function (ev) { if (ev.key === 'Escape' || ev.key === 'Esc') { closeManageSheet(); } };
     document.addEventListener('keydown', shelfManageEscapeHandler);
-    manageClose.focus();
+    focusOnceShown(manageClose);   // FIX ROUND A (#27): once the sheet is shown, with reduced motion on as well as off
   }
   // M8: delegates to the ONE hoisted close. Kept as a local name so the three
   // existing listeners below read unchanged, but it owns no logic of its own --
@@ -8828,6 +8831,24 @@ function renderShelfDiagnostic() {
 // `returnFocus` is FALSE for the reveal on purpose: focusing an element scrolls it
 // into view, so returning focus to the Manage button would undo the very scroll
 // the reveal is about to perform.
+// FIX ROUND A (#27): focus a control that has just been un-hidden, once it is shown. With reduced motion on, the
+// app-wide rule (components.css, L1.2b) turns every change of visibility into a 0.01 ms transition, so in the
+// instant a sheet is un-hidden its controls are still hidden and refuse the focus (the B2 focus fix found it;
+// b2-focus-fix.md names the two places this serves: the Manage sheet's close button and the You page planet
+// panel's close button, each focused as its sheet opens). Focused at once when it is already shown; else at the
+// next frames, for at most about half a second, and then only if the focus has not moved since the call (the reader
+// tabbed or tapped elsewhere meanwhile: theirs wins; the red-team's note). Ruled: these two places, not the app-wide
+// rule.
+function focusOnceShown(el, tries, was) {
+  if (!el || typeof el.focus !== 'function') { return; }
+  if (tries === undefined) { tries = 30; was = document.activeElement; }
+  if (document.activeElement !== was) { return; }
+  if (document.body.contains(el) && window.getComputedStyle(el).visibility === 'visible' && el.getClientRects().length) {
+    el.focus();
+    return;
+  }
+  if (tries > 0) { window.setTimeout(function () { focusOnceShown(el, tries - 1, was); }, 16); }
+}
 function closeShelfManageSheet(returnFocus) {
   var wrap = document.querySelector('.shelf-manage');
   if (!wrap) { return false; }
@@ -15635,8 +15656,29 @@ function bk4OpenDetails(bookId, from) {
   bk4dApi = kitCard({
     title: 'Details', label: 'Details for ' + (book.title || 'this book'), from: from, cls: 'bk4d', data: bookId,
     fill: function (body, api) { bk4DetailsFill(bookId, body, api); },
-    onClose: function (api) { if (bk4dApi === api) { bk4dApi = null; } }
+    onClose: function (api) { if (bk4dApi === api) { bk4dApi = null; } },
+    onEscape: bk4dEscape
   });
+}
+// FIX ROUND A (#35): Escape over a picker open inside the Details card closes the picker by its own Done and gives
+// the focus back to the button that opened it; the card stays. The sub-theory picker first (its host stands under
+// the arc picker's), one picker per Escape. No picker open: false, and Escape closes the card.
+function bk4dEscape(api) {
+  var hosts = [['book-detail-subtheory-picker-host', 'Send to sub-theory'], ['book-detail-arc-picker-host', 'Add to an arc']];
+  var i, h, d, b, j;
+  for (i = 0; i < hosts.length; i++) {
+    h = document.getElementById(hosts[i][0]);
+    if (!h || !api.el.contains(h) || !h.firstChild) { continue; }
+    d = h.querySelector('.arc-picker-done');
+    if (d) { d.click(); }
+    if (h.firstChild) { h.innerHTML = ''; }
+    b = api.el.querySelectorAll('.bk-actionbtn');
+    for (j = 0; j < b.length; j++) {
+      if (b[j].textContent === hosts[i][1]) { try { b[j].focus({ preventScroll: true }); } catch (e) { b[j].focus(); } break; }
+    }
+    return true;
+  }
+  return false;
 }
 function bk4dRow(label, forId) {
   var row = lxEl('div', 'bk4d-row'), k = lxEl(forId ? 'label' : 'span', 'bk4d-k', label);
@@ -15797,13 +15839,15 @@ function bk4dKept(bookId, book, user) {
   return more;
 }
 
-// Remove asks first (D1, D2). The words say what deleteBook does: the reader's artifact for this book goes;
-// the notes stay in the Notebook, no longer filed to it; and (Preston's ruling of 30 Nov, at the first commit stop)
-// it leaves the arcs and lenses it is in, and the sub-theories holding it as evidence lose it. Each is counted the
-// way deleteBook walks it (its steps 3, 4 and 6). A clause is left out when there is nothing to say, so a book in no
-// arc, lens or sub-theory reads as before.
+// Remove asks first (D1, D2). The words say what deleteBook does (FIX ROUND A, #38: the six sentences as ruled), each
+// shown only when it is true, in this order: the artifact goes; the notes stay in the Notebook, no longer filed to
+// it; the values marked on the book go (they are on its record, step 2); it comes out of its arcs and lenses (steps 3
+// and 6); the sub-theories holding it as evidence lose it, with what was written on that evidence (step 4); it can't
+// be undone. Counted the way deleteBook walks them. Ruled (2 Dec): the record's own rating, finished date, "This
+// moved me", reading status and pinned category go with the book and get no sentence of their own.
 function bk4RemoveWords(uid, bookId) {
-  var n = 0, k, e, j, s = '', arcs = 0, lenses = 0, subs = 0, list, leaves = [], sub = '';
+  var n = 0, k, e, j, s = '', arcs = 0, lenses = 0, subs = 0, list, leaves = [];
+  var book = state.books && state.books[bookId];
   if (state.notebookEntries) {
     for (k in state.notebookEntries) {
       if (!state.notebookEntries.hasOwnProperty(k)) { continue; }
@@ -15832,12 +15876,12 @@ function bk4RemoveWords(uid, bookId) {
   }
   if (bk4Artifact(uid, bookId)) { s += 'Your artifact goes with it. '; }
   if (n > 0) { s += 'Its ' + n + (n === 1 ? ' note stays' : ' notes stay') + ' in your Notebook. '; }
+  // the values as the Shelf reads them (shelfBookValues: a mark with no value is no value; the red-team's note)
+  if (book && shelfBookValues(book).length > 0) { s += 'The values you marked on it go too. '; }
   if (arcs > 0) { leaves.push(arcs + (arcs === 1 ? ' arc' : ' arcs')); }
   if (lenses > 0) { leaves.push(lenses + (lenses === 1 ? ' lens' : ' lenses')); }
-  if (subs > 0) { sub = subs + (subs === 1 ? ' sub-theory loses' : ' sub-theories lose') + ' it as evidence'; }
-  if (leaves.length && sub) { s += 'It also leaves ' + leaves.join(' and ') + ', and ' + sub + '. '; }
-  else if (leaves.length) { s += 'It also leaves ' + leaves.join(' and ') + '. '; }
-  else if (sub) { s += sub.charAt(0).toUpperCase() + sub.slice(1) + '. '; }
+  if (leaves.length) { s += 'It comes out of ' + leaves.join(' and ') + '. '; }
+  if (subs > 0) { s += subs + (subs === 1 ? ' sub-theory loses' : ' sub-theories lose') + ' it as evidence, with anything you wrote on it there. '; }
   return s + 'This can’t be undone.';
 }
 function bk4AskRemove(bookId, from) {
@@ -26043,7 +26087,7 @@ function _pfOpenPanel(wrap, uid, name, isLens, vis, trigger) {
   host.classList.add('open');
   wrap._pfPanelTrigger = trigger || null;
   var panel = host.querySelector('.pf-panel'), xbtn = host.querySelector('.pf-panel-x');
-  if (xbtn && xbtn.focus) { xbtn.focus(); }
+  if (xbtn) { focusOnceShown(xbtn); }   // FIX ROUND A (#27): once the panel is shown, with reduced motion on as well as off
   // P1 FOCUS TRAP: Tab cycles within the panel; Escape closes; focus returns to the trigger on close.
   host._pfTrap = function (e) {
     if (e.key === 'Escape') { e.preventDefault(); _pfClosePanel(wrap); return; }
@@ -29690,7 +29734,11 @@ function lxOpenSheet(label, build) {
 //   * the CARD (kitCard): under 760 px a sheet that rises from the bottom, its top 54 px down, a grabber, a
 //     title and Done; it closes by Done, by a pull down and by Escape. From 760 px a centred panel, 520 px
 //     wide (ruling D9). Find a book's sheet is built on the same top (kitCardTop) and the same CSS
-//     (.kit-card), with no pull down and no rise (ruling D11).
+//     (.kit-card), with no rise; from FIX ROUND A (#31, ruling D11 lifted for it) it follows the same pull
+//     down (kitPull), only while it is a sheet.
+//   * THE KEYBOARD (FIX ROUND A, #35): Tab and Shift+Tab stay inside the top layer (the pop-up, else the top
+//     card); Escape closes only the top layer: the pop-up, else what the top card's own onEscape step closes
+//     inside it (the Details card's pickers), else the card.
 //   * the SMALL POP-UP (kitPop): a small card by the control that opened it; kitAsk is the same pop-up in
 //     the middle of the screen, the way a book asks before it goes (the pattern page's rule 6).
 // Behaviour, sizes and timings are the approved pattern page's (30 Nov); the card's top is the live Find a
@@ -29723,14 +29771,34 @@ function kitGiveBack(from, fallback, letScroll) {
   try { e.focus({ preventScroll: true }); } catch (err) { e.focus(); }
   return e;
 }
-// Escape closes the open pop-up, else the top card. One listener for the whole app.
+// The keyboard, one listener for the whole app (FIX ROUND A, #35). Escape closes only the top layer: the open
+// pop-up; else the top card's own onEscape step (a picker open inside it closes, the card stays); else the top
+// card. Tab and Shift+Tab go round inside the top layer and never reach the page behind it.
 function kitKeys() {
   if (kitKeyOn) { return; }
   kitKeyOn = true;
   document.addEventListener('keydown', function (e) {
+    var top = kitCards.length ? kitCards[kitCards.length - 1] : null, el, f = [], a, all, i, cs;
+    if (e.key === 'Tab' || e.keyCode === 9) {
+      el = kitPopApi ? kitPopApi.el : (top ? top.el : null);
+      if (!el || !document.body.contains(el)) { return; }
+      // what Tab can reach in the top layer: its controls that are shown, enabled and not taken out of the order
+      all = el.querySelectorAll('button, input, select, textarea, a[href], [tabindex]');
+      for (i = 0; i < all.length; i++) {
+        if (all[i].disabled || all[i].getAttribute('tabindex') === '-1' || !all[i].getClientRects().length) { continue; }
+        cs = window.getComputedStyle(all[i]);
+        if (cs.visibility === 'visible' && cs.display !== 'none') { f.push(all[i]); }
+      }
+      a = document.activeElement;
+      if (!f.length) { e.preventDefault(); return; }
+      if (!el.contains(a)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); return; }
+      if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); return; }
+      if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
     if (e.key !== 'Escape' && e.keyCode !== 27) { return; }
     if (kitPopApi) { e.preventDefault(); kitPopApi.close(); return; }
-    if (kitCards.length) { e.preventDefault(); kitCards[kitCards.length - 1].close(); }
+    if (top) { e.preventDefault(); if (!top.escape()) { top.close(); } }
   });
 }
 // A route change closes what the kit has open (renderRoute calls this, beside the L4 sheet's own close).
@@ -29753,8 +29821,10 @@ function kitCardTop(title, onDone, own) {
   t.head.appendChild(t.done);
   return t;
 }
-// THE CARD. o: { title, label, from (the opener, or its id), cls, data, fill(body, api), onClose }.
-// api: { el, body, route, data, redraw(), close(quiet) }; quiet: no focus given back (the room is going).
+// THE CARD. o: { title, label, from (the opener, or its id), cls, data, fill(body, api), onClose, onEscape }.
+// api: { el, body, route, data, redraw(), close(quiet), escape() }; quiet: no focus given back (the room is going).
+// onEscape(api) (FIX ROUND A, #35): Escape's step inside the card; true when it closed something there, so the
+// card stays; absent or false, Escape closes the card.
 function kitCard(o) {
   var el = lxEl('div', 'kit-card kit-float kit-rise kit-out' + (o.cls ? ' ' + o.cls : ''));
   var body = lxEl('div', 'kit-body'), closed = false, api, top;
@@ -29769,6 +29839,7 @@ function kitCard(o) {
   api = {
     el: el, body: body, route: location.hash, data: o.data,
     // the card's words drawn again where they stand: its scroll and the focus inside it are kept
+    escape: function () { return !!(o.onEscape && o.onEscape(api)); },
     redraw: function () {
       var all = kitFocusables(body), at = -1, j, st = body.scrollTop;
       for (j = 0; j < all.length; j++) { if (all[j] === document.activeElement) { at = j; } }
@@ -29809,7 +29880,8 @@ function kitCard(o) {
 }
 // The pull down, on a phone only: by the grabber or the title row, or by the body when it is at its top
 // (not while a field in it holds the focus). Further than KIT_PULL sends the card away; less springs back.
-function kitPull(el, top, body, api) {
+// can (optional, FIX ROUND A #31): the pull starts only while it answers true (Find a book: only as a sheet).
+function kitPull(el, top, body, api, can) {
   var on = false, y0 = 0, dy = 0, base = 0, ty = 0, hs = [top.grab, top.head], i;
   function start(y) { on = true; y0 = y; dy = 0; base = el.getBoundingClientRect().top; el.classList.add('kit-drag'); }
   function pull(y) {
@@ -29828,7 +29900,7 @@ function kitPull(el, top, body, api) {
     el.style.removeProperty('--kit-dim');
   }
   function down(e) {
-    if (kitWide() || e.button > 0 || (e.target && e.target.closest && e.target.closest('.kit-done'))) { return; }
+    if (kitWide() || (can && !can()) || e.button > 0 || (e.target && e.target.closest && e.target.closest('.kit-done'))) { return; }
     start(e.clientY);
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
   }
@@ -29842,7 +29914,7 @@ function kitPull(el, top, body, api) {
   body.addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
   body.addEventListener('touchmove', function (e) {
     var d = e.touches[0].clientY - ty, a = document.activeElement;
-    if (!on && !kitWide() && d > 8 && body.scrollTop <= 0 && !(a && body.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { start(ty); }
+    if (!on && !kitWide() && (!can || can()) && d > 8 && body.scrollTop <= 0 && !(a && body.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { start(ty); }
     if (on) { if (e.cancelable) { e.preventDefault(); } pull(e.touches[0].clientY); }
   }, { passive: false });
   body.addEventListener('touchend', end);

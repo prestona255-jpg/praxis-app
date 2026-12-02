@@ -18331,14 +18331,14 @@ html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(-
    Every text size here is one of the seven of the type scale (--ts-*, assets/theme.css). Nothing here stacks (no z-index).
    The pages #book/<id> and #artifact/<id> (the Style Study's "a book" and "the artifact", r88, r96). They reuse
    Open Lens's column, sections, rows and links (.lx.ol); every rule here is scoped under .lx.ol.bk4, so nothing
-   reaches another surface. Tokens only. The drawn sand is not a live token: the field is --card-2, and in Day it takes
-   yellow mixed in (ruling 19 Nov; no new hex). Night keeps --card-2.
+   reaches another surface. Tokens only. FIX ROUND A (#39, 2 Dec): the head (Back, the cover, the title) stands on the
+   page colour in both moods, as the Shelf head does: the --card-2 block and its Day yellow (ruling 19 Nov) are gone.
    One column is the base; two equal columns from 1000. */
 .lx.ol.bk4 .ol-back,.lx.ol.bk4 .ol-lnk,.lx.ol.bk4 .bk-rk,.lx.ol.bk4 .bk-rv,.lx.ol.bk4 .bk-synopsis{font-size:var(--ts-reading)}
 .lx.ol.bk4 .ol-foot,.lx.ol.bk4 .ol-rw .ol-s,.lx.ol.bk4 .bk-moved,.lx.ol.bk4 .art-may-under,.lx.ol.bk4 dd{font-size:var(--ts-note)}
 .lx.ol.bk4 .ol-chev{font-size:var(--ts-heading)}
 .lx.ol.bk4 .bk-blabel,.lx.ol.bk4 dt{font-size:var(--ts-label)}
-.lx.ol.bk4 .bk4-head{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:6px 20px 24px;background:var(--card-2);color:var(--ink);border-radius:0 0 28px 28px}
+.lx.ol.bk4 .bk4-head{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:6px 20px 24px;color:var(--ink)}
 .lx.ol.bk4 .bk4-head .ol-back,.lx.ol.bk4 .bk4-ahead .ol-back{color:var(--ink);margin-left:-4px}
 .lx.ol.bk4 .bk4-hero{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:end}
 .lx.ol.bk4 .bk4-cv{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;width:132px;height:198px;border-radius:6px;overflow:hidden;align-self:start;background:var(--sky);color:var(--on-night);box-shadow:inset 5px 0 0 rgba(0,0,0,.14),inset 0 0 0 1px rgba(0,0,0,.12),0 6px 14px rgba(0,0,0,.2)}
@@ -18386,10 +18386,6 @@ html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(-
 .lx.ol.bk4 .art-may-switch{position:relative;background:var(--ink-3)}
 .lx.ol.bk4 .art-may-switch[aria-checked="true"]{background:var(--gold)}
 .lx.ol.bk4 .art-may-switch::before{content:"";position:absolute;inset:-8px 0}
-html[data-mood="day"] .lx.ol.bk4 .bk4-head{background:color-mix(in srgb,var(--gold) 22%,var(--card-2))}
-@media (prefers-color-scheme: light){
-  html[data-mood="auto"] .lx.ol.bk4 .bk4-head{background:color-mix(in srgb,var(--gold) 22%,var(--card-2))}
-}
 @media (max-width: 359px){
   .lx.ol.bk4 .bk4-hero{grid-template-columns:112px minmax(0,1fr);gap:14px}
   .lx.ol.bk4 .bk4-cv{width:112px;height:168px}
@@ -18498,7 +18494,7 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
    * the CARD (.kit-card): under 760 px a sheet, its top 54 px down (or 8 px under a taller status strip), 28 px
      top corners, a 40 x 5 grabber, a serif 26 px title and Done (the live Find a book sheet's look, ruling D8),
      the page behind dimmed (::before, which takes the taps) and locked. Find a book's sheet IS this card (it
-     carries .kit-card as a sheet). A card the kit mounts itself (.kit-float: Details) also rises from the
+     carries .kit-card as a sheet, and from FIX ROUND A (#31) it follows the same pull down). A card the kit mounts itself (.kit-float: Details) also rises from the
      bottom and follows a pull down (.kit-rise, .kit-drag); from 760 px it is a centred panel, 520 px wide,
      28 px corners, no grabber, at most 88% of the window high, scrolling inside (ruling D9: undrawn, owed
      Preston's look on a computer).
@@ -18532,7 +18528,7 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
   .kit-card.kit-rise.kit-out{top:100%;bottom:calc(max(54px, calc(env(safe-area-inset-top, 0px) + 8px)) - 100%)}
   .kit-card.kit-rise.kit-out::before{opacity:0}
   .kit-card.kit-drag,.kit-card.kit-drag::before{transition:none}
-  .kit-card.kit-rise > .kit-grab,.kit-card.kit-rise > .kit-head{touch-action:none}
+  .kit-card > .kit-grab,.kit-card > .kit-head{touch-action:none}   /* the pull: the kit's own cards and Find a book's sheet (#31) */
   body:has(.kit-card:not(.kit-going)) #yumi-bloom{visibility:hidden}
 }
 @media (min-width: 760px){
@@ -18545,7 +18541,10 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
 .kit-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10022}
 .kit-layer::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:var(--scrim);opacity:0;transition:opacity .3s ease}
 .kit-layer.kit-on::before{opacity:1}
-.kit-layer.kit-going,.kit-card.kit-going{pointer-events:none}   /* a part on its way out takes no tap */
+/* A part on its way out takes no tap of its own, and lets none through to the page behind (#36, FIX ROUND A): the
+   card (its ::before covers the screen) and the pop-up's layer still catch a tap, and do nothing with it, until they
+   are gone. Before, a second tap during the card's 480 ms or the pop-up's 200 ms went through to the page. */
+.kit-layer.kit-going *,.kit-card.kit-going *{pointer-events:none}
 body:has(.kit-layer:not(.kit-going)) #yumi-bloom{visibility:hidden}
 .kit-pop{position:absolute;box-sizing:border-box;width:268px;max-width:calc(100% - 24px);padding:14px;border-radius:18px;background:var(--card-1);box-shadow:var(--shadow-float),inset 0 0 0 1px var(--line);color:var(--ink);font-family:var(--font-body);transform:scale(.6);opacity:0;transition:transform .32s cubic-bezier(.32,.72,0,1),opacity .18s ease}
 .kit-layer.kit-on > .kit-pop{transform:scale(1);opacity:1}

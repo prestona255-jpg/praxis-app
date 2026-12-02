@@ -171,12 +171,13 @@ for (i = 0; i < lines.length; i++) {
   if (inHead) { if (L.indexOf('*/') !== -1) { inHead = false; } continue; }
   if (L === '' || L === '}' || L.indexOf('@media') === 0 || L.indexOf('/*') === 0) { continue; }
   rules++;
-  L = L.replace(/^html\[data-mood="(day|auto)"\] /, '');   // the Day field's two rules carry the mood in front; nothing else may
+  // FIX ROUND A (#39, 2 Dec): the Day field's two mood-prefixed rules are gone (the head stands on the page colour in
+  // both moods), so no rule here may carry the mood in front any more: it would not start .lx.ol.bk4 and count as bad
   if (L.indexOf('.lx.ol.bk4') !== 0) { bad++; }
   else { var sel = L.slice(0, L.indexOf('{')).split(','), s; for (s = 0; s < sel.length; s++) { if (sel[s].indexOf('.lx.ol.bk4') !== 0) { bad++; } } }
 }
 check('every rule (and every selector in a list) starts .lx.ol.bk4', bad, 0);
-check('  the mood prefix is used exactly twice (the Day field: day, and auto in light)', count(blk, 'html[data-mood='), 2);
+check('  the mood prefix is not used (FIX ROUND A #39: no Day field any more; was exactly twice)', count(blk, 'html[data-mood='), 0);
 check('  and there are rules to check', rules > 30, true);
 check('no hex colour in the block', /#[0-9A-Fa-f]{3,8}\b/.test(blk.slice(blk.indexOf('*/'))), false);
 var body7 = blk.slice(blk.indexOf('*/')), decl = body7.match(/font(-size)?:[^;}]*/g) || [], raw7 = 0, d7;

@@ -120,6 +120,10 @@ either self-driven (§5) or a HALT (§5.5).
   waits for the Checks run on that commit, and moves main to it with `git push origin <sha>:refs/heads/main` (never
   forced) only when the run is green. Red, cancelled, no run within 10 minutes, or main moved: it stops and main is
   untouched. Report the run number, its `CHECKS:` line and `main == <SHA>`.
+- If `tools/promote.ps1` fails or behaves unexpectedly, STOP and report, with main untouched. Never edit it and carry
+  on, and never move main with an uncommitted copy of it: a fix to the script is its own build, committed and pushed
+  through the committed script (FIX ROUND A, 2 Dec 2026; the first TOOLING push did both, see
+  docs/checkpoints/tooling.md).
 - Re-md5 the byte-locked foundations (§2); confirm unchanged.
 - Live-verify the deployed CACHE_VERSION. **When egress to the live origin is blocked
   from the build machine — MEASURED, not assumed (`curl -s -o /dev/null -w "%{http_code}"

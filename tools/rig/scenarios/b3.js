@@ -125,11 +125,13 @@ rigSuite(async function () {
     ['r30', 'Remove Three', 3, false, 'Its 3 notes stay in your Notebook. This can' + AP + 't be undone.'],
     ['r3a', 'Remove Three Art', 3, true, 'Your artifact goes with it. Its 3 notes stay in your Notebook. This can' + AP + 't be undone.'],
     // Preston's ruling of 30 Nov at the first commit stop: the ask also says what deleteBook does to arcs, lenses and
-    // sub-theories, with real counts; a book in none of them keeps the six words above byte for byte
-    ['rL2', 'Remove Linked', 3, true, 'Your artifact goes with it. Its 3 notes stay in your Notebook. It also leaves 2 arcs and 2 lenses, and 2 sub-theories lose it as evidence. This can' + AP + 't be undone.', 'in 2 arcs, 2 lenses and 2 sub-theories'],
-    ['rL1', 'Remove Linked One', 0, false, 'It also leaves 1 arc and 1 lens, and 1 sub-theory loses it as evidence. This can' + AP + 't be undone.', 'in 1 arc, 1 lens and 1 sub-theory'],
-    ['rSO', 'Remove Evidence Only', 0, false, '1 sub-theory loses it as evidence. This can' + AP + 't be undone.', 'evidence in 1 sub-theory only'],
-    ['rLO', 'Remove Lens Only', 1, false, 'Its 1 note stays in your Notebook. It also leaves 1 lens. This can' + AP + 't be undone.', 'in 1 lens only']
+    // sub-theories, with real counts; a book in none of them keeps the six words above byte for byte. FIX ROUND A (#38,
+    // 2 Dec): the four linked rows now read the ruled sentences: 'It comes out of ...' and '... it as evidence, with
+    // anything you wrote on it there.' (was 'It also leaves ...' in one sentence with the sub-theories)
+    ['rL2', 'Remove Linked', 3, true, 'Your artifact goes with it. Its 3 notes stay in your Notebook. It comes out of 2 arcs and 2 lenses. 2 sub-theories lose it as evidence, with anything you wrote on it there. This can' + AP + 't be undone.', 'in 2 arcs, 2 lenses and 2 sub-theories'],
+    ['rL1', 'Remove Linked One', 0, false, 'It comes out of 1 arc and 1 lens. 1 sub-theory loses it as evidence, with anything you wrote on it there. This can' + AP + 't be undone.', 'in 1 arc, 1 lens and 1 sub-theory'],
+    ['rSO', 'Remove Evidence Only', 0, false, '1 sub-theory loses it as evidence, with anything you wrote on it there. This can' + AP + 't be undone.', 'evidence in 1 sub-theory only'],
+    ['rLO', 'Remove Lens Only', 1, false, 'Its 1 note stays in your Notebook. It comes out of 1 lens. This can' + AP + 't be undone.', 'in 1 lens only']
   ];
   const NOTES = {};
   for (const r of RMV) {
