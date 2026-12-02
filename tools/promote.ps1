@@ -49,6 +49,10 @@ function Get-Json([string]$url) {
   }
 }
 function Git([string[]]$a) {
+  # git writes progress and "remote:" lines to stderr. Under Windows PowerShell 5.1 with ErrorActionPreference Stop,
+  # 2>&1 turns each such line into a terminating error, so the first real push died after it had pushed (1 Dec, the
+  # TOOLING push). Here stderr is only text; the exit code alone says whether git failed.
+  $ErrorActionPreference = 'Continue'
   $out = & git.exe @a 2>&1 | ForEach-Object { "$_" }
   return @{ code = $LASTEXITCODE; out = ($out -join "`n") }
 }

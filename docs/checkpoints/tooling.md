@@ -170,3 +170,23 @@ r2 line and the two repro attempts 47 (12:40-13:27); the helper and moving b2, b
 question 12 (two attempts, then stopped); checks.ps1 (guard, -Only, notes) 20; workflow, promote.ps1 and its proofs
 15; docs 15; proof runs (breaks, one-room, as GitHub, r2 ten times) 76 (13:36-14:52); the session stopped 14:52-17:26
 (no work); the as-GitHub re-runs 28; full checks 25 with the reviewer beside it (4); report and staging 10.
+
+## Push (1 Dec 2026, on Preston's "push"): the routine's first real run
+- Committed e064dd7 on `build/tooling` on Preston's "commit" (18 files, 854 insertions, 115 deletions).
+- `tools/promote.ps1 -Branch build/tooling` pushed the branch (origin `build/tooling` = e064dd7), then STOPPED before
+  waiting: "PROMOTE: could not finish: remote:", main untouched (f71c378). CAUSE: under Windows PowerShell 5.1 with
+  ErrorActionPreference Stop, `2>&1` turns git's ordinary stderr lines ("remote: ...", "Everything up-to-date") into a
+  terminating error. Reproduced on the committed script and fixed (`Git` runs with ErrorActionPreference Continue; the
+  exit code alone decides): committed version `THREW: Everything up-to-date`, fixed version `exit 0`, on a dry-run push.
+  The read-only checks before the push had passed because their fetch used --quiet. The fix is NOT in e064dd7; it rides
+  the next commit, with this record.
+- The branch's run: Checks run #17 (id 46779728066), build/tooling, e064dd7: success, `CHECKS: 45 of 45 passed, 0
+  failed`. So GitHub's real reduced-motion machine passed b2 187/187 and b3 270/270 with this build's forced on and
+  off passes.
+- On green, the fixed script (run from the working tree) moved main: `f71c378..e064dd7 e064dd7 -> main`, not forced;
+  `git ls-remote`: main == build/tooling == e064dd7.
+- Main's own run: Checks run #18 (id 46783205930), main, e064dd7: success. Its `already-green` job's note: "Already
+  green on this commit: run #17 (id 46779728066) ran every check and passed. The Windows job is skipped." Job `checks`:
+  skipped. One full run for the commit, not two.
+- Netlify builds main from e064dd7; no app file changed (still praxis-v3.350). The live site was not checked (this
+  machine cannot reach it).
