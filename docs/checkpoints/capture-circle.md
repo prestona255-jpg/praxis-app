@@ -151,3 +151,23 @@ The script is `cc-shots.ps1` in the session scratchpad (untracked).
 | suite, app code, before-run on 5af246b | 14:09 | 14:19 | 10 |
 | build iterations (C6 read, C12, the mic at 568, C9) | 14:19 | 14:27 | 8 |
 | touched checks, reviewer, report | 14:27 | 14:50 | 23 |
+
+## Push record (3 Dec 2026)
+
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/capture-circle`, the script as committed, unedited. It pushed
+  the branch at e38e602 at 14:54. Branch run **#27** (id 47200932747) ended **RED** at 15:23: `CHECKS: 46 of 47 passed,
+  1 failed -- failed: harness r2-test`. promote.ps1 printed `REFUSED -- run #27 is RED` and `main untouched`, and
+  origin/main stayed at 5af246b.
+- **The cause:** one stale check. `tools/r2-test:104`, "the Capture chip says Find a book", counted the line in
+  views.js that drew Capture's Find a book chip, and this build removed that chip as ruled. (The "self-check (expected
+  to FAIL)" line the run also printed is the harness proving it can fail, which is meant to happen.) Stage 0 (f)
+  searched only the rig suites for readers of Capture's chips, not the cscript harnesses in `tools/`, so this one was
+  missed; the touched-check run did not include r2-test.
+- **The fix** (Preston's go, 3 Dec): the check is turned around, not deleted. It becomes "Capture has no Find a book
+  chip" and wants 0; nothing else in the file changed. Every file under `tools/` was searched for the removed names.
+  This was the only check that would fail. The other hits are Find a book's own Scan rows (`r2-test:84`,
+  `rig/scenarios/r2.js:140`, still present and passing), kit-test's allowance list naming `capdoor-handle` and
+  `capdoor-sheet` (it passes), and the new suite's absence checks.
+- **After the fix**, this machine ran every harness, the self checks and the parse check: `CHECKS (only ...): 36 of 36
+  passed, 0 failed`, with r2-test at 116 of 116. No app file changed, so there is no version step: the build stays
+  praxis-v3.353.

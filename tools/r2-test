@@ -101,7 +101,7 @@ var W = [
 ], w, miss = [];
 for (w = 0; w < W.length; w++) { if (count(vsrc, W[w]) < 1) { miss.push(W[w]); } }
 check('every worded string is in views.js (' + W.length + ' of them)', miss.join(' | '), '');
-check('the Capture chip says Find a book', count(vblk, "chip.appendChild(document.createTextNode('Find a book'));"), 1);
+check('Capture has no Find a book chip', count(vblk, "chip.appendChild(document.createTextNode('Find a book'));"), 0);
 check('"Searched on this phone" is gone', count(vsrc, 'Searched on this phone'), 0);
 check('"coming here next" is gone', count(vsrc, 'coming here next'), 0);
 check('"...ve gathered is searchable here." once only (the earlier Search page)', count(vsrc, 've gathered is searchable here.'), 1);
