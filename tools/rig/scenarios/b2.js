@@ -196,6 +196,59 @@ rigSuite(async function () {
   }
   await size(P, 390); await mood(P, 'night'); await fresh(P);
 
+  // FIX ROUND B: one round of its checks at a width and a mood (tag, phone); run in each behaviour run below and at 1360 Day
+  const fbRound = async (tag, phone) => {
+    // ---- FIX ROUND B (v3.352; docs/checkpoints/fix-b-find-a-book.md): #13 the Find row only when a tap would search;
+    // #14 the row reads the words a tap sends; #15 a redraw keeps the field's focus and caret; #44 Find a book's sheet
+    // holds Tab, Escape closes it, the focus goes back to what opened it. #15 and #44 with reduced motion on and off.
+    await ev(P, 'if (!window.__fb) { window.__fb = {' +
+      ' key: function (key, code, shift) { var t = document.activeElement || document.body, k = new KeyboardEvent("keydown", { key: key, keyCode: code, shiftKey: !!shift, bubbles: true, cancelable: true }); t.dispatchEvent(k); return k.defaultPrevented; },' +
+      ' tabs: function (root) { var l = root ? root.querySelectorAll("button, input, select, textarea, a[href], [tabindex]") : [], o = [], i, e, cs; for (i = 0; i < l.length; i++) { e = l[i]; if (e.disabled || e.getAttribute("tabindex") === "-1" || !e.getClientRects().length) { continue; } cs = getComputedStyle(e); if (cs.visibility !== "visible" || cs.display === "none") { continue; } o.push(e); } return o; },' +
+      ' who: function () { var a = document.activeElement; return a ? (a.id || (typeof a.className === "string" && a.className) || a.tagName) : null; } }; } return 1;');
+    await clearShelf(P); await fresh(P);
+    await typeShelf(P, 'zq');
+    check('FB13 ' + tag + ': two letters matching no book: no Find row (a tap could only say "Type 3 letters or more.")', await ev(P, 'var r = document.getElementById("shelf-find-all"); return !!(r && !r.hidden);'), false);
+    await typeShelf(P, 'zqx');
+    check('FB13 ' + tag + ': three letters matching no book: the Find row', await ev(P, 'var r = document.getElementById("shelf-find-all"); return (r && !r.hidden) ? r.textContent : "no row";'), 'Find zqx in all books');
+    check('FB14 ' + tag + ': one more letter and the row tapped at once (inside the 200 ms): it read the words it sent', await ev(P, 'var t = document.getElementById("shelf-search-input"), r = document.getElementById("shelf-find-all");' +
+      ' t.value = "zqxy"; t.dispatchEvent(new Event("input")); var label = r.textContent; r.click(); var q = document.getElementById("fb-q"); return { label: label, sent: q ? q.value : null };'),
+      { label: 'Find zqxy in all books', sent: 'zqxy' });
+    await P.wait(500); await ev(P, 'r2Close(false); return 1;'); await P.wait(300);
+    for (const rm of ['on', 'off']) {
+      await P.ev(motion(rm));
+      await clearShelf(P); await fresh(P);
+      await typeShelf(P, 'love');
+      check('FB15 ' + tag + ', reduced motion ' + rm + ': the Shelf redrawn while the cursor is in its field at 2: the focus and the caret stay', await ev(P, 'var t = document.getElementById("shelf-search-input"); t.focus(); t.setSelectionRange(2, 2); renderShelf();' +
+        ' var n = document.getElementById("shelf-search-input"); return { focus: document.activeElement === n, caret: [n.selectionStart, n.selectionEnd], value: n.value };'), { focus: true, caret: [2, 2], value: 'love' });
+      await clearShelf(P); await fresh(P);
+      await click(P, '.shelf.sh3 .sh3-add', 800);
+      const t44 = await ev(P, 'var f = document.getElementById("fb"), l = __fb.tabs(f), first = l[0], last = l[l.length - 1]; if (!f || l.length < 2) { return "no sheet"; }' +
+        ' last.focus(); var p1 = __fb.key("Tab", 9, false), a1 = document.activeElement === first; first.focus(); var p2 = __fb.key("Tab", 9, true), a2 = document.activeElement === last; return { sheet: r2SheetOn(r2Shelf), tabFromLast: [p1, a1], shiftTabFromFirst: [p2, a2] };');
+      check('FB44 ' + tag + ', reduced motion ' + rm + (phone ? ': a sheet: Tab from its last control goes to its first, Shift+Tab from its first to its last' : ': inline from 760 (not a sheet): Tab is the page\'s own'),
+        t44, phone ? { sheet: true, tabFromLast: [true, true], shiftTabFromFirst: [true, true] } : { sheet: false, tabFromLast: [false, false], shiftTabFromFirst: [false, false] });
+      const e44 = await ev(P, 'var d = document.getElementById("fb-done"); d.focus(); var p = __fb.key("Escape", 27, false); return { prevented: p };');
+      await P.wait(600);
+      check('FB44 ' + tag + ', reduced motion ' + rm + (phone ? ': Escape with the focus on Done closes the sheet, the focus on the plus' : ': Escape on Done leaves the inline panel open'),
+        Object.assign(e44, await ev(P, 'return ' + (phone ? '{ open: !!document.getElementById("fb"), focus: __fb.who(), entries: kitCards.length }' : '{ open: !!document.getElementById("fb"), focus: __fb.who() }') + ';')),
+        phone ? { prevented: true, open: false, focus: 'sh3-add', entries: 0 } : { prevented: false, open: true, focus: 'fb-done' });
+      if (!phone) { await ev(P, 'r2Close(false); return 1;'); await P.wait(300); }
+      if (phone) {
+        await clearShelf(P); await fresh(P);
+        await typeShelf(P, 'zqxw');
+        await ev(P, 'var r = document.getElementById("shelf-find-all"); r.focus(); r.click(); return 1;'); await P.wait(800);
+        await ev(P, 'document.getElementById("fb-done").focus(); __fb.key("Escape", 27, false); return 1;'); await P.wait(600);
+        check('FB44 ' + tag + ', reduced motion ' + rm + ': opened from the Find row, closed by Escape: the focus back on the Find row', await ev(P, 'return { open: !!document.getElementById("fb"), focus: __fb.who() };'), { open: false, focus: 'shelf-find-all' });
+        // the Find row hides once the words match a book on the shelf: Done then gives the focus to the plus
+        await ev(P, 'var r = document.getElementById("shelf-find-all"); r.click(); return 1;'); await P.wait(800);
+        await ev(P, '__b2Book("fb44-zqxw", "Zqxw Quarterly", "Fix Round", "will-read", "Fiction"); renderShelf(); return 1;'); await P.wait(600);
+        await ev(P, 'document.getElementById("fb-done").click(); return 1;'); await P.wait(700);
+        check('FB44 ' + tag + ', reduced motion ' + rm + ': opened from the Find row, the row hidden by then: Done gives the focus to the plus', await ev(P, 'var r = document.getElementById("shelf-find-all"); return { row: !!(r && !r.hidden), focus: __fb.who() };'), { row: false, focus: 'sh3-add' });
+        await ev(P, 'deleteBook(getCurrentUser().uid, "fb44-zqxw"); return 1;'); await P.wait(300);
+      }
+    }
+    await P.ev(motion('machine'));
+    await clearShelf(P); await fresh(P);
+  };
   // ======================================================================== behaviour: 390 and 1360 in Night, 390 in Day
   const RUNS = [[390, 'night'], [1360, 'night'], [390, 'day']];
   for (const [w, m] of RUNS) {
@@ -250,6 +303,8 @@ rigSuite(async function () {
       { row: false, line: true, text: 'No books match. Try another title or author, or choose All.' });
     await clearShelf(P); await fresh(P);
     check('P6 ' + tag + ': an empty field shows no Find row', await ev(P, 'var r = document.getElementById("shelf-find-all"); return { exists: !!r, row: !!(r && !r.hidden) };'), { exists: true, row: false });
+
+    await fbRound(tag, phone);   // FIX ROUND B
 
     // ---- K9: the search finds the same books as on b7da06b
     const k9 = {};
@@ -424,6 +479,11 @@ rigSuite(async function () {
     }
     check('K7 row 14 (' + w + ') Yumi\'s flower is on the Shelf', await ev(P, 'return !!document.getElementById("yumi-bloom");'), true);
   }
+
+  // FIX ROUND B: its checks at the computer width in Day too (the behaviour runs above have 1360 in Night only)
+  await stage('FB-1360-day', 'FIX ROUND B checks, 1360 day');
+  await size(P, 1360); await mood(P, 'day'); await fresh(P);
+  await fbRound('1360 day', false);
 
   // ======================================================================== K6: page errors
   await stage('K6', 'no page errors');

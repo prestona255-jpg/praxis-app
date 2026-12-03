@@ -46,7 +46,9 @@ try {
   csrc = readFile(fso.BuildPath(root, 'assets\\components.css'));
   vblk = between(vsrc, '// === R2 FIND A BOOK -- begin', '// === R2 FIND A BOOK -- end');
   iblk = between(isrc, "var OL_SEARCH_FIELDS = '", 'function resolveBook(query, callback) {');
-  X = (new Function('fetch', 'window', 'navigator', 'resolveBook', 'googleBooksSearch', 'volumeToBook', 'volumeIsbn',
+  // FIX ROUND B: identitySurnameKey (views.js, the shelf's surname test) is handed in, a plain stand-in: the last word
+  // of the first author, lower case
+  X = (new Function('fetch', 'window', 'navigator', 'resolveBook', 'googleBooksSearch', 'volumeToBook', 'volumeIsbn', 'identitySurnameKey',
     iblk + '\nreturn { search: openLibrarySearch, editions: openLibraryEditions, find: findBooks };'))(
     function (u) { H.urls.push(u); return H.fetch(u); },
     { setTimeout: function (f, ms) { H.timers.push({ f: f, ms: ms }); return H.timers.length; }, clearTimeout: function () {} },
@@ -54,7 +56,8 @@ try {
     function (q, cb) { H.rbCalls.push(q); H.rb(q, cb); },
     function (q, cb) { H.gbCalls++; H.gb(q, cb); },
     function (vi, isbn) { H.vtb++; return { title: vi.title || '', author: (vi.authors || []).join(', '), year: null, pageCount: null, publisher: '', description: '', isbn: isbn || '', coverUrl: null, coverCandidates: [], rawCategories: [] }; },
-    function (vi) { return vi.isbn || null; });
+    function (vi) { return vi.isbn || null; },
+    function (a) { var s = String(a || '').split(/[;,]/)[0].toLowerCase().replace(/[^a-z]+/g, ' ').replace(/^ | $/g, ''), t = s.split(' '); return s ? t[t.length - 1] : ''; });
 } catch (e) { WScript.Echo('LOAD FAILED: ' + e.message); WScript.Quit(2); }
 
 // ------------------------------------------------------------------------------------------------
@@ -115,9 +118,9 @@ check('no innerHTML between the R2 markers in views.js', count(vblk, 'innerHTML'
 check('no ES5+ syntax there', es(vblk), '');
 check('no innerHTML in the three lookup functions', count(iblk, 'innerHTML'), 0);
 check('no ES5+ syntax there', es(iblk), '');
-check('integrations.js defines openLibrarySearch, once (B1 fix: with its tierOf argument)', count(isrc, '\nfunction openLibrarySearch(q, callback, tierOf) {'), 1);
+check('integrations.js defines openLibrarySearch, once (B1 fix: with its tierOf argument; FIX ROUND B: and mine)', count(isrc, '\nfunction openLibrarySearch(q, callback, tierOf, mine) {'), 1);
 check('integrations.js defines openLibraryEditions, once', count(isrc, '\nfunction openLibraryEditions(workKey, callback) {'), 1);
-check('integrations.js defines findBooks, once (B1 fix: with its rank and tierOf arguments)', count(isrc, '\nfunction findBooks(q, callback, rank, tierOf) {'), 1);
+check('integrations.js defines findBooks, once (B1 fix: with its rank and tierOf arguments; FIX ROUND B: and mine)', count(isrc, '\nfunction findBooks(q, callback, rank, tierOf, mine) {'), 1);
 // a second declaration of the same name silently wins over the first (it shipped once in this build: r2Hold)
 var fnames = vblk.match(/\nfunction [A-Za-z0-9_]+\(/g) || [], dup = [], fi, fn;
 for (fi = 0; fi < fnames.length; fi++) { fn = fnames[fi].slice(1); if (count(vsrc, '\n' + fn) + count(isrc, '\n' + fn) !== 1) { dup.push(fn.slice(9, -1)); } }
@@ -228,6 +231,49 @@ check('B1 fix: found by its author alone, a title that looks non-English is rena
 reset(); H.fetch = byUrl(dOk);
 X.search('hooks', cb3, TT);
 check('B1 fix: found by its author alone, a title that looks English keeps it, its English answer kept unseen', names2().split(' / ')[2], 'Yearning [] (Skin again)');
+check('FIX ROUND B #9: "hooks": two GETs only (no follow-up check), Yearning keeps its title, as on 2fa61e6', [H.urls.length, names2().split(' / ')[2]].join(' | '), '2 | Yearning [] (Skin again)');
+reset(); H.fetch = function (u) { return isD(u) ? thenable(true, resp(200, { docs: [{ key: '/works/OL85746W', editions: { docs: [{ title: 'James Bond - Live and Let Die', language: ['eng'] }] } }] }))
+  : thenable(true, resp(200, { docs: [{ key: '/works/OL85746W', title: 'Live and let die', author_name: ['Ian Fleming'], edition_count: 135 }] })); };
+X.search('ian', cb3, TT);
+check('FIX ROUND B #9: "ian": found by its author alone, looks German ("die") but the English title holds its own: kept (2fa61e6 renamed it), two GETs', [names2(), H.urls.length].join(' | '), 'Live and let die [] (James Bond - Live and Let Die) | 2');
+// FIX ROUND B (#2, ruling F1): mine(item) names results by an author on the shelf; one with no English edition at all gets
+// one title lookup (title:"..." AND language:eng), at most three, and a work by the same first author gives its title,
+// unseen (enTitle); it is never shown, never the rename; the lookup failing or late changes nothing
+var SPAN = { docs: [
+  { key: '/works/OL1870551W', title: 'Pedagogia del Oprimido', author_name: ['Paulo Freire'], edition_count: 6 },
+  { key: '/works/OL2W', title: 'Cartas a Cristina', author_name: ['Paulo Freire'], edition_count: 2 },
+  { key: '/works/OL3W', title: 'Pedagogia da Autonomia', author_name: ['Paulo Freire'], edition_count: 3 },
+  { key: '/works/OL4W', title: 'Pedagogia da Indignacao', author_name: ['Paulo Freire'], edition_count: 1 },
+  { key: '/works/OL6W', title: 'Pedagogia de la Pregunta', author_name: ['Someone Else'], edition_count: 9 } ] };
+var SAME = { docs: [{ key: '/works/OL1870551W', title: 'Pedagogia del Oprimido', author_name: ['Paulo Freire'] }, { key: '/works/OL44392194W', title: 'Pedagogika ugnetennykh', author_name: ['Ivan Petrov'] },
+  { key: '/works/OL1870556W', title: 'Pedagogy of the Oppressed', author_name: ['Paulo Freire'] }] };
+function isX(u) { return u.indexOf('q=title%3A%22') !== -1; }
+function mineF(it) { return / freire$/i.test(' ' + String(it.author).split(',')[0]); }
+function enOf(t) { var i; for (i = 0; i < got.items.length; i++) { if (got.items[i].title === t) { return got.items[i].enTitle || ''; } } return 'no row'; }
+var xAns = null;
+// each title answered on its own: only the Spanish title finds the English work (another work by the same first author)
+function sameFor(u) { return thenable(true, resp(200, decodeURIComponent(u).indexOf('title:"pedagogia del oprimido"') !== -1 ? SAME : { docs: [] })); }
+function spanFetch(u) { return isX(u) ? xAns(u) : (isD(u) ? thenable(true, resp(200, { docs: [] })) : thenable(true, resp(200, SPAN))); }
+reset(); xAns = sameFor; H.fetch = spanFetch;
+X.search('pedagogia', cb3, TT, mineF);
+var xs = []; (function () { var i; for (i = 0; i < H.urls.length; i++) { if (isX(H.urls[i])) { xs.push(decodeURIComponent(H.urls[i]).split('q=')[1].split('&')[0]); } } })();
+check('FIX ROUND B #2: three title lookups at most, for the shelf author\'s works only, most editions first', xs.join(' / '),
+  'title:"pedagogia del oprimido" AND language:eng / title:"pedagogia da autonomia" AND language:eng / title:"pedagogia da indignacao" AND language:eng');
+check('FIX ROUND B #2: the found work by the same first author (not the row\'s own work, not another surname) gives the unseen English title; the shown title is unchanged', [got.items[0].title, enOf('Pedagogia del Oprimido'), got.items[0].origTitle, late3].join(' | '),
+  'Pedagogia del Oprimido | Pedagogy of the Oppressed |  | false');
+reset(); xAns = function () { return thenable(true, resp(500, {})); }; H.fetch = spanFetch;
+X.search('pedagogia', cb3, TT, mineF);
+check('FIX ROUND B #2: the lookup failing: no unseen English title, all five rows, not late', [enOf('Pedagogia del Oprimido'), got.items.length, late3].join(' | '), ' | 5 | false');
+reset(); held = null; xAns = function () { return { then: function (a) { held = held || a; return thenable(true); } }; }; H.fetch = spanFetch;
+X.search('pedagogia', cb3, TT, mineF);
+check('FIX ROUND B #2: the lookup not answered: nothing called back yet', calls, 0);
+H.timers[0].f();
+check('  at 6 s (the one deadline): the rows as they are, NOT late (the English titles came)', [calls, late3, got.items.length, enOf('Pedagogia del Oprimido')].join(' | '), '1 | false | 5 | ');
+if (held) { held(resp(200, SAME)); }
+check('  its answer after the deadline changes nothing (a lookup was made)', [!!held, enOf('Pedagogia del Oprimido')].join(' | '), 'true | ');
+reset(); xAns = sameFor; H.fetch = spanFetch;
+X.search('pedagogia', cb3, TT);
+check('FIX ROUND B #2: without mine (no shelf), no title lookup', H.urls.length, 2);
 // B1 fix: measured live 28 Nov ("blindness saramago"): a work whose English edition holds the words only in its SUBTITLE is not
 // renamed (a 301-edition study-guide work was renamed "Study Guide" and drawn first)
 reset(); H.fetch = function (u) { return isD(u) ? thenable(true, resp(200, { docs: [{ key: '/works/OL9W', editions: { docs: [{ title: 'Study Guide', subtitle: 'Blindness by Jose Saramago', language: ['eng'] }] } }] }))

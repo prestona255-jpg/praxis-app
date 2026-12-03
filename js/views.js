@@ -2433,14 +2433,40 @@ function r2Run(ctx, q, retry) {
     if ((outcome === 'ok' || outcome === 'none') && !late) { ctx.cache['k:' + key] = entry; }
     if (!ctx.alive || ctx.curKey !== key) { return; }   // an older answer, or a visit that has ended
     r2Show(ctx, r2Trim(ctx.inp.value) || q, entry);
-  }, r2Rank, r2TitleTier);
+  }, r2Rank, r2TitleTier, r2Mine(ctx.uid));   // FIX ROUND B (#2): r2Mine
 }
 // B1 fix (H1): how the typed words find ONE title -- the same tiers as r2Tier, for that title alone (with its
 // subtitle and the author). integrations.js openLibrarySearch asks it which works to ask about and which to
 // show under their English title. -1: the words do not find that title.
 function r2TitleTier(q, title, subtitle, author) {
   var phrase = r2Bare(q);
-  return r2Tier({ title: title, origTitle: '', subtitle: subtitle || '', author: author || '' }, r1Words(phrase), phrase);
+  return r2Tier({ title: title, origTitle: '', subtitle: subtitle || '', author: author || '' }, r2Words(phrase), phrase);
+}
+// FIX ROUND B (#1, v3.352; docs/checkpoints/fix-b-find-a-book.md): the words every title, subtitle or author must hold
+// leave out and, or, of, the and a, unless nothing else was typed ("black skin and white masks" finds Black Skin, White
+// Masks; "the and" still asks for both). Search's own shelf and notes search (r1Words in r1Match) is unchanged.
+var R2_SMALL = ' and or of the a ';
+function r2Words(phrase) {
+  var all = r1Words(phrase), out = [], i;
+  for (i = 0; i < all.length; i++) { if (R2_SMALL.indexOf(' ' + all[i] + ' ') === -1) { out.push(all[i]); } }
+  return out.length ? out : all;
+}
+// FIX ROUND B (#3, Preston's ruling F3): true when every word is a WHOLE word of the folded text (the author boost only).
+function r2Whole(folded, words) {
+  var s = ' ' + folded + ' ', i;
+  for (i = 0; i < words.length; i++) { if (s.indexOf(' ' + words[i] + ' ') === -1) { return false; } }
+  return true;
+}
+// FIX ROUND B (#2, Preston's ruling F1): mine(item) for one search -- true when the item's first author is the first
+// author of a book on this reader's shelf (the shelf's own surname test, identitySurnameKey) and the item is not
+// already a book on it (r2Owned). The shelf's surnames are read once per search.
+function r2Mine(uid) {
+  var ids = (uid && state.userBooks && state.userBooks[uid] && state.userBooks[uid].bookIds) ? state.userBooks[uid].bookIds : [], sn = {}, i, b, k;
+  for (i = 0; i < ids.length; i++) { b = state.books ? state.books[ids[i]] : null; k = b ? identitySurnameKey(b.author) : ''; if (k) { sn['s:' + k] = true; } }
+  return function (item) {
+    var s = item ? identitySurnameKey(item.author) : '';
+    return !!(s && sn['s:' + s] === true && !r2Owned(uid, item));
+  };
 }
 // ---------------------------------------------------------------- B1: THE ORDER
 // SPEC B1 Behaviour 2, 3 and 5. The words and every candidate are folded as Search folds them
@@ -2468,7 +2494,7 @@ function r2Tier(item, words, phrase) {
 }
 function r2Rank(q, items, late) {
   // the words are the typed words with a leading The, A or An skipped, as the titles are ("the trial kafka")
-  var phrase = r2Bare(q), words = r1Words(phrase), keep = {}, list = [], loose = [], tiers = [[], [], [], []], out = [], i, j, it, k, was, n;
+  var phrase = r2Bare(q), words = r2Words(phrase), keep = {}, list = [], loose = [], tiers = [[], [], [], []], out = [], i, j, it, k, was, n, byT = {}, t, au;
   for (i = 0; i < items.length; i++) {
     it = items[i];
     if (!it || typeof it.title !== 'string' || !it.title) { continue; }
@@ -2481,10 +2507,26 @@ function r2Rank(q, items, late) {
     keep[k] = list.length;
     list.push({ it: it, at: i });
   }
+  // FIX ROUND B (F2, Preston's ruling of 3 Dec): a candidate with no author whose folded title is the title of exactly
+  // ONE candidate with an author is that book: its row goes ("Pedagogia del oprimido" with no author, beside Paulo
+  // Freire's). Two authors under one title: nothing is folded.
+  for (i = 0; i < list.length; i++) {
+    t = 'b:' + r2Bare(list[i].it.title);
+    au = !!r1Trim(String(list[i].it.author || ''));
+    if (!byT[t]) { byT[t] = { authored: 0, bare: [] }; }
+    if (au) { byT[t].authored = byT[t].authored + 1; } else { byT[t].bare.push(i); }
+  }
+  for (t in byT) {
+    if (Object.prototype.hasOwnProperty.call(byT, t) && byT[t].authored === 1) {
+      for (j = 0; j < byT[t].bare.length; j++) { list[byT[t].bare[j]] = null; }
+    }
+  }
+  for (i = list.length - 1; i >= 0; i--) { if (!list[i]) { list.splice(i, 1); } }
   for (i = 0; i < list.length; i++) {
     n = r2Tier(list[i].it, words, phrase);
-    // an author match: the FIRST-listed author only, the one the one-row-per-book key uses (ruled 28 Nov)
-    if (n !== 0 && words.length && r1Has(r2Bare(String(list[i].it.author || '').split(/[,;]/)[0]), words)) { n = 0; }
+    // an author match: the FIRST-listed author only, the one the one-row-per-book key uses (ruled 28 Nov);
+    // FIX ROUND B (#3, ruling F3): each typed word a WHOLE word of that name ("art" no longer lifts Arthur)
+    if (n !== 0 && words.length && r2Whole(r2Bare(String(list[i].it.author || '').split(/[,;]/)[0]), words)) { n = 0; }
     list[i].it._tier = n;
     if (n >= 0) { tiers[n].push(list[i]); } else if (late) { loose.push(list[i]); }
   }
@@ -2987,6 +3029,7 @@ function r2PanelCtx(uid) {
 // Forget the Shelf's visit: its words, its answers and what it may Undo.
 function r2Drop() {
   if (!r2Shelf) { return; }
+  r2KitOff(r2Shelf);   // FIX ROUND B (#44)
   r2Shelf.alive = false;
   if (r2Shelf.timer) { clearTimeout(r2Shelf.timer); }
   if (r2Shelf.el && r2Shelf.el.parentNode) { r2Shelf.el.parentNode.removeChild(r2Shelf.el); }
@@ -3022,18 +3065,50 @@ function r2Reveal(ctx, focus, el) {
   window.scrollTo(0, top > 0 ? top : 0);
 }
 // The Add a book pill (and Capture's chip when the Shelf is already showing).
-function r2Open(uid) {
+// from (FIX ROUND B, #44): the id of the control that opened it (the Find row), or none (the plus, Capture).
+function r2Open(uid, from) {
   var host = document.getElementById('shelf-editor-host'), ctx;
   if (!host || !uid) { return; }
   ctx = r2PanelCtx(uid);
+  ctx.from = from || null;
   if (ctx.el.parentNode !== host) { host.textContent = ''; host.appendChild(ctx.el); }
   r2SetFirst(ctx, r1ShelfIds(uid).length === 0);
+  r2KitOn(ctx);
   r2Reveal(ctx, true);
 }
 function r2Close(giveBackFocus) {
+  var from = r2Shelf ? r2Shelf.from : null, plus, e;
   r2Drop();
-  // B3: the kit's hand-back; the Shelf's plus is where the focus goes, as the B2 focus fix has it
-  if (giveBackFocus) { kitGiveBack(document.querySelector('.shelf.sh3 .sh3-add'), null, true); }
+  // B3: the kit's hand-back; the Shelf's plus is where the focus goes, as the B2 focus fix has it.
+  // FIX ROUND B (#44): to the control that opened it when that is still shown (the Find row hides once the
+  // words match a book on the shelf), else the plus.
+  if (giveBackFocus) {
+    plus = document.querySelector('.shelf.sh3 .sh3-add');
+    e = from ? kitFind(from) : null;
+    kitGiveBack((e && document.body.contains(e) && e.getClientRects().length) ? e : plus, plus, true);
+  }
+}
+// FIX ROUND B (#44, Preston's ruling F4): while the panel is a SHEET it is the top layer of the kit's one keyboard
+// listener (kitKeys): Tab and Shift+Tab stay inside it and Escape closes it. Its entry in kitCards answers on() only
+// while it is a sheet (r2SheetOn: under 760, books on the shelf), so inline (an empty shelf, or from 760) it is
+// skipped. A route change (kitRoute, quiet) only takes the entry out: the panel's own lifetime stays r2Route's (Back
+// from a book it opened brings it back, r2Back), and r2Mount puts the entry back. r2Drop takes it out for good.
+function r2KitOn(ctx) {
+  var i;
+  if (!ctx.kit) {
+    ctx.kit = { el: ctx.el, route: location.hash, data: null,
+      on: function () { return r2SheetOn(ctx); },
+      escape: function () { return false; },
+      close: function (quiet) { if (quiet) { r2KitOff(ctx); return; } r2Close(true); } };
+  }
+  ctx.kit.route = location.hash;
+  for (i = 0; i < kitCards.length; i++) { if (kitCards[i] === ctx.kit) { return; } }
+  kitCards.push(ctx.kit);
+  kitKeys();
+}
+function r2KitOff(ctx) {
+  var i;
+  for (i = kitCards.length - 1; i >= 0; i--) { if (ctx.kit && kitCards[i] === ctx.kit) { kitCards.splice(i, 1); } }
 }
 // Called at the end of renderShelf, signed in. Puts the panel back after a redraw (an add, a sync
 // landing), opens it on an empty shelf, on the way back from a book opened from it, and from Capture.
@@ -3047,6 +3122,7 @@ function r2Mount(uid, empty) {
   ctx = r2PanelCtx(uid);
   if (ctx.el.parentNode !== host) { host.textContent = ''; host.appendChild(ctx.el); }
   r2SetFirst(ctx, empty);
+  r2KitOn(ctx);   // FIX ROUND B (#44): every way the panel is put in place (Capture, Back, a redraw, the empty shelf)
   // B1: a redraw takes the sheet out and puts it back, which loses its own scroll: it comes back here
   if (kt !== null && ctx.scroll) { ctx.scroll.scrollTop = kt; }
   if (back) { r2Input(ctx, true); }   // the same words and list, redrawn from memory: what was added is now on the shelf
@@ -6405,6 +6481,7 @@ function renderShelf() {
   var host = document.getElementById(APP_EL_ID);
   if (!host) { return; }
   r2KeepFocus();   // R2: Find a book's panel keeps its focus and caret through the redraw
+  sh3KeepField();   // FIX ROUND B (#15): and the Shelf's own search field
   host.innerHTML = '';
 
   // Purge stale handlers + release any scroll-lock (twins of the live cleanup;
@@ -6505,6 +6582,7 @@ function renderShelf() {
   searchInput.addEventListener('input', function () {
     shelfSearchRaw = this.value;
     sh3ClearShown();
+    sh3FindRowWords();   // FIX ROUND B (#13, #14)
     if (shelfSearchTimer) { clearTimeout(shelfSearchTimer); }
     shelfSearchTimer = setTimeout(function () {
       shelfSearchQuery = shelfSearchRaw.trim().toLowerCase();
@@ -6536,7 +6614,7 @@ function renderShelf() {
     findRow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg><span></span>';
     findRow.addEventListener('click', function () {
       var words = r2Trim(shelfSearchRaw);
-      if (words) { sh3FindAll(user.uid, words); }
+      if (words && r2Askable(words)) { sh3FindAll(user.uid, words); }   // FIX ROUND B (#13): only words it would search
     });
     header.appendChild(findRow);
   }
@@ -6828,6 +6906,7 @@ function renderShelf() {
   // this call the door would keep the CSS constant for the life of the visit.
   capUpdateCreateDoorPos();
   r2Mount(user.uid, allBooks.length === 0);   // R2: Find a book's panel, put back (or opened) in the redrawn Shelf
+  sh3PutField();   // FIX ROUND B (#15)
 }
 
 // 3a (R2): deterministic per-arc hue from the Universal field spectrum
@@ -7716,9 +7795,36 @@ function sh3ClearSearch() {
   if (had) { applyShelfIllumination(); }
   if (input) { input.focus(); }
 }
+// FIX ROUND B (#13, #14, v3.352): at every keystroke the Find row's words are the field's words, so what it reads is
+// what a tap sends; and it shows only for words Find a book would search (r2Askable: three letters or more, not a
+// part of an ISBN). Whether a book on the shelf matches is still decided at the 200 ms tick (shelfUpdateSearchEmpty).
+function sh3FindRowWords() {
+  var row = document.getElementById('shelf-find-all'), w = r2Trim(shelfSearchRaw);
+  if (!row) { return; }
+  if (!w || !r2Askable(w)) { row.hidden = true; return; }
+  row.getElementsByTagName('span')[0].textContent = 'Find ' + w + ' in all books';
+}
+// FIX ROUND B (#15): a Shelf redraw while the reader types in its field keeps the cursor there, where it was
+// (renderShelf empties the page; r2KeepFocus does the same for Find a book's own field).
+var sh3Keep = null;
+function sh3KeepField() {
+  var a = document.activeElement;
+  sh3Keep = null;
+  if (a && a.id === 'shelf-search-input') {
+    sh3Keep = { s0: null, s1: null };
+    try { sh3Keep.s0 = a.selectionStart; sh3Keep.s1 = a.selectionEnd; } catch (e) {}
+  }
+}
+function sh3PutField() {
+  var k = sh3Keep, f = document.getElementById('shelf-search-input');
+  sh3Keep = null;
+  if (!k || !f || document.activeElement === f) { return; }
+  try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); }
+  if (k.s0 !== null) { try { f.setSelectionRange(k.s0, k.s1); } catch (e2) {} }
+}
 // B2 · the Find row: Find a book opened with the shelf's words in its field, asked for at once, as if typed there.
 function sh3FindAll(uid, words) {
-  r2Open(uid);
+  r2Open(uid, 'shelf-find-all');   // FIX ROUND B (#44): Done gives the focus back to this row
   if (!r2Shelf || !r2Shelf.inp) { return; }
   r2Shelf.inp.value = words;
   r2Input(r2Shelf, true);
@@ -8077,7 +8183,7 @@ function shelfUpdateSearchEmpty() {
   // B2: the Find row shows when the words match no book on the whole shelf, whatever chip is on; it then
   // stands in for the line below. Words that match books a chip hides keep the line.
   var none = false, i;
-  if (row && shelfSearchQuery && shelfCtx && shelfCtx.books.length > 0) {
+  if (row && shelfSearchQuery && r2Askable(r2Trim(shelfSearchRaw)) && shelfCtx && shelfCtx.books.length > 0) {   // FIX ROUND B (#13)
     none = true;
     for (i = 0; i < shelfCtx.books.length; i = i + 1) { if (shelfBookMatchesSearch(shelfCtx.books[i])) { none = false; break; } }
   }
@@ -29778,7 +29884,10 @@ function kitKeys() {
   if (kitKeyOn) { return; }
   kitKeyOn = true;
   document.addEventListener('keydown', function (e) {
-    var top = kitCards.length ? kitCards[kitCards.length - 1] : null, el, f = [], a, all, i, cs;
+    var top = null, el, f = [], a, all, i, cs;
+    // FIX ROUND B (#44, ruling F4): the top card is the last one whose on() is absent or true (Find a book's sheet
+    // answers on() only while it is a sheet), the same shape as kitPull's can
+    for (i = kitCards.length - 1; i >= 0 && !top; i--) { if (!kitCards[i].on || kitCards[i].on()) { top = kitCards[i]; } }
     if (e.key === 'Tab' || e.keyCode === 9) {
       el = kitPopApi ? kitPopApi.el : (top ? top.el : null);
       if (!el || !document.body.contains(el)) { return; }

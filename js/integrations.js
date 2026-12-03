@@ -3611,6 +3611,11 @@ function olNotEnglish(t) {
   for (i = 0; i < w.length; i++) { if (w[i] && OL_NOT_EN.indexOf(' ' + w[i] + ' ') !== -1) { return true; } }
   return false;
 }
+// FIX ROUND B (#9, v3.352; docs/checkpoints/fix-b-find-a-book.md; Preston's ruling of 3 Dec): the word list above is 2fa61e6's,
+// unchanged. A work found by its author alone is renamed only when its own title looks non-English AND the English title
+// does not hold its own as whole words: "die" made "Live and let die" look German, but "James Bond - Live and Let Die" holds it.
+// A title as a quoted query phrase: lower case, letters and digits only (no query syntax), '' when nothing is left.
+function olTitleQ(t) { return (typeof t === 'string') ? t.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, ' ').replace(/^ | $/g, '') : ''; }
 function olPlain(t) { return (typeof t === 'string') ? t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/^ | $/g, '') : ''; }
 // One GET for many works: each work's English edition, its title and subtitle. cb(map, err); map is
 // keyed 'k:' + work key. A work with no English edition is simply absent. No timer of its own.
@@ -3650,11 +3655,33 @@ function olEnglishTitles(keys, words, callback) {
 // r2TitleTier). Without it nothing is asked and nothing is renamed. With it (B1 fix, Preston's rulings of 28 Nov):
 //   * asked: every candidate (OL_ASK_ALL), else every one the words do not find by its own title at 0 or 1;
 //   * shown under its English title only when the words do not find its own title at all and do find the
-//     English one, or, found by its author alone, when its own title looks non-English (olNotEnglish);
+//     English one, or, found by its author alone, when its own title looks non-English (olNotEnglish) and (FIX ROUND B,
+//     #9) the English title does not hold its own as whole words;
 //   * a candidate the words find by its own title is never renamed; an English title it was not renamed to
 //     is kept unseen (enTitle) for the "already on your shelf" match only.
-function openLibrarySearch(q, callback, tierOf) {
-  var done = false, timer = null, got = null;
+// mine (optional, FIX ROUND B #2, Preston's ruling F1 of 3 Dec; views.js r2Mine): mine(item) is true when the item's
+// first author is the first author of a book on the reader's shelf and the item is not already that book. Such an
+// item is asked about too; when Open Library has NO English edition of it (a translation filed as a work of its own,
+// "Pedagogia del Oprimido"), its own title is looked up once more (olSameBook, at most OL_SAME_MAX, in parallel,
+// before the rows are drawn), and a work by the same first author holding it gives its title as the unseen enTitle.
+// Inside the same one 6 s deadline; a lookup that fails or is late changes nothing (the row is drawn as before).
+var OL_SAME_MAX = 3;
+function olSameBook(title, callback) {
+  var q = 'title:"' + olTitleQ(title) + '" AND language:eng';
+  try {
+    fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&fields=key,title,author_name&limit=5').then(function (res) {
+      if (!res.ok) { callback([]); return; }
+      res.json().then(function (data) { callback((data && data.docs instanceof Array) ? data.docs : []); }, function () { callback([]); });
+    }, function () { callback([]); });
+  } catch (e) { callback([]); }
+}
+// The first author's surname, as the shelf's own identity test reads it (views.js identitySurnameKey), or ''.
+function olSurname(a) { return (typeof identitySurnameKey === 'function') ? identitySurnameKey(a) : ''; }
+// Shown (and saved) under its English edition's title, its own kept beside it.
+function olRename(it, en) { it.origTitle = it.title; it.title = en.title; it.subtitle = en.subtitle; it.enTitle = ''; }
+
+function openLibrarySearch(q, callback, tierOf, mine) {
+  var done = false, timer = null, got = null, titled = false;
   function finish(items, err, late) {
     if (done) { return; }
     done = true;
@@ -3663,7 +3690,8 @@ function openLibrarySearch(q, callback, tierOf) {
   }
   // the 6000 that resolveBook already gives Open Library (isbnViaOpenLibrary), now for both calls
   timer = window.setTimeout(function () {
-    if (got) { finish(got, null, true); return; }   // the candidates came, their English titles did not
+    // the candidates came, their English titles did not (late); or the titles came and only the #2 lookups did not
+    if (got) { finish(got, null, !titled); return; }
     finish([], { kind: 'timeout', status: 0 });
   }, 6000);
   try {
@@ -3694,33 +3722,63 @@ function openLibrarySearch(q, callback, tierOf) {
           it = out[out.length - 1];
           if (typeof tierOf === 'function' && it.workKey) {
             it._ownTier = tierOf(q, it.title, it.subtitle, it.author);
-            if (OL_ASK_ALL || it._ownTier < 0 || it._ownTier > 1) { ask.push(it.workKey); it._asked = true; }
+            if (typeof mine === 'function' && mine(it)) { it._mine = true; }
+            if (OL_ASK_ALL || it._ownTier < 0 || it._ownTier > 1 || it._mine) { ask.push(it.workKey); it._asked = true; }
           }
         }
         if (!ask.length || done) { finish(out, null); return; }   // past the deadline already: ask nothing more
         got = out;
         olEnglishTitles(ask, olWords(q), function (map, err) {
-          var j, it, en, enTier, byAuthor;
+          var j, it, en, enTier, byAuthor, same = [], pick = [], seen = {}, k, left;
           if (done) { return; }   // the deadline came first: what was drawn stays as it was
           if (err) { finish(out, null, true); return; }
           for (j = 0; j < out.length; j++) {
             it = out[j];
             en = it._asked ? map['k:' + it.workKey] : null;   // only a work that was asked about
+            // #2: by an author on the shelf, and Open Library has no English edition of it at all
+            if (!en && it._mine) { pick.push({ it: it, at: j }); }
             if (!en || olPlain(en.title) === olPlain(it.title)) { continue; }
             // the English TITLE itself (with the author, not its subtitle): measured live 28 Nov, a 301-edition study-guide
             // work whose English edition only had "Blindness by Jose Saramago" in its subtitle would otherwise be renamed and drawn first
             enTier = tierOf(q, en.title, '', it.author);
             // found by its author alone: neither title (nor its subtitle) holds the typed words
             byAuthor = it._ownTier === 3 && tierOf(q, it.title, it.subtitle, '') < 0 && tierOf(q, en.title, '', '') < 0;
-            if (!((it._ownTier < 0 && enTier >= 0) || (byAuthor && olNotEnglish(it.title)))) {
-              it.enTitle = en.title;   // not shown, not saved: the shelf match only
-              continue;
-            }
-            it.origTitle = it.title;
-            it.title = en.title;
-            it.subtitle = en.subtitle;
+            it.enTitle = en.title;   // not shown, not saved: the shelf match only (unless it is shown under it, below)
+            // FIX ROUND B (#9): found by its author alone, renamed only when its title looks non-English (as on 2fa61e6) AND
+            // the English title does not hold its own as whole words ("James Bond - Live and Let Die" holds "Live and let die")
+            if ((it._ownTier < 0 && enTier >= 0) ||
+                (byAuthor && olNotEnglish(it.title) && (' ' + olPlain(en.title) + ' ').indexOf(' ' + olPlain(it.title) + ' ') === -1)) { olRename(it, en); }
           }
-          finish(out, null);
+          titled = true;
+          // the ones asked about are the ones most likely drawn: in r2Rank's order of tiers (-1 last), then editions
+          function likely(a, b) {
+            var ta = a.it._ownTier < 0 ? 9 : a.it._ownTier, tb = b.it._ownTier < 0 ? 9 : b.it._ownTier;
+            return (ta - tb) || ((b.it.editionCount || 0) - (a.it.editionCount || 0)) || (a.at - b.at);
+          }
+          pick.sort(likely);
+          for (j = 0; j < pick.length && same.length < OL_SAME_MAX; j++) {
+            k = olTitleQ(pick[j].it.title);
+            if (k && seen['t:' + k] !== true) { seen['t:' + k] = true; same.push(pick[j].it); }
+          }
+          left = same.length;
+          if (!left) { finish(out, null); return; }
+          function one() { left = left - 1; if (!left) { finish(out, null); } }
+          for (j = 0; j < same.length; j++) {
+            (function (it) {
+              olSameBook(it.title, function (found) {
+                var i2, f, au, sn = olSurname(it.author);
+                if (done) { return; }   // the deadline came first: the rows were drawn as they were
+                for (i2 = 0; sn && !it.enTitle && i2 < found.length; i2++) {
+                  f = found[i2];
+                  au = (f && f.author_name instanceof Array) ? f.author_name.join(', ') : '';
+                  if (f && typeof f.title === 'string' && f.title && f.key !== it.workKey && olSurname(au) === sn && olPlain(f.title) !== olPlain(it.title)) {
+                    it.enTitle = f.title;   // not shown, not saved: the shelf match only (r2Owned decides)
+                  }
+                }
+                one();
+              });
+            })(same[j]);
+          }
         });
       }, function () { finish([], { kind: 'parse', status: res.status }); });
     }, function () { finish([], { kind: 'network', status: 0 }); });
@@ -3777,8 +3835,9 @@ function openLibraryEditions(workKey, callback) {
 // B1: rank (optional), the rooms' order (views.js r2Rank): rank(q, items, late) returns the candidates
 // to show, best first. Open Library's all dropped asks Google Books; Google Books' all dropped is 'none'.
 // B1 fix: tierOf (optional, views.js r2TitleTier) goes on to openLibrarySearch, which decides by it which works
-// are asked about and which are shown under their English title.
-function findBooks(q, callback, rank, tierOf) {
+// are asked about and which are shown under their English title. FIX ROUND B (#2): mine (optional, views.js r2Mine)
+// goes on with it.
+function findBooks(q, callback, rank, tierOf, mine) {
   var done = false;
   // B1: late (the third argument) is true when Open Library's English titles did not come in time
   function finish(items, outcome, late) { if (done) { return; } done = true; if (typeof callback === 'function') { callback(items, outcome, !!late); } }
@@ -3819,7 +3878,7 @@ function findBooks(q, callback, rank, tierOf) {
       if (out.length) { finish(out, 'ok'); return; }
       finish([], (olNone || !gErr) ? 'none' : 'down');
     });
-  }, tierOf);
+  }, tierOf, mine);
 }
 
 function resolveBook(query, callback) {

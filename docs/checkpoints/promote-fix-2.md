@@ -54,3 +54,18 @@ wrapper that replaces Invoke-WebRequest for the run (session scratchpad, not com
 - `tools/checks.ps1 -Only guard,self`: `CHECKS (only guard, self; not the full run): 4 of 4 passed, 0 failed`. The
   full run was not made here (tools only, by the brief); the branch's Checks run makes it at push.
 - Push: per the brief, "push" runs the script committed on main today (the old one), unedited.
+
+## Push (2 Dec 2026)
+- Committed 2fa61e6 on `build/promote-fix-2` on Preston's "commit". On "push", the script committed on main at the
+  time (3294b31's tools/promote.ps1, the old one, blob 22d3f9e3, md5 f7a62af9) ran unedited with
+  `-Branch build/promote-fix-2`, 14:33:24–15:01:21. It pushed the branch (`* [new branch] 2fa61e6 -> build/promote-fix-2`),
+  waited out the API rate limit (1113 s; the proofs had used the hour's 60 reads), and found run #23 by the filter.
+- Checks run #23 (id 46964662994), build/promote-fix-2, push: success, `CHECKS: 46 of 46 passed, 0 failed`; its Windows
+  job ran every check. Main moved: `3294b31..2fa61e6 -> main`, no force. `git ls-remote`: main == build/promote-fix-2
+  == 2fa61e6.
+- Main's run #24 (id 46969773699): `already-green` success, notice "Already green on this commit: run #23 … (found in
+  the list filtered by commit)"; the Windows job skipped. The new full-list fallback was not needed and so is still
+  unexercised on GitHub.
+- No stray RemoteException line in this push's printout; the old script printed git's blank `remote:` lines as such.
+- Netlify builds main from 2fa61e6 (no app change; still praxis-v3.351). The live site was not checked (this machine
+  cannot reach it).

@@ -18483,9 +18483,10 @@ html:not([data-sky="brown"]) .sky .quiet{color:var(--on-night-2);text-shadow:var
 /* B2 focus fix (v3.349; docs/checkpoints/b2-focus-fix.md). With reduced motion the app-wide rule (L1.2b) gives every
    element a 0.01 ms transition of every property, visibility included, so in the instant Find a book's sheet leaves the
    head is still `hidden` and the plus refuses the focus Done hands it. The head and the boxes down to the plus change
-   visibility at once instead (0 s and 0.01 ms look the same). Motion on: nothing changes. */
+   visibility at once instead (0 s and 0.01 ms look the same). Motion on: nothing changes.
+   FIX ROUND B (#44, v3.352): and the Find row, which now takes the focus back when it opened the sheet. */
 @media (prefers-reduced-motion: reduce){
-  .shelf.sh3 .sh3-top,.shelf.sh3 .sh3-trow,.shelf.sh3 .sh3-acts,.shelf.sh3 .sh3-add{transition-duration:0s !important}
+  .shelf.sh3 .sh3-top,.shelf.sh3 .sh3-trow,.shelf.sh3 .sh3-acts,.shelf.sh3 .sh3-add,.shelf.sh3 .sh3-findrow{transition-duration:0s !important}
 }
 /* === B2 THE SHELF HEAD -- end === */
 /* === KIT -- begin ===
