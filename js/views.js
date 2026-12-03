@@ -3194,34 +3194,7 @@ function r2SearchPaint(holder, input, uid, go, onChange, setQ) {
   r2Input(ctx, true);
 }
 
-// ---------------------------------------------------------------- CAPTURE
-// One more chip after "Scan a book" in the Capture sheet, drawn only while Find a book is on.
-function r2CapChip() {
-  var u = getCurrentUser(), on = !!(u && u.uid && r2FindOn(u.uid));
-  var modes = document.querySelector('.capdoor-modes'), chip, ic, scan;
-  if (!modes) { return; }
-  chip = modes.querySelector('.capdoor-mode[data-mode="find"]');
-  if (!on) { if (chip) { modes.removeChild(chip); } return; }
-  if (chip) { return; }
-  chip = lxBtn('capdoor-mode is-seat', '', function () { r2FromCapture(); });
-  chip.setAttribute('data-mode', 'find');
-  chip.setAttribute('aria-pressed', 'false');
-  ic = lxEl('span', 'ic');
-  ic.appendChild(r2Svg('find', { width: '13', height: '13', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round' }));
-  chip.appendChild(ic);
-  chip.appendChild(document.createTextNode('Find a book'));
-  scan = modes.querySelector('.capdoor-mode[data-mode="scan"]');
-  modes.insertBefore(chip, scan ? scan.nextSibling : null);
-}
-// It leaves the sheet the way "Scan a book" does, goes to the Shelf and opens the panel, cursor in the field.
-function r2FromCapture() {
-  var u = getCurrentUser();
-  capClose();
-  if (!u || !u.uid) { return; }
-  if (location.hash.replace(/^#/, '').split('/')[0] === 'books' && document.getElementById('shelf-editor-host')) { r2Open(u.uid); return; }
-  r2Want = true;
-  location.hash = '#books';
-}
+// (THE CAPTURE CIRCLE, v3.353: Capture's "Find a book" chip is gone; Find a book is reached from the Shelf.)
 // === R2 FIND A BOOK -- end
 
 // HOME (renderHome on .lum-amber-deep) -- Amber threshold per design/"Wave 2 The
@@ -28495,10 +28468,113 @@ function capRenderChipPop() {
 
 function capSetRegister(r) {
   capRegister = r;
-  var btns = document.querySelectorAll('.capdoor-seg button'), i;
-  for (i = 0; i < btns.length; i++) {
-    btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-r') === r ? 'true' : 'false');
+  // THE CAPTURE CIRCLE: the note kind is one chip (its colour dot and its name) and a small list of the three
+  var dot = capEl('capKindDot'), lbl = capEl('capKindLabel'), opts = document.querySelectorAll('#capKindPop .capdoor-chip-opt'), i;
+  if (dot) { dot.style.background = capRegColor(r); }
+  if (lbl) { lbl.textContent = capRegName(r); }
+  for (i = 0; i < opts.length; i++) {
+    opts[i].setAttribute('aria-selected', opts[i].getAttribute('data-r') === r ? 'true' : 'false');
   }
+}
+function capRegName(r) { return r === 'question' ? 'Question' : (r === 'journal' ? 'Journal' : 'Marginalia'); }
+
+// =====================================================================
+// THE CAPTURE CIRCLE (v3.353; docs/checkpoints/capture-circle.md; ruled by Preston 3 Dec 2026). Three ways on one
+// ring: Note at the top, Voice lower right, Photo lower left. Each third is a real button whose only tappable part
+// is its drawn path, in a 264 px box (outer radius 130, inner radius 60, 3 degrees between thirds); its label (a
+// 24 px icon over the way's name) stands at radius 95 (the label places are in components.css). The chosen third,
+// the centre disc, the folded chip and the field's ring take the way's colour (--way-note, --way-voice, --way-photo).
+// The circle folds to one chip while the field holds the focus, or at once when Voice or Photo is chosen; only a
+// tap on the chip shows it again.
+// =====================================================================
+var CAP_WAYS = [
+  { mode: 'note', name: 'Note', at: 270 },
+  { mode: 'voice', name: 'Voice', at: 30 },
+  { mode: 'photo', name: 'Photo', at: 150 }
+];
+var capOpener = null;   // the control that opened the sheet: the focus goes back to it on close
+var capKit = null;      // the sheet's entry in the kit's one keyboard list (kitCards): Tab stays inside, Escape closes
+var capTop = null;      // the sheet's top, the kit's (kitCardTop): the grabber, "Catch a thought", Done
+function capIcon(mode) {
+  var d = (mode === 'voice') ? 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 19v2'
+    : ((mode === 'photo') ? 'M4 8.5h3.2l1.8-2.5h6l1.8 2.5H20V19H4ZM12 16.2a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z'
+    : 'M4.5 19.5h3.8L19 8.8 15.2 5 4.5 15.7v3.8ZM13.4 6.8l3.8 3.8');
+  return '<svg class="capdoor-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="' + d + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function capWayName(m) {
+  var i;
+  for (i = 0; i < CAP_WAYS.length; i++) { if (CAP_WAYS[i].mode === m) { return CAP_WAYS[i].name; } }
+  return 'Note';
+}
+// one third of the ring as an SVG path, centred on the angle at (degrees, clockwise from three o'clock)
+function capWedge(at) {
+  var a1 = (at - 58.5) * Math.PI / 180, a2 = (at + 58.5) * Math.PI / 180;
+  function p(r, a) { return (132 + r * Math.cos(a)).toFixed(2) + ' ' + (132 + r * Math.sin(a)).toFixed(2); }
+  return 'M' + p(130, a1) + ' A130 130 0 0 1 ' + p(130, a2) + ' L' + p(60, a2) + ' A60 60 0 0 0 ' + p(60, a1) + ' Z';
+}
+function capDialHtml() {
+  var h = '<div class="capdoor-dial" id="capDial"><div class="capdoor-modes" role="group" aria-label="capture mode">', i, w;
+  for (i = 0; i < CAP_WAYS.length; i++) {
+    w = CAP_WAYS[i];
+    h += '<button class="capdoor-mode" data-mode="' + w.mode + '" aria-pressed="' + (i === 0 ? 'true' : 'false') + '" type="button">' +
+      '<svg class="capdoor-wedge-svg" viewBox="0 0 264 264" aria-hidden="true"><path class="capdoor-wedge" d="' + capWedge(w.at) + '"/></svg>' +
+      '<span class="capdoor-way-lbl">' + capIcon(w.mode) + '<span class="nm">' + w.name + '</span></span></button>';
+  }
+  return h + '</div><div class="capdoor-hub" id="capHub" aria-hidden="true"></div></div>';
+}
+// the centre disc and the folded chip show the chosen way
+function capPaintWay() {
+  var html = capIcon(capMode) + '<span class="nm">' + capWayName(capMode) + '</span>';
+  if (capEl('capHub')) { capEl('capHub').innerHTML = html; }
+  if (capEl('capWayChipIn')) { capEl('capWayChipIn').innerHTML = html; }
+}
+function capFold(on) {
+  var sh = capEl('capSheet'), chip = capEl('capWayChip');
+  if (!sh) { return; }
+  if (on) { sh.classList.add('cap-folded'); } else { sh.classList.remove('cap-folded'); }
+  if (chip) { chip.setAttribute('aria-expanded', on ? 'false' : 'true'); }
+}
+function capWayBtn(m) { return document.querySelector('#capSheet .capdoor-mode[data-mode="' + m + '"]'); }
+// the note kind's small list (built as the file-to chip's own list is); back: the focus to its chip
+function capKindClose(back) {
+  var k = capEl('capKind');
+  if (!k || !k.classList.contains('is-open')) { return false; }
+  k.classList.remove('is-open');
+  capEl('capKindBtn').setAttribute('aria-expanded', 'false');
+  if (back) { capEl('capKindBtn').focus(); }
+  return true;
+}
+// Escape inside the sheet (the kit's onEscape step): what is open inside it closes first, one at a time
+function capEscapeInside() {
+  var ctx = capEl('capContext');
+  if (capKindClose(true)) { return true; }
+  if (ctx && ctx.classList.contains('is-open')) {
+    ctx.classList.remove('is-open');
+    capEl('capChipBtn').setAttribute('aria-expanded', 'false');
+    capEl('capChipBtn').focus();
+    return true;
+  }
+  if (document.querySelector('#capSplit .capdoor-split-chipwrap.is-open')) { capSplitCloseChipPop(); return true; }
+  return false;
+}
+// The sheet in the kit's keyboard list while it is open: Tab and Shift+Tab go round inside it, Escape closes what is
+// open inside it, then the sheet. A route change (kitRoute, quiet) keeps the sheet open, as it was before the circle:
+// the entry only takes the new route.
+function capKitOn() {
+  if (!capKit) {
+    capKit = { el: capEl('capSheet'), route: location.hash, data: null,
+      on: function () { return capEl('capSheet').classList.contains('is-open'); },
+      escape: function () { return capEscapeInside(); },
+      close: function (quiet) { if (quiet) { capKit.route = location.hash; return; } capClose(); } };
+  }
+  capKitOff();
+  capKit.route = location.hash;
+  kitCards.push(capKit);
+  kitKeys();
+}
+function capKitOff() {
+  var i;
+  for (i = kitCards.length - 1; i >= 0; i--) { if (capKit && kitCards[i] === capKit) { kitCards.splice(i, 1); } }
 }
 function capAutogrow() {
   var f = capEl('capField');
@@ -28572,12 +28648,10 @@ function capDictationGranted() {
   return !!(u && u.uid && getProfile(u.uid).dictationAsked === 'granted');
 }
 
-function capSetMode(mode) {
-  // CD-6 socket (SCAN ROUND): the create door's Scan mode opens SCAN's surface.
-  // Context-free ALWAYS — CD-3's context-smart pre-association does NOT apply to
-  // scanning (scan adds never pre-associate with a viewed book). Close the door and
-  // route; the inert socket at capCommit stays as a defensive backstop.
-  if (mode === 'scan') { capClose(); location.hash = '#scan'; return; }
+// how (THE CAPTURE CIRCLE): 'dial' = chosen on the circle (Note keeps it open and the focus on its third; Voice and
+// Photo fold it to their chip at once, the focus on the chip, so no keyboard); 'open' = capOpen places the focus
+// itself; none = the field takes the focus, as before (Voice's "Type instead").
+function capSetMode(mode, how) {
   capMode = mode;
   var sheet = capEl('capSheet');
   var modes = document.querySelectorAll('.capdoor-mode'), i;
@@ -28585,6 +28659,7 @@ function capSetMode(mode) {
     modes[i].setAttribute('aria-pressed', modes[i].getAttribute('data-mode') === mode ? 'true' : 'false');
   }
   sheet.className = 'capdoor-sheet' + (sheet.classList.contains('is-open') ? ' is-open' : '')
+    + (sheet.classList.contains('cap-folded') ? ' cap-folded' : '')
     + (mode === 'note' ? '' : ' cap-expanded') + ' cap-mode-' + mode;
   // reset voice UI on every mode change; stop any active dictation AND invalidate
   // its pending transcribe callback (bump the seq) so a late result can never land
@@ -28600,11 +28675,14 @@ function capSetMode(mode) {
   // old composer — an abandoned compose leaks nothing). Staying in photo keeps them.
   if (mode !== 'photo') { capClearStaged(); }
   var f = capEl('capField');
-  if (mode === 'note' || mode === 'voice' || mode === 'paste' || mode === 'photo') {
-    f.placeholder = (mode === 'paste') ? 'Paste notes here — or type directly…' : 'Write a note…';
+  f.placeholder = (mode === 'note') ? 'Write it as you\'d say it.' : 'Write a note…';
+  capPaintWay();
+  if (how === 'dial') {
+    if (mode !== 'note') { capFold(true); capEl('capWayChip').focus(); }
+  } else if (how !== 'open') {
     window.setTimeout(function () { f.focus(); }, 0);
-    capAutogrow();
   }
+  capAutogrow();
   // L3.1: the first tap on Voice asks before anything is recorded; OK starts the mic.
   if (mode === 'voice' && !capDictationGranted()) {
     capShowVoiceCard('ask', function () { var m = capEl('capMic'); if (m) { m.click(); } });
@@ -28660,29 +28738,41 @@ function capKeyboardLift() {
   }
 }
 
+// opts.type (THE CAPTURE CIRCLE): straight into typing, the sheet folded to the way's chip and the cursor in the
+// field in this same step (Add a note, the Notebook's opener, Cmd+N, a share); without it the circle shows, the focus
+// on the chosen third, so no keyboard (the tab bar's Capture, the nav entry, the plus). A saved draft with words opens
+// folded with them in the field, whatever opened it. opts.from: the control to give the focus back to on close.
 function capOpen(opts) {
   opts = opts || {};
-  var u = getCurrentUser();
+  var u = getCurrentUser(), sh = capEl('capSheet'), f = capEl('capField'), typing, w;
   capOwnerUid = u ? u.uid : null;
-  r2CapChip();   // R2: the "Find a book" chip after "Scan a book", drawn only while Find a book is on
+  if (!sh.classList.contains('is-open')) { capOpener = opts.from || null; }
+  // a pull down that sent the sheet away leaves its place on it (kitPull's top and bottom): a new open starts clean
+  sh.style.top = '';
+  sh.style.bottom = '';
+  sh.style.removeProperty('--kit-dim');
   var key = opts.targetKey || capCurrentBookKey() || 'inbox';
   capTarget = capFindTarget(key);
   capSetChip();
-  capSetMode(opts.mode || 'note');
+  capSetMode(opts.mode || 'note', 'open');
   // CD-6 (register additive): a caller may pre-select the register (the Notebook's
   // Journal tab passes 'journal'); default marginalia. A saved draft's register still
   // wins in capLoadDraft below (resume beats default). capSetRegister is the one path.
   capSetRegister((opts.register === 'question' || opts.register === 'journal' || opts.register === 'marginalia') ? opts.register : 'marginalia');
   capLoadDraft();
   capRenderCaught(); // backstop: reflect the current (owner-scoped) caught list on every open
+  typing = !!opts.type || !!capTrim(f.value);
+  capKindClose(false);
+  capFold(typing);
   capEl('capScrim').classList.add('is-open');
-  capEl('capSheet').classList.add('is-open');
+  sh.classList.add('is-open');
   var nav = document.querySelector('.cap-nav-entry');
   if (nav) { nav.setAttribute('aria-current', 'true'); }
   tabbarMark();   // L4b-1: Capture alone is current while the door is open
+  capKitOn();
   // CD-2: focus lands in ONE synchronous frame — no fetch, nothing between
-  // "open" and the caret in the field.
-  capEl('capField').focus();
+  // "open" and the caret in the field (or, the circle shown, the chosen third).
+  if (typing) { f.focus(); } else { w = capWayBtn(capMode); if (w) { w.focus(); } }
   capAutogrow();
   capKeyboardLift();   // L4b-1 hotfix (H2)
 }
@@ -28697,6 +28787,13 @@ function capClose() {
   if (nav) { nav.setAttribute('aria-current', 'false'); }
   tabbarMark();   // L4b-1: the route's tab is current again
   capKeyboardLift();   // L4b-1 hotfix (H2): a closed sheet carries no lift
+  // THE CAPTURE CIRCLE: every close (Done, a pull down, Escape) leaves the kit's list and gives the focus back to
+  // the control that opened the sheet
+  capKindClose(false);
+  capKitOff();
+  var back = capOpener;
+  capOpener = null;
+  if (back) { kitGiveBack(back); }
 }
 
 function capRenderCaught() {
@@ -29321,24 +29418,14 @@ function capUpdateCreateDoorPos() {
 function buildCaptureDoor() {
   var svgPlus = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="var(--br-deep)" stroke-width="2.6" stroke-linecap="round"/></svg>';
   var svgMic = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 19v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var svgHeart = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-7-4.35-9.5-8.5C1 9 2.5 5.5 6 5c2-.3 4 .9 6 3 2-2.1 4-3.3 6-3 3.5.5 5 4 3.5 7.5C19 16.65 12 21 12 21Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-  var svgScan = '<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6 8v8M9 8v8M12 8v8M15 8v8M18 8v8" stroke="currentColor" stroke-width="1.6"/></svg>';
   var html =
     '<button class="cap-create-door" id="capCreateDoor" type="button" aria-label="Capture a thought" aria-haspopup="dialog">' +
       '<span class="cap-create-glyph" aria-hidden="true">' + svgPlus + '</span></button>' +
     '<div class="capdoor-scrim" id="capScrim"></div>' +
-    '<div class="capdoor-sheet" id="capSheet" role="dialog" aria-modal="true" aria-labelledby="capEyebrow">' +
-      '<div class="capdoor-handle" id="capHandle" aria-hidden="true"></div>' +
-      '<div class="capdoor-head"><div><div class="capdoor-eyebrow" id="capEyebrow">Catch a thought</div></div>' +
-        '<button class="capdoor-close" id="capClose" type="button" aria-label="Close">×</button></div>' +
-      '<div class="capdoor-body">' +
-        '<div class="capdoor-modes" role="tablist" aria-label="capture mode">' +
-          '<button class="capdoor-mode" data-mode="note" aria-pressed="true" type="button"><span class="ic">✎</span>Note</button>' +
-          '<button class="capdoor-mode" data-mode="voice" aria-pressed="false" type="button"><span class="ic">🎙</span>Voice</button>' +
-          '<button class="capdoor-mode" data-mode="paste" aria-pressed="false" type="button"><span class="ic">↓</span>Paste/Import</button>' +
-          '<button class="capdoor-mode is-seat" data-mode="photo" aria-pressed="false" type="button"><span class="ic">📷</span>Photo</button>' +
-          '<button class="capdoor-mode is-seat" data-mode="scan" aria-pressed="false" type="button"><span class="ic">▤</span>Scan a book</button>' +
-        '</div>' +
+    '<div class="capdoor-sheet" id="capSheet" role="dialog" aria-modal="true" aria-labelledby="capTitle">' +
+      '<div class="capdoor-body" id="capBody">' +
+        capDialHtml() +
+        '<button class="capdoor-waychip" id="capWayChip" type="button" aria-expanded="false"><span class="capdoor-waychip-in" id="capWayChipIn"></span><span class="chev" aria-hidden="true">▾</span></button>' +
         '<div class="capdoor-mic-hero">' +
           '<button class="capdoor-mic" id="capMic" type="button" aria-label="Start dictating">' + svgMic + '</button>' +
           '<div class="capdoor-listen-state" id="capListenState"></div>' +
@@ -29347,19 +29434,21 @@ function buildCaptureDoor() {
           '<div class="capdoor-mic-hint">Yumi transcribes as you speak — review the words below before filing.</div>' +
           '<div class="capdoor-loss-note">If this closes mid-recording, only the last few unsaved seconds are at risk — anything already transcribed is already saved.</div>' +
         '</div>' +
-        '<div class="capdoor-uploadrow">' +
-          '<button class="capdoor-pill" id="capUploadBtn" type="button">Upload a file</button>' +
-          '<span class="capdoor-hint" style="align-self:center;">or paste straight into the field below</span>' +
-          '<input type="file" id="capFileInput" accept=".txt,.md,text/plain" style="display:none;"></div>' +
-        '<div class="capdoor-field-wrap"><textarea class="capdoor-field" id="capField" rows="1" placeholder="Write a note…"></textarea></div>' +
-        '<div class="capdoor-seg" role="group" aria-label="register">' +
-          '<button type="button" data-r="marginalia" aria-pressed="true">Marginalia</button>' +
-          '<button type="button" data-r="question" aria-pressed="false">Question</button>' +
-          '<button type="button" data-r="journal" aria-pressed="false">Journal</button></div>' +
+        '<div class="capdoor-field-wrap"><textarea class="capdoor-field" id="capField" rows="1" placeholder="Write it as you\'d say it."></textarea></div>' +
+        '<div class="capdoor-chips">' +
+        '<div class="capdoor-kind" id="capKind">' +
+          '<button class="capdoor-chip" id="capKindBtn" type="button" aria-haspopup="listbox" aria-expanded="false">' +
+            '<span class="dot" id="capKindDot"></span><span class="lbl" id="capKindLabel">Marginalia</span><span class="chev">▾</span></button>' +
+          '<div class="capdoor-chip-pop" id="capKindPop" role="listbox" aria-label="register">' +
+            '<button class="capdoor-chip-opt" type="button" role="option" data-r="marginalia" aria-selected="true"><span class="dot"></span><span>Marginalia</span></button>' +
+            '<button class="capdoor-chip-opt" type="button" role="option" data-r="question" aria-selected="false"><span class="dot"></span><span>Question</span></button>' +
+            '<button class="capdoor-chip-opt" type="button" role="option" data-r="journal" aria-selected="false"><span class="dot"></span><span>Journal</span></button>' +
+          '</div></div>' +
         '<div class="capdoor-context" id="capContext">' +
           '<button class="capdoor-chip" id="capChipBtn" type="button" aria-haspopup="listbox" aria-expanded="false">' +
             '<span class="dot" id="capChipDot"></span><span class="lbl" id="capChipLabel">Inbox</span><span class="chev">▾</span></button>' +
           '<div class="capdoor-chip-pop" id="capChipPop" role="listbox" aria-label="file to"></div></div>' +
+        '</div>' +
         '<div class="capdoor-photo" id="capPhoto">' +
           '<div class="capdoor-photo-actions">' +
             '<button class="capdoor-pill" id="capPhotoCam" type="button">Take a photo</button>' +
@@ -29369,22 +29458,26 @@ function buildCaptureDoor() {
           '</div>' +
           '<div class="capdoor-photo-shots" id="capShots"></div>' +
         '</div>' +
-        '<div class="capdoor-seat-card for-scan">' + svgScan + '<div class="lbl">Scan a book — the socket is here</div><div class="sub">barcode capture arrives with SCAN</div></div>' +
         '<div class="capdoor-caught" id="capCaught"></div>' +
         '<div class="capdoor-caught-empty" id="capCaughtEmpty" style="display:none;">nothing caught yet this session</div>' +
         '<div class="capdoor-split" id="capSplit" hidden></div>' +
       '</div>' +
       '<div class="capdoor-foot">' +
-        '<button class="capdoor-seat-btn" id="capTalkSeat" type="button" aria-label="Talk it through">' + svgHeart +
-          '<span class="capdoor-seat-tip" id="capTalkTip">arrives with the YG round</span></button>' +
         '<span class="capdoor-hint"><kbd>⌘</kbd><kbd>Enter</kbd> files · <kbd>Enter</kbd> new line</span>' +
         '<button class="capdoor-commit" id="capCommit" type="button">File it</button>' +
       '</div>' +
     '</div>' +
     '<div class="capdoor-toast" id="capToast" role="status" aria-live="polite"><span id="capToastMsg"></span><button type="button" id="capToastUndo">Undo</button></div>';
-  var tmp = document.createElement('div');
+  var tmp = document.createElement('div'), sh;
   tmp.innerHTML = html;
   while (tmp.firstChild) { document.body.appendChild(tmp.firstChild); }
+  // THE CAPTURE CIRCLE: the sheet's top is the kit's (kitCardTop): the grabber, the serif title and Done
+  sh = capEl('capSheet');
+  capTop = kitCardTop('Catch a thought', function () { capClose(); }, 'capdoor');
+  capTop.h.id = 'capTitle';
+  capTop.done.id = 'capDone';
+  sh.insertBefore(capTop.head, sh.firstChild);
+  sh.insertBefore(capTop.grab, capTop.head);
 }
 
 var CAP_MOUNTED = false;
@@ -29463,16 +29556,32 @@ function initCaptureDoor() {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); capCommit(); }
   });
 
-  // mode chips
-  var modes = document.querySelectorAll('.capdoor-mode'), i;
+  // THE CAPTURE CIRCLE: the three ways; only a third's drawn path takes a tap (components.css)
+  var modes = document.querySelectorAll('#capSheet .capdoor-mode'), i;
   for (i = 0; i < modes.length; i++) {
-    (function (b) { b.addEventListener('click', function () { capSetMode(b.getAttribute('data-mode')); }); })(modes[i]);
+    (function (b) { b.addEventListener('click', function () { capSetMode(b.getAttribute('data-mode'), 'dial'); }); })(modes[i]);
   }
-  // register chips
-  var segs = document.querySelectorAll('.capdoor-seg button');
-  for (i = 0; i < segs.length; i++) {
-    (function (b) { b.addEventListener('click', function () { capSetRegister(b.getAttribute('data-r')); capEl('capField').focus(); }); })(segs[i]);
+  // folded while the field holds the focus; only a tap on the chip unfolds it, taking the focus out of the field
+  field.addEventListener('focus', function () { if (capEl('capSheet').classList.contains('is-open')) { capFold(true); } });
+  capEl('capWayChip').addEventListener('click', function () {
+    var w = capWayBtn(capMode);
+    field.blur();
+    capFold(false);
+    if (w) { w.focus(); }
+  });
+  // the note kind: one chip and its small list; a choice calls capSetRegister, closes the list, the focus to the field
+  capEl('capKindBtn').addEventListener('click', function () {
+    var k = capEl('capKind'), open = k.classList.toggle('is-open');
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  var kinds = document.querySelectorAll('#capKindPop .capdoor-chip-opt');
+  for (i = 0; i < kinds.length; i++) {
+    (function (b) { b.addEventListener('click', function () { capSetRegister(b.getAttribute('data-r')); capKindClose(false); field.focus(); }); })(kinds[i]);
   }
+  document.addEventListener('click', function (e) {
+    var k = capEl('capKind');
+    if (k && !k.contains(e.target)) { capKindClose(false); }
+  });
   // context chip
   capEl('capChipBtn').addEventListener('click', function () {
     var ctx = capEl('capContext');
@@ -29486,15 +29595,16 @@ function initCaptureDoor() {
   });
 
   // summons
-  capEl('capCreateDoor').addEventListener('click', function () { capOpen({ mode: 'note' }); });
+  // (THE CAPTURE CIRCLE: these three open on the circle, the focus on the Note third; from: the focus comes back here)
+  capEl('capCreateDoor').addEventListener('click', function () { capOpen({ mode: 'note', from: this }); });
   var navEntry = document.querySelector('.cap-nav-entry');
-  if (navEntry) { navEntry.addEventListener('click', function (e) { e.preventDefault(); capOpen({ mode: 'note' }); }); }
+  if (navEntry) { navEntry.addEventListener('click', function (e) { e.preventDefault(); capOpen({ mode: 'note', from: navEntry }); }); }
   // L4b-1 (R5): the phone tab bar's Capture tab -- a <button>, bound once here (CAP_MOUNTED guard).
   var capTab = document.querySelector('.tabbar-tab[data-tab="capture"]');
-  if (capTab) { capTab.addEventListener('click', function () { capOpen({ mode: 'note' }); }); }
+  if (capTab) { capTab.addEventListener('click', function () { capOpen({ mode: 'note', from: capTab }); }); }
 
-  // close (CD-5: explicit only)
-  capEl('capClose').addEventListener('click', capClose);
+  // close (CD-5: explicit only): Done (kitCardTop, in buildCaptureDoor), Escape (the kit's keyboard, capKitOn), and
+  // on a phone the pull down
   // scrim click does NOT close — nudge the veil (CD-5, ruled)
   capEl('capScrim').addEventListener('click', function () {
     if (!capEl('capSheet').classList.contains('is-open')) { return; }
@@ -29504,46 +29614,21 @@ function initCaptureDoor() {
   // commit
   capEl('capCommit').addEventListener('click', capCommit);
 
-  // drag-to-dismiss (mobile handle)
-  var handle = capEl('capHandle'), dragStartY = null, dragDelta = 0, sheet = capEl('capSheet');
-  handle.addEventListener('pointerdown', function (e) { try { handle.setPointerCapture(e.pointerId); } catch (err) {} dragStartY = e.clientY; dragDelta = 0; sheet.style.transition = 'none'; });
-  handle.addEventListener('pointermove', function (e) {
-    if (dragStartY === null) { return; }
-    dragDelta = Math.max(0, e.clientY - dragStartY);
-    sheet.style.transform = 'translateY(' + dragDelta + 'px)';
+  // THE CAPTURE CIRCLE: the pull down is the kit's (kitPull, unchanged), by the grabber and the title row, or by the
+  // body at its top; phones only (the kit's own test), and never while a keyboard lift is on the sheet (--cap-kb set),
+  // so the sheet cannot stretch under a drag. Done and Escape still close it then.
+  var sheet = capEl('capSheet');
+  kitPull(sheet, capTop, capEl('capBody'), { close: function () { capClose(); } }, function () {
+    return sheet.classList.contains('is-open') && !sheet.style.getPropertyValue('--cap-kb');
   });
-  function dragEnd() {
-    if (dragStartY === null) { return; }
-    sheet.style.transition = ''; sheet.style.transform = '';
-    if (dragDelta > 90) { capClose(); }
-    dragStartY = null; dragDelta = 0;
-  }
-  handle.addEventListener('pointerup', dragEnd);
-  handle.addEventListener('pointercancel', dragEnd);
 
-  // keyboard: Escape closes (explicit keypress, not automatic); ⌘N summons
+  // keyboard: ⌘N summons, straight into typing (Escape is the kit's keyboard while the sheet is open, capKitOn)
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && capEl('capSheet').classList.contains('is-open')) { capClose(); return; }
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); capOpen({ mode: 'note' }); }
-  });
-
-  // paste/import: real file read, no network
-  capEl('capUploadBtn').addEventListener('click', function () { capEl('capFileInput').click(); });
-  capEl('capFileInput').addEventListener('change', function () {
-    var fl = this.files && this.files[0];
-    if (!fl) { return; }
-    var ownerAtRead = capOwnerUid; // BLOCK 1 (re-check #4): a FileReader read can span an account switch
-    var reader = new FileReader();
-    reader.onload = function () {
-      // Drop on ANY owner change since the read began — exact match only. A real->real
-      // switch is the direct leak; a real->null (sign-out) would otherwise re-seed the
-      // field so a later sign-in ADOPTS A's file as B. Conservative-safe: a rare
-      // signed-out-upload-then-sign-in drops the file (re-uploadable), never leaks it.
-      if (capOwnerUid !== ownerAtRead) { return; }
-      field.value = String(reader.result || ''); capAutogrow(); capScheduleDraftSave(); field.focus();
-    };
-    reader.readAsText(fl);
-    this.value = '';
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N')) {
+      e.preventDefault();
+      var a = document.activeElement;
+      capOpen({ mode: 'note', type: true, from: (a && a !== document.body) ? a : null });
+    }
   });
 
   // CD-6 photo mode (migrated writeline image path): the attach pills fire the hidden
@@ -29596,21 +29681,22 @@ function initCaptureDoor() {
     });
   });
 
-  // CD-4 talk-it-through: inert seat, shows a tooltip, never opens chat
-  var talk = capEl('capTalkSeat');
-  talk.addEventListener('click', function () {
-    talk.classList.add('show-tip');
-    window.setTimeout(function () { talk.classList.remove('show-tip'); }, 1800);
-  });
-
   // CA-2 flush: keep the sheet's own draft current when the tab hides
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && capEl('capSheet').classList.contains('is-open')) { capSaveDraftNow(); }
   });
   window.addEventListener('pagehide', function () { if (capEl('capSheet').classList.contains('is-open')) { capSaveDraftNow(); } });
 }
-// public summon — e.g. openCaptureDoor({ targetKey: bookId, mode: 'note' })
-function openCaptureDoor(opts) { if (!CAP_MOUNTED) { initCaptureDoor(); } capOpen(opts || {}); }
+// public summon — e.g. openCaptureDoor({ targetKey: bookId, mode: 'note' }). THE CAPTURE CIRCLE: its callers (Add a
+// note on a book, the Notebook's opener) go straight into typing; the focus goes back to the control that had it.
+function openCaptureDoor(opts) {
+  var a = document.activeElement;
+  opts = opts || {};
+  if (opts.type === undefined) { opts.type = true; }
+  if (!opts.from && a && a !== document.body) { opts.from = a; }
+  if (!CAP_MOUNTED) { initCaptureDoor(); }
+  capOpen(opts);
+}
 
 // Lane 3 — Android share_target landing (GET, text-only). The manifest's
 // share_target action is "/", so a share arrives as ?title=&text=&url= on cold
@@ -29644,7 +29730,7 @@ function capHandleShareTarget() {
   }
   if (!body) { return; }
   if (!CAP_MOUNTED) { initCaptureDoor(); }
-  capOpen({ mode: 'note' });
+  capOpen({ mode: 'note', type: true });
   var f = capEl('capField');
   f.value = f.value ? (f.value + '\n' + body) : body;
   capAutogrow();

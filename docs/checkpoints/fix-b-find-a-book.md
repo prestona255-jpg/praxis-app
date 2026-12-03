@@ -545,3 +545,16 @@ deadline; it was run twice more, both complete, both renaming nothing.)
   run stays on the final bytes). Its shape (e) is R-12: a foreign-looking own title held whole-word by its English
   edition's title (a bilingual edition, "The Plague (La Peste)") keeps its own title; it fails safe (enTitle kept).
 - Speed: no extra call for #9 at all now; #9 adds nothing to any search's time.
+## Push record (3 Dec 2026; uncommitted, rides with the next build)
+
+- Committed 5af246b01a6ef78ecaa6fa4d483075c8a8d10081 on build/fix-b (10 files, +970 / -41; `git diff 2fa61e6 HEAD` md5
+  b11fdf6191d952b6b43ab2b65ad1cc35, the reviewed staged diff).
+- "push": `tools/promote.ps1 -Branch build/fix-b`, the script as committed on main, unedited (its first real push).
+  It pushed the branch at 17:06 UTC; branch run #25 (id 47158494904) completed success, `CHECKS: 46 of 46 passed,
+  0 failed` (commit 5af246b, praxis-v3.352, sw.js LF); then main moved 2fa61e6 -> 5af246b, a fast-forward, never
+  forced. `PROMOTE: DONE -- main is 5af246b... (run #25 green)`. The full-list fallback was not needed (no fallback
+  line printed). `git rev-parse origin/main` = 5af246b01a6ef78ecaa6fa4d483075c8a8d10081.
+- Main's own run #26 (id 47163987629): `already-green` success, `checks` SKIPPED (the 25-minute job did not run twice).
+- Live site: not readable from this machine (`curl https://praxis-reading.netlify.app/sw.js` and
+  `https://praxisreader.com/sw.js` both http 000, exit 56). Preston's device check: hard-refresh, confirm
+  praxis-v3.352, then the live smoke above (prestonpraxistest).

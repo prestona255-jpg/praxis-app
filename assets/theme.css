@@ -34,6 +34,11 @@
   --gold-ink:  #E3B88A;
   --gold-star: #F2B72E;
   --on-gold:   #2B1B10;
+  /* THE CAPTURE CIRCLE (v3.353, ruled 3 Dec 2026): the three ways' colours, one value in Night and Day; read
+     everywhere else by name. Ink on them is --on-gold. */
+  --way-note:  var(--gold);
+  --way-voice: #EE7A5E;
+  --way-photo: #6FA8EE;
   /* sky (the seed head) */
   --sky:        #1C120A;
   --umber:      #33241A;

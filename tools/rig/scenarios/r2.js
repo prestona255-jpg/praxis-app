@@ -1,5 +1,5 @@
-// Praxis rig -- suite r2: Find a book (R2, v3.346). Driven through the rendered Shelf panel, Search's "All books"
-// side and the Capture sheet, as a reader taps them. The lookups are replaced on each device with fixed answers --
+// Praxis rig -- suite r2: Find a book (R2, v3.346). Driven through the rendered Shelf panel and Search's "All books"
+// side, as a reader taps them (THE CAPTURE CIRCLE, v3.353, took Find a book out of the Capture sheet). The lookups are replaced on each device with fixed answers --
 // the drawing's own catalogue (praxis-r2-kit-26nov.zip, drawing/index.html, CAT), so no run needs the network:
 // openLibrarySearch, openLibraryEditions, googleBooksSearch and resolveBook are swapped; findBooks is the shipped one.
 //    1  a tap adds: on the device, in the cloud, and read by a second device, as Will read
@@ -11,12 +11,12 @@
 //    6  by hand: a title alone saves; with no title "Add to shelf" stays disabled, even with an ISBN typed
 //    7  Open Library failing falls to Google Books; both failing: the lookup-down card; both empty: no results;
 //       offline: the offline card and no call
-//    8  findbook=old: the pill opens the typed form, Search has no All books side, the Capture chip is absent
+//    8  findbook=old: the pill opens the typed form, Search has no All books side
 //    9  a late answer for older words is not drawn over the newer words' rows
 //   10  after a tap the field keeps its words and the cursor, the list is there, the Shelf's count line reads one more
 //   11  a title holding <img src=x onerror=...> is drawn as text and runs nothing
 //   12  no page errors on any device
-//   Claude Code's own: c the Capture chip opens the panel with the cursor in the field; b Back from a book opened from
+//   Claude Code's own: (c, the Capture chip, retired at v3.353: the chip is gone); b Back from a book opened from
 //   the panel brings the panel back with its words and list; s Back from a book opened from All books keeps Search's words.
 // Run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/rig/run.ps1 -Suite r2 -Tree . -Label HEAD -Out <log>
 // The README's seven behaviours this suite imitates: 3 (the app writing by itself: a cover lookup landing after an
@@ -414,28 +414,19 @@ rigSuite(async function () {
   check('s R-1: book from Search, then Home, then the same book, then Search: a fresh visit', await ev(P, 'return [document.getElementById("r1-q").value, document.querySelectorAll(".r1-side-b")[0].getAttribute("aria-pressed")];'), ['', 'true']);
   check('s C-1: the device line', await ev(P, 'return document.querySelector(".r1-under .ol-foot").textContent;'), 'Searched on this device. The Journal is never searched.');
 
-  // ---------------------------------------------------------------- c
-  await stage('c', 'the Capture chip: after Scan a book; it opens the panel with the cursor in the field');
-  await go(P, '#home');
-  await click(P, '#capCreateDoor');
-  check('c the chip follows "Scan a book"', await ev(P, 'var l = document.querySelectorAll(".capdoor-modes .capdoor-mode"), o = [], i; for (i = 0; i < l.length; i++) { o.push(l[i].getAttribute("data-mode") + ":" + l[i].textContent.replace(/[^ -~]/g, "")); } return o.slice(-2);'), ['scan:Scan a book', 'find:Find a book']);
-  await click(P, '.capdoor-mode[data-mode="find"]');
-  await P.wait(900);
-  check('c the sheet closed; the Shelf with the panel open, the cursor in its field', await ev(P, 'return [document.getElementById("capSheet").classList.contains("is-open"), location.hash, !!document.querySelector("#shelf-editor-host > .fb"), document.activeElement && document.activeElement.id];'), [false, '#books', true, 'fb-q']);
+  // ---------------------------------------------------------------- c (retired at v3.353, THE CAPTURE CIRCLE: Capture
+  // has no Find a book chip; Find a book is reached from the Shelf. tools/rig/scenarios/capture-circle.js C1 checks it is gone.)
 
   // ---------------------------------------------------------------- 8
-  await stage('8', 'findbook=old: the typed form, no All books side, no Capture chip');
+  await stage('8', 'findbook=old: the typed form, no All books side');
   await ev(P, 'sv("praxis_r1_findbook_" + getCurrentUser().uid, false); return true;');
   await go(P, '#home'); await go(P, '#books');
   await click(P, '.shelf.sh3 .sh3-add');
   check('8 the pill opens the typed form, not the panel', await ev(P, 'var h = document.getElementById("shelf-editor-host"); return [!!h.querySelector(".fb"), !!h.querySelector("input"), h.childElementCount > 0];'), [false, true, true]);
   await go(P, '#search');
   check('8 Search has no All books side', await ev(P, 'return document.querySelectorAll(".r1-sides").length;'), 0);
-  await click(P, '#capCreateDoor');
-  check('8 the Capture chip is absent', await ev(P, 'return document.querySelectorAll(".capdoor-mode[data-mode=find]").length;'), 0);
-  await ev(P, 'capClose(); sv("praxis_r1_findbook_" + getCurrentUser().uid, true); return true;');
-  await click(P, '#capCreateDoor');
-  check('8 back to new: the chip again', await ev(P, 'var n = document.querySelectorAll(".capdoor-mode[data-mode=find]").length; capClose(); return n;'), 1);
+  // (the Capture chip checks of 8, retired at v3.353 with the chip; findbook back to new)
+  await ev(P, 'sv("praxis_r1_findbook_" + getCurrentUser().uid, true); return true;');
 
   // ---------------------------------------------------------------- e (an empty shelf)
   await stage('e', 'an empty shelf: the panel is always there, for the first book, with no Done');

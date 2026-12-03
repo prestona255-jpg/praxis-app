@@ -16393,23 +16393,19 @@ body.wc-focus .app-nav { opacity:.26; }
   .capdoor-foot .capdoor-commit{ margin-left:auto; }
 }
 
-.capdoor-handle{ display:none; }
+/* THE CAPTURE CIRCLE (v3.353; docs/checkpoints/capture-circle.md): the sheet's top is the kit's (kitCardTop, its
+   own stem "capdoor"): the grabber (phones only), the serif title "Catch a thought" and Done, drawn here to the kit
+   card's look. The kit's own rules draw them only inside .kit-card and .kit-float, which this sheet is not: it stays
+   a bottom sheet that rides above the keyboard. The grabber and the title row take the pull down (kitPull). */
+.capdoor-sheet > .capdoor-grab{ display:none; }
+.capdoor-sheet > .capdoor-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:8px 12px 0 20px; flex:none; }
+.capdoor-sheet > .capdoor-head > h2.capdoor-h{ margin:0; font:600 26px/1.15 var(--font-serif); letter-spacing:-.015em; color:var(--ink); }
+.capdoor-sheet > .capdoor-head > button.capdoor-done{ appearance:none; -webkit-appearance:none; min-height:44px; padding:0 8px; border:0; border-radius:10px; background:transparent; font:600 17px/1 var(--font-body); color:var(--gold-ink); cursor:pointer; }
+.capdoor-sheet > .capdoor-head > button.capdoor-done:focus-visible{ outline:2px solid var(--gold-ink); outline-offset:2px; }
 @media (max-width:759px){
-  .capdoor-handle{
-    display:block; width:36px; height:4px; border-radius:999px; background:var(--border);
-    margin:10px auto 0; cursor:grab; touch-action:none;
-  }
+  .capdoor-sheet > .capdoor-grab{ display:block; flex:none; align-self:center; width:40px; height:5px; border-radius:3px; background:var(--line); margin:8px auto 0; touch-action:none; }
+  .capdoor-sheet > .capdoor-head{ padding-top:4px; touch-action:none; }
 }
-
-.capdoor-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:14px 16px 0; flex:none; }
-.capdoor-eyebrow{ font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-deep); }
-.capdoor-eyebrow-sub{ display:block; font-family:var(--font-mono); font-size:10px; color:var(--ink-3); letter-spacing:.02em; text-transform:none; margin-top:2px; }
-.capdoor-close{
-  flex:none; width:32px; height:32px; border:none; background:transparent; color:var(--ink-3);
-  font-size:20px; line-height:1; cursor:pointer; border-radius:999px;
-}
-.capdoor-close:hover{ color:var(--ink); background:var(--wash); }
-.capdoor-close:focus-visible{ outline:2px solid var(--gold-deep); outline-offset:2px; }
 
 /* DEVICE FELT PASS (Defect 3, UNPROVEN — iOS-WebKit only, not reproducible in Blink):
    .capdoor-body is a flex item (flex:1 1 auto) in the column-flex sheet, with content
@@ -16419,28 +16415,59 @@ body.wc-focus .app-nav { opacity:.26; }
    effect in Blink (it already shrinks); the real check is Preston's device walk. */
 .capdoor-body{ padding:10px 16px 4px; overflow-y:auto; flex:1 1 auto; min-height:0; }
 
-/* CD-6 — the mode set */
-.capdoor-modes{ display:flex; gap:6px; flex-wrap:wrap; padding:2px 0 12px; }
+/* THE CAPTURE CIRCLE — the ring of three ways (Note at the top, Voice lower right, Photo lower left). The way's
+   colour (--way, from theme.css's --way-note / --way-voice / --way-photo) lights the chosen third, the centre disc,
+   the folded chip and the field's ring; ink on them is --on-gold. A third is a button covering the whole ring that
+   takes no tap itself: only its drawn path does. The ring is 264 px (outer radius 130, inner 60, 3 degrees between
+   thirds, a 104 px disc); each label (a 24 px icon over the name) at radius 95: the percentages below. */
+.capdoor-sheet{ --way:var(--way-note); }
+.capdoor-sheet.cap-mode-voice{ --way:var(--way-voice); }
+.capdoor-sheet.cap-mode-photo{ --way:var(--way-photo); }
+.capdoor-dial{ --dial:264px; position:relative; flex:none; width:var(--dial); height:var(--dial); margin:6px auto 14px; }
+.capdoor-sheet.cap-folded .capdoor-dial{ display:none; }
+.capdoor-modes{ position:absolute; top:0; right:0; bottom:0; left:0; }
 .capdoor-mode{
-  display:inline-flex; align-items:center; gap:6px; font-family:var(--font-body); font-size:12.5px;
-  color:var(--ink); background:var(--surface-2); border:1px solid var(--line-2);
-  border-radius:999px; padding:7px 12px; cursor:pointer;
-  transition:color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+  position:absolute; top:0; right:0; bottom:0; left:0; margin:0; padding:0; border:0; background:none;
+  pointer-events:none; color:var(--ink-2); font-family:var(--font-body); -webkit-tap-highlight-color:transparent;
 }
-.capdoor-mode:hover{ color:var(--ink); border-color:var(--gold); }
-.capdoor-mode[aria-pressed="true"]{ color:var(--page); background:var(--ink); border-color:transparent; font-weight:600; }
-.capdoor-mode .ic{ font-size:13px; line-height:1; }
-.capdoor-mode.is-seat{ opacity:.82; }
+.capdoor-mode:focus{ outline:none; }
+.capdoor-wedge-svg{ position:absolute; top:0; left:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.capdoor-wedge{ fill:var(--card-2); stroke:var(--line); stroke-width:1; pointer-events:visiblePainted; cursor:pointer; }
+.capdoor-mode[aria-pressed="true"]{ color:var(--on-gold); }
+.capdoor-mode[aria-pressed="true"] .capdoor-wedge{ fill:var(--way); stroke:var(--way); }
+.capdoor-mode:focus-visible .capdoor-wedge{ stroke:var(--ink); stroke-width:3; }
+.capdoor-way-lbl{
+  position:absolute; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; gap:2px;
+  pointer-events:none; font:600 var(--ts-note)/1.1 var(--font-body); white-space:nowrap;
+}
+.capdoor-mode[data-mode="note"] .capdoor-way-lbl{ left:50%; top:14.02%; }
+.capdoor-mode[data-mode="voice"] .capdoor-way-lbl{ left:81.16%; top:67.99%; }
+.capdoor-mode[data-mode="photo"] .capdoor-way-lbl{ left:18.84%; top:67.99%; }
+.capdoor-ico{ display:block; width:24px; height:24px; flex:none; }
+.capdoor-hub{
+  position:absolute; left:50%; top:50%; width:39.39%; height:39.39%; transform:translate(-50%, -50%); border-radius:50%;
+  background:var(--way); color:var(--on-gold); display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; font:600 var(--ts-body)/1.1 var(--font-body); pointer-events:none;
+}
+/* folded: one chip in the way's colour (its icon, its name, a small down arrow); a tap shows the circle again */
+.capdoor-waychip{
+  display:none; align-items:center; gap:8px; min-height:44px; margin:2px 0 12px; padding:0 14px 0 12px; border:0;
+  border-radius:999px; background:var(--way); color:var(--on-gold); font:600 var(--ts-body)/1 var(--font-body); cursor:pointer;
+}
+.capdoor-sheet.cap-folded .capdoor-waychip{ display:inline-flex; }
+.capdoor-waychip-in{ display:inline-flex; align-items:center; gap:6px; }
+.capdoor-waychip .chev{ font-size:11px; }
+.capdoor-waychip:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
 
-/* CD-2 — the hero field (one textarea, reused across note/voice/paste) */
+/* CD-2 — the hero field (one textarea, reused across note/voice/photo); its ring is the way's colour */
 .capdoor-field-wrap{
-  background:var(--sunk); border:1px solid var(--border); border-radius:var(--radius-md);
+  background:var(--sunk); border:1px solid var(--way); border-radius:var(--radius-md);
   padding:10px 12px; box-shadow:var(--card-hi);
   transition:box-shadow var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
 }
 .capdoor-field-wrap:focus-within{
-  border-color:var(--gold);
-  box-shadow:0 0 0 2px var(--gold-ink);
+  border-color:var(--way);
+  box-shadow:0 0 0 2px var(--way);
 }
 .capdoor-field{
   width:100%; border:none; background:transparent; outline:none; resize:none;
@@ -16488,6 +16515,18 @@ body.wc-focus .app-nav { opacity:.26; }
 .capdoor-chip-opt .dot{ width:8px; height:8px; border-radius:50%; flex:none; }
 .capdoor-chip-opt .sub{ color:var(--ink-3); font-size:11.5px; margin-left:auto; }
 .capdoor-chip-opt[aria-selected="true"]{ font-weight:600; }
+/* THE CAPTURE CIRCLE — the note kind is one chip beside the file-to chip; its small list is built as the file-to
+   chip's own (above), its three choices buttons, and it opens upward over the field */
+.capdoor-chips{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.capdoor-chips .capdoor-context{ margin-top:0; }
+.capdoor-chips .capdoor-chip{ min-height:44px; }
+.capdoor-kind{ position:relative; }
+.capdoor-kind .capdoor-chip-pop{ top:auto; bottom:calc(100% + 6px); min-width:180px; }
+.capdoor-kind.is-open .capdoor-chip-pop{ display:block; }
+.capdoor-kind .capdoor-chip-opt{ width:100%; min-height:44px; border:0; background:transparent; font-family:var(--font-body); text-align:left; }
+.capdoor-kind .capdoor-chip-opt[data-r="marginalia"] .dot{ background:var(--marginalia-color); }
+.capdoor-kind .capdoor-chip-opt[data-r="question"] .dot{ background:var(--question-color); }
+.capdoor-kind .capdoor-chip-opt[data-r="journal"] .dot{ background:var(--journal-color); }
 
 /* CD-5 — the caught-this-session strip */
 .capdoor-caught{ margin-top:14px; display:flex; flex-direction:column; gap:6px; max-height:150px; overflow-y:auto; }
@@ -16552,47 +16591,23 @@ body.wc-focus .app-nav { opacity:.26; }
 .capdoor-listen-state{ font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.14em; font-size:10.5px; color:var(--gold-deep); min-height:14px; }
 .capdoor-loss-note{ font-family:var(--font-mono); font-size:10.5px; color:var(--ink-3); text-align:center; max-width:36ch; margin:8px auto 0; line-height:1.5; }
 
-/* CD-6 — paste/import extras (mode: paste) */
-.capdoor-uploadrow{ display:none; gap:8px; margin:0 0 10px; flex-wrap:wrap; }
-.cap-mode-paste .capdoor-uploadrow{ display:flex; }
+/* CD-6 — the pill buttons (photo mode's Take a photo and Add an image) */
 .capdoor-pill{
   font-family:var(--font-body); font-size:13px; color:var(--ink); cursor:pointer;
   background:var(--surface-2); border:1px solid var(--line-2); border-radius:999px; padding:8px 14px;
 }
 .capdoor-pill:hover{ border-color:var(--gold); }
 
-/* scan seat (present-but-labeled; book-scan/OCR not built — SCAN owns it, §7). CD-6
-   retired the photo seat: photo mode is now LIVE (rules below). */
-.capdoor-seat-card{ display:none; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:30px 16px; border:1.5px dashed var(--border); border-radius:var(--radius-lg); color:var(--ink-3); margin-top:6px; }
-.cap-mode-scan .capdoor-seat-card.for-scan{ display:flex; }
-.capdoor-seat-card .ico{ width:32px; height:32px; opacity:.55; }
-.capdoor-seat-card .lbl{ font-family:var(--font-body); font-size:13.5px; color:var(--ink-2); }
-.capdoor-seat-card .sub{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:.02em; color:var(--ink-3); }
-.cap-mode-scan  .capdoor-seg, .cap-mode-scan  .capdoor-context, .cap-mode-scan  .capdoor-field-wrap{ display:none; }
 /* CD-6: photo mode is LIVE (migrated from the retired notebook writeline). It keeps the
    field + register + context (a note WITH a photo) and adds attach pills + a preview
-   strip. Camera/OCR + book-scan stay SCAN's socket (the .for-scan seat, above). */
+   strip. (THE CAPTURE CIRCLE, v3.353: Scan a book left Capture; it is reached from the Shelf.) */
 .capdoor-photo{ display:none; margin-top:2px; }
 .cap-mode-photo .capdoor-photo{ display:block; }
 .capdoor-photo-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
 .capdoor-photo-shots{ display:flex; flex-direction:column; gap:12px; }
 
-/* footer — CD-4 talk-it-through seat (inert socket) + commit hint + commit */
+/* footer — commit hint + commit (THE CAPTURE CIRCLE, v3.353: the Talk it through seat is gone) */
 .capdoor-foot{ flex:none; display:flex; align-items:center; gap:8px; padding:12px 16px 14px; border-top:1px solid var(--border); margin-top:4px; }
-.capdoor-seat-btn{
-  flex:none; width:32px; height:32px; border-radius:999px; border:1px dashed var(--line-2);
-  background:transparent; color:var(--ink-3); cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
-  position:relative;
-}
-.capdoor-seat-btn:hover{ color:var(--teal); border-color:var(--teal); }
-.capdoor-seat-btn svg{ width:15px; height:15px; }
-.capdoor-seat-tip{
-  position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
-  background:var(--br-deep); color:var(--text-on-dark); font-family:var(--font-body); font-size:11.5px;
-  padding:7px 10px; border-radius:8px; white-space:nowrap; box-shadow:var(--shadow-1);
-  opacity:0; pointer-events:none; transition:opacity var(--dur-fast) var(--ease-standard);
-}
-.capdoor-seat-btn.show-tip .capdoor-seat-tip{ opacity:1; }
 .capdoor-hint{ flex:1 1 auto; font-family:var(--font-mono); font-size:10.5px; color:var(--ink-3); display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
 .capdoor-hint kbd{ font-family:var(--font-mono); font-size:9.5px; border:1px solid var(--line-2); border-radius:4px; padding:1px 5px; color:var(--ink-4); background:var(--surface-2); }
 .capdoor-commit{
@@ -17424,8 +17439,8 @@ body.yumi-quiet #yumi-bloom{ display:none !important; }
 .list-gate-retry{ align-self:flex-start; min-height:44px; padding:0; border:none; background:transparent; cursor:pointer; font-family:var(--font-body); font-size:15px; font-weight:500; color:var(--gold-ink); text-decoration:underline; text-underline-offset:3px; }
 .list-gate-retry:disabled{ cursor:default; opacity:.6; }
 .list-gate-retry:focus-visible{ outline:2px solid var(--gold-ink); outline-offset:2px; }
-/* L3.2b (F-L3.2-a): the capture door and the Talk seat stand down while the gate card is up. */
-body.l3-gated .cap-create-door, body.l3-gated .capdoor-seat-btn{ display:none !important; }
+/* L3.2b (F-L3.2-a): the capture door stands down while the gate card is up (the Talk seat left at v3.353). */
+body.l3-gated .cap-create-door{ display:none !important; }
 
 /* L3.2 (l) Yumi's never-silent card (Day Three .retry): her line failed her own check; Try again. */
 .yumi-retry{ display:flex; flex-direction:column; gap:8px; margin:10px 0; padding:10px 12px; border:1px dashed var(--line-page-2); border-radius:var(--radius-lg); font-family:var(--font-body); font-size:14px; }
@@ -17807,6 +17822,23 @@ body.l3-gated .cap-create-door, body.l3-gated .capdoor-seat-btn{ display:none !i
   body:not(.l3-gated):not(.tabbar-off) .intro-panel-wrap{ bottom:var(--tabbar-h); padding-bottom:14px; }
 }
 /* === L4b-1 hotfix — end === */
+
+/* THE CAPTURE CIRCLE (v3.353) — the sheet's height. With the circle shown, and on a phone with Voice or Photo chosen
+   (folded, so the mic or the photo buttons have the room), it may stand as tall as the screen, less a gap at the top;
+   on a short phone (568 px) the circle draws at 208 px. Folded to Note (typing) it keeps the height above. A keyboard
+   lift still caps it (--cap-room). */
+@media (min-width:760px){
+  .capdoor-sheet:not(.cap-folded){ max-height:min(700px, calc(100vh - 110px)); }
+}
+@media (max-width:759px){
+  .capdoor-sheet:not(.cap-folded), .capdoor-sheet.cap-expanded{
+    max-height:min(calc(100vh - 16px), var(--cap-room, 100vh));
+    max-height:min(calc(100dvh - max(16px, env(safe-area-inset-top, 0px) + 8px)), var(--cap-room, 100dvh));
+  }
+}
+@media (max-width:759px) and (max-height:640px){
+  .capdoor-dial{ --dial:208px; margin-top:2px; margin-bottom:10px; }
+}
 
 /* === L4b-2a OPEN LENS — begin (docs/checkpoints/l4b-2a.md) ===
    The page #lens/<id> (ruling r90, drawn in "Praxis Open Lens 4"). Every rule is scoped under .lx.ol, so

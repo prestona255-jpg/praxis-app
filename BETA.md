@@ -32,7 +32,7 @@ getting a row here.
 
 - Arcs, sub-theories, values, the commons, reader and walk pages (23 Nov). Their
   routes land on one #next page.
-- File import, lane L2 (23 Nov). A photo and a spoken note stay.
+- File import, lane L2 (23 Nov). A photo and a spoken note stay. Capture's Upload a file returns with L2 (3 Dec).
 - Galaxy lens colours and the "choose the hand" cards (29 Oct).
 
 ## Ready means all four
@@ -70,7 +70,8 @@ the demo page last. Every row finishes before the first invite.
 | B2 | rooms | The Shelf head (ruled 27 Nov 2026, kit frame 1; rulings R1-R6 of 28 Nov): "Shelf" at 34 px, three dots and a gold plus as 44 px round buttons, one search field always open with a "Find <words> in all books" row, the grouping as the phone's own menu; on a phone no app bar over the Shelf and the status strip the Shelf's colour; from 760 the app bar as before | small | pushed 0d4d0de as praxis-v3.348; its Checks run (#12) went red on GitHub's machine, which has reduced motion on (after Done the focus did not reach the plus); fixed by the B2 focus fix as praxis-v3.349 (docs/checkpoints/b2-focus-fix.md) |
 | B3 | rooms | Book details and Remove (ruled 27 Nov 2026, kit frames 6 to 8; rulings of 30 Nov): the status a pill by the title, one Details row and its card, Remove asks first; the touch kit's card and small pop-up begun, Find a book's sheet moved onto the card | small | built 30 Nov on b6e53b9 as praxis-v3.350 (docs/checkpoints/b3-book-details.md); rig b3 262 of 262, r2 144, b2 183, r3 32; phone check owed |
 | FA | rooms | Fix round A (ruled 2 Dec 2026, v3.351): the book page's head on the page colour (#39), Find a book's sheet closes by a pull down (#31, ruling D11 lifted for it), the Remove ask's six sentences (#38), the kit card and pop-up hold the keyboard (#35), no tap through a card or pop-up on its way out (#36), the Manage sheet's and planet panel's close buttons take the focus with reduced motion on (#27) | small | on main as 3294b31, live as praxis-v3.351 (a ruled one-time hand landing); Checks runs #21 and #22 green |
-| FB | rooms | Fix round B (ruled 3 Dec 2026, v3.352): Find a book and the Shelf's search. Small words (and, or, of, the, a) no longer empty the results (#1); a translation of a book on the shelf reads On your shelf (#2, rulings F1, F2); the author boost needs whole words (#3, F3); a book found by its author is not renamed to an English edition title that holds its own (#9, ruled 3 Dec: Live and let die), and translations still show their English titles as before; the Find row only when a tap would search, and it reads the words it sends (#13, #14); a Shelf redraw keeps the field's cursor (#15); the sheet holds Tab and Escape closes it, the focus back to what opened it (#44, F4) | small | built 3 Dec on 2fa61e6 as praxis-v3.352 (docs/checkpoints/fix-b-find-a-book.md), committed on build/fix-b |
+| FB | rooms | Fix round B (ruled 3 Dec 2026, v3.352): Find a book and the Shelf's search. Small words (and, or, of, the, a) no longer empty the results (#1); a translation of a book on the shelf reads On your shelf (#2, rulings F1, F2); the author boost needs whole words (#3, F3); a book found by its author is not renamed to an English edition title that holds its own (#9, ruled 3 Dec: Live and let die), and translations still show their English titles as before; the Find row only when a tap would search, and it reads the words it sends (#13, #14); a Shelf redraw keeps the field's cursor (#15); the sheet holds Tab and Escape closes it, the focus back to what opened it (#44, F4) | small | built 3 Dec on 2fa61e6 as praxis-v3.352 (docs/checkpoints/fix-b-find-a-book.md); pushed 5af246b, branch run #25 green (46 of 46), live as praxis-v3.352 |
+| CC | rooms | The Capture circle (build plan row 24.0; ruled 3 Dec 2026): one sheet, a circle of three ways (Note, Voice, Photo), each in its own colour; it folds to one chip while you type, and at once for Voice and Photo; the kit's top (the grabber, "Catch a thought", Done), its pull down, Tab and Escape; the note kind one chip. Out of Capture: Scan a book and Find a book (both still on the Shelf), Paste/Import with Upload a file (returns with L2), Talk it through | small | built 3 Dec on 5af246b as praxis-v3.353 (docs/checkpoints/capture-circle.md), committed on build/capture-circle |
 | R4 | rooms | Notebook and a note (L4b-3c); Undo for a deleted note (BR-13) | small | patch to be cut fresh |
 | R5 | rooms | You, Settings, Your data, What Yumi sees, About (L4b-3e, two builds); the lasting not-synced line and the Export words (BR-30) | small | patch to be cut fresh |
 | F2 | features | Deeper Yumi, her complexity and character (ruled in 23 Nov; built after the rooms (re-ruled 25 Nov); D2 still lands before any invite) | sized at its pre-flight | in design, its own chat |
@@ -124,8 +125,7 @@ Ruled 2026-11-24: a data build is handed to Claude Code as a short brief (the ho
 
 - FX-1 is not complete (build 1a, v3.340, closed BR-01 and BR-02; D1a, v3.341, closes BR-03 and the merge's artifact site; BR-04 and BR-29 remain, D1c and D1b).
 - Ready-means item 4 is not yet true (23 Nov).
-- Sign-in is a Google popup only. That is fine on the web and will not work inside
-  the iPhone shell (L7b, after the beta).
+- Sign-in is a Google popup only. That is fine on the web and will not work inside the iPhone shell (L7b, after the beta).
 - Old links and the rulebook still name praxis-reading.netlify.app, which school
   networks block. Invites and documents use praxisreader.com only.
 - The Google Books lookup has a daily quota; read it in the Google Cloud console.
