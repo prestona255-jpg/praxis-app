@@ -416,7 +416,7 @@ function tabbarTabFor(parts) {
   if (p0 === 'books') { return 'shelf'; }
   if ((p0 === 'book' || p0 === 'artifact') && p1) { return 'shelf'; }
   if (p0 === 'profile' || p0 === 'account' || p0 === 'yumi-sees' || p0 === 'about') { return 'you'; }
-  if (p0 === 'scan' || p0 === 'arcs' || p0 === 'diag' || p0 === 'deleted' || p0 === 'commons') { return null; }
+  if (p0 === 'scan' || p0 === 'arcs' || p0 === 'diag' || p0 === 'deepread' || p0 === 'deleted' || p0 === 'commons') { return null; }
   if ((p0 === 'arc' || p0 === 'subtheory' || p0 === 'value' || p0 === 'reader' || p0 === 'walk') && p1) { return null; }
   return 'notebook';   // #notebook, #note/<id>, and every hash that renders the Notebook
 }
@@ -903,6 +903,12 @@ function renderRoute() {
   // the notebook catch-all.
   if (parts[0] === 'diag') {
     renderShelfDiagnostic();
+    return;
+  }
+  // Y1a: #deepread -- the hidden deep-read timing page (js/deep-read.js). No room
+  // links here; like #diag it changes nothing and saves nothing.
+  if (parts[0] === 'deepread' && typeof renderDeepReadPage === 'function') {
+    renderDeepReadPage();
     return;
   }
   // About page (#about): a static orientation surface. Symmetric pointer clear

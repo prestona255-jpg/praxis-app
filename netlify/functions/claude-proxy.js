@@ -9,6 +9,8 @@
 // Count-before-forward; concurrent overshoot bounded by the uid's own
 // concurrency (documented in ceiling.js). Fail CLOSED, never open.
 var ceiling = require('./lib/ceiling.js');
+// Y1a: the deep read's long-step path (Opus 5.5 for named accounts only).
+var deepRead = require('./lib/deep-read.js');
 
 // --- F-PX1 per-request cost bounds (Stage 1) --------------------------------
 // claude-proxy is otherwise a verbatim relay onto the billable Anthropic key,
@@ -73,6 +75,13 @@ exports.handler = async function(event) {
       body: JSON.stringify({ error: 'unauthorized' })
     };
   }
+
+  // Y1a: a deep read takes its own door (./lib/deep-read.js), BEFORE the ceiling
+  // below, so an unlisted account is refused uncounted and a pickup is never
+  // counted; a deep-read start counts once, inside that door. An unmarked
+  // request returns null there and continues exactly as before.
+  var deep = await deepRead.handle(event, Date.now());
+  if (deep) { return deep; }
 
   // P1 Item 1: the per-uid ceiling -- identity + count, before body parse and
   // before the upstream call. A non-null return is the 401/429/503 answer.

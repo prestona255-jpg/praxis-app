@@ -9,7 +9,7 @@
 // in APP_SHELL (same-origin), no longer loaded from third-party CDNs.
 // =====================================================================
 
-var CACHE_VERSION = 'praxis-v3.353';
+var CACHE_VERSION = 'praxis-v3.354';
 
 var APP_SHELL = [
   '/',
@@ -43,6 +43,7 @@ var APP_SHELL = [
   '/js/arc-constellation.js',
   '/js/integrations.js',
   '/js/yumi-brain.js',
+  '/js/deep-read.js',   // Y1a: the deep read (dark; the hidden #deepread page)
   '/js/arcs.js',
   '/js/voice-input.js',
   '/js/yumi-ui.js',

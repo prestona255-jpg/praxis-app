@@ -177,8 +177,9 @@ regardless.) Frontmatter census 2026-09-01 — `fix-red-team` · `praxis-recon` 
 - localStorage only via the `ls(key, default)` / `sv(key, value)` wrappers.
 
 ## File load order
-state → tradition-forms-arc → arc-constellation → integrations → yumi-brain → arcs → voice-input → yumi-ui → spotlight → writing-canvas → views → import-capture → app
-(tradition-forms-arc loads before arc-constellation, which depends on it; both load before views.)
+state → tradition-forms-arc → arc-constellation → integrations → yumi-brain → deep-read → arcs → voice-input → yumi-ui → spotlight → writing-canvas → views → import-capture → app
+(tradition-forms-arc loads before arc-constellation, which depends on it; both load before views. deep-read (Y1a,
+4 Dec 2026) loads after yumi-brain, whose aiProxyRequest it uses, and before views, whose router calls it.)
 
 ## Environment & deploy
 - Node is blocked on the Windows machine — never run `npm` or `node`. The standard parse harness is `tools/parse-check` (cscript JScript, ES3, `new Function()`; run `cscript //nologo //E:jscript tools/parse-check <file.js>`): it neutralizes reserved-word method names (`.catch`/`.delete`/`.finally`) so promise-using files DO parse; ES5+ *syntax* (arrow, `const`, `let`, backtick) still fails — correct, since Praxis is ES3-only. It checks syntax, not runtime, so still live-verify integrations.js, yumi-brain.js, and sw.js on the deploy as a backstop.
