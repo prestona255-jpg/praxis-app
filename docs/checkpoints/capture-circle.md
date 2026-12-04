@@ -171,3 +171,29 @@ The script is `cc-shots.ps1` in the session scratchpad (untracked).
 - **After the fix**, this machine ran every harness, the self checks and the parse check: `CHECKS (only ...): 36 of 36
   passed, 0 failed`, with r2-test at 116 of 116. No app file changed, so there is no version step: the build stays
   praxis-v3.353.
+
+## Push record, second push (3 Dec 2026; uncommitted, rides with the next build)
+
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/capture-circle`, unedited. It pushed 8d5be34 (the test fix on
+  e38e602) at 16:10. Branch run **#28** (id 47214619610) completed success with `CHECKS: 47 of 47 passed, 0 failed`
+  (commit 8d5be34, praxis-v3.353, sw.js LF). Main then moved 5af246b -> 8d5be34, a fast-forward, never forced:
+  `PROMOTE: DONE -- main is 8d5be34... (run #28 green)`. `git ls-remote` shows main = build/capture-circle = 8d5be34.
+- **The live site** is not readable from this machine: `curl https://praxis-reading.netlify.app/sw.js` gives http 000,
+  exit 56. Preston's phone check discharges it:
+  1. Open praxisreader.com, hard-refresh, and accept "new version ready - Reload" if it shows. The service worker
+     reads **praxis-v3.353**.
+  2. Tap the Capture tab. The circle shows with Note lit and no keyboard. Note is at the top, Voice lower right, Photo
+     lower left, and the title "Catch a thought" and Done are on top. The whole circle is on screen with the keyboard
+     down.
+  3. Tap Voice. The sheet folds to the Voice chip, no keyboard comes up, and the mic is whole on screen. Tap the
+     chip, then tap Photo: Take a photo and Add an image are whole on screen.
+  4. Tap the chip, tap Note, then tap the field. The circle folds to the Note chip, the keyboard comes up, and the
+     field and File it sit above the keyboard. Tap the chip: the keyboard drops and the circle comes back.
+  5. With the keyboard down, pull the sheet down by the grabber: it closes. With the keyboard up, the pull does
+     nothing, and Done closes it.
+  6. On a book, tap Add a note. It opens straight into typing, with the file-to chip naming the book.
+  7. Tap Marginalia, choose Question, write a line and tap File it. The note is in the Notebook as a question.
+  8. Turn on Reduce Motion in iPhone Settings and repeat steps 2 and 4. There is no animation and the focus behaves
+     the same.
+  9. **Pass:** every step as written. The felt pass on the circle's look (390 and 1360) is Preston's.
+- `docs/checkpoints/fix-b-find-a-book.md`'s push record rode in e38e602, as ruled.
