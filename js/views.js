@@ -2805,6 +2805,9 @@ function r2Save(ctx, item, ed, status) {
   // B1: an edition picked is saved under that edition's own title, when it has one
   spec = { title: (ed && ed.title) ? ed.title : item.title, author: item.author || '', isbn: ed ? (ed.isbn || '') : (item.isbn || ''),
            coverUrl: cov, coverCandidates: ed ? (cov ? [cov] : []) : r2Covers(item), status: status || 'will-read' };
+  // Y2a (ruling C): the row the reader picked is the book; its own description first (a Google Books row's text, an
+  // Open Library row's work), then the lookup (integrations.js descKeepPicked / descOnAdd, through scanCommitBook)
+  spec.descHand = item.workKey ? { workKey: item.workKey } : (item.description ? { text: item.description } : null);
   if (!spec.coverUrl && spec.coverCandidates.length) { spec.coverUrl = spec.coverCandidates[0]; }
   // never added twice: under the title it is saved as, the row's title, or the work's own (B1)
   var ownId = r2Owned(uid, ed ? { title: spec.title, author: spec.author, isbn: spec.isbn, origTitle: item.title, _alt: item.origTitle || '', enTitle: item.enTitle || '' } : item);
@@ -9192,6 +9195,7 @@ function openShelfEditor(prefillIsbn) {
         if (parts[0] === 'books') {
           renderShelf();
         }
+        if (typeof descOnAdd === 'function') { descOnAdd(user.uid, id, null); }   // Y2a: after the backfill, one lookup, queued
       });
     } else if (titleTrimmed.length > 0) {
       // 3.10e: mirror of the ISBN background-fetch above, but on the
@@ -9230,6 +9234,7 @@ function openShelfEditor(prefillIsbn) {
         if (parts[0] === 'books') {
           renderShelf();
         }
+        if (typeof descOnAdd === 'function') { descOnAdd(user.uid, id, null); }   // Y2a: after the backfill, one lookup, queued
       });
     }
   });
@@ -9641,6 +9646,8 @@ function processBulkLines(raw) {
         if (parts[0] === 'books') {
           renderShelf();
         }
+        // Y2a (condition 6): after the author and ISBN backfill, the description lookup joins the engine's queue
+        if (typeof descOnAdd === 'function') { descOnAdd(user.uid, item.bookId, null); }
         processNext();
       });
       return;
@@ -9671,6 +9678,7 @@ function processBulkLines(raw) {
       if (parts[0] === 'books') {
         renderShelf();
       }
+      if (typeof descOnAdd === 'function') { descOnAdd(user.uid, item.bookId, null); }   // Y2a (condition 6)
       processNext();
     });
   }
@@ -12631,7 +12639,8 @@ function scanShowVerdict(result, isbn) {
     scanCurrentVerdict = { kind: 'add', spec: {
       title: title, author: author, isbn: (book.isbn || isbn || ''), coverUrl: book.coverUrl || null,
       coverCandidates: (book.coverCandidates && book.coverCandidates.length > 0) ? book.coverCandidates : (book.coverUrl ? [book.coverUrl] : []),
-      status: 'will-read'
+      status: 'will-read',
+      descHand: book.description ? { text: book.description } : null   // Y2a (ruling C): the match the reader confirms
     } };
   }
   scanShow(scanEl('scan-verdict'));
@@ -12757,12 +12766,16 @@ function scanCommitBook(spec, cb, out) {
   };
   ensureBookFields(state.books[id]);                 // 5.6 schema chokepoint (classification rides it)
   state.userBooks[user.uid].bookIds.push(id);
+  // Y2a: the picked record's own description rides the first save (integrations.js descKeepPicked: plain, 600, room)
+  var descKept = (typeof descKeepPicked === 'function') ? descKeepPicked(user.uid, state.books[id], spec.descHand) : false;
   markBookPending(user.uid, id);                      // P0: protect until Firestore-confirmed
   markBooksDirty();
   saveState();
   if (!spec.coverUrl && spec.isbn && typeof fetchAndApplyCover === 'function') {
     fetchAndApplyCover(id, spec.isbn, function () { /* soft; no re-render from the scan surface */ });
   }
+  // Y2a: no description kept -> one lookup, queued; the add never waits on it
+  if (!descKept && typeof descOnAdd === 'function') { descOnAdd(user.uid, id, spec.descHand); }
   // R-FIRSTSHELF (3b): the library has grown by scan — arm the one-time lens
   // offer (shown on the Shelf at >=5 books, R5). Stored-once: never re-arms once
   // the reader has used or dismissed it. Resettable via the ls key (see report).
@@ -12842,7 +12855,8 @@ function scanWireIsbnDoor(inputId, btnId, statusId) {
       // R-FIRSTSHELF-DUPES (2a): the ISBN door is a scan-commit site, so it inherits
       // the EXACT fold. Say so rather than claiming an add that did not happen.
       var dout = {};
-      var id = scanCommitBook({ title: b.title || '', author: b.author || '', isbn: b.isbn || raw, coverUrl: b.coverUrl || null, coverCandidates: bCands, status: 'will-read' }, null, dout);
+      var id = scanCommitBook({ title: b.title || '', author: b.author || '', isbn: b.isbn || raw, coverUrl: b.coverUrl || null, coverCandidates: bCands, status: 'will-read',
+                                descHand: b.description ? { text: b.description } : null }, null, dout);   // Y2a (ruling C)
       var dLabel = b.title || ('ISBN ' + raw);
       if (st) { st.textContent = id ? (dout.folded ? (dLabel + ' · already on your shelf') : ('Added ' + dLabel + ' · on your shelf')) : 'Sign in to add.'; }
       inp.value = '';
@@ -13523,7 +13537,10 @@ function scanShelve() {
     // would make the batch Undo delete a pre-existing record. `out.created` is the
     // only admissible test — a truthy id is not one.
     var sout = {};
-    var id = scanCommitBook({ title: it.title, author: it.author, isbn: isbn, coverUrl: it.cover, coverCandidates: itCands, status: 'will-read' }, null, sout);
+    // Y2a (ruling C; a known limit carried to B4b): the confirmed match's description rides with its ISBN
+    var itDesc = (it.resolved && it.resolved.book && it.resolved.book.description) ? it.resolved.book.description : '';
+    var id = scanCommitBook({ title: it.title, author: it.author, isbn: isbn, coverUrl: it.cover, coverCandidates: itCands, status: 'will-read',
+                              descHand: itDesc ? { text: itDesc } : null }, null, sout);
     if (id && sout.created) { createdIds.push(id); }
     else if (id && sout.folded) { foldedN = foldedN + 1; }
   }

@@ -329,6 +329,7 @@ var Intros = (function () {
     if (typeof markBookPending === 'function') { markBookPending(uid, id); }
     if (typeof markBooksDirty === 'function') { markBooksDirty(); }
     if (typeof saveState === 'function') { saveState(); }
+    if (typeof descOnAdd === 'function') { descOnAdd(uid, id, null); }   // Y2a: queued; a title alone is "can't be matched" (F4)
     return id;
   }
   /* Note — the real captureNote. Panel is closed here, so maybeDrawOut ->

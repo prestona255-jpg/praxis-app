@@ -4001,6 +4001,377 @@ function resolveBatch(queries, callback) {
 }
 
 // =====================================================================
+// Y2a BOOK DESCRIPTIONS (v3.356; docs/checkpoints/y2a-book-descriptions.md; Preston's rulings of 6 Dec 2026). A
+// book's description is part of its own saved data. One engine does both jobs: the one-time fill started from the
+// "Book descriptions" block on #deepread (deep-read.js), and the lookup after an add (views.js scanCommitBook,
+// processBulkLines, openShelfEditor; intros.js doShelve). One book at a time, a pause between books; the books
+// written are saved through markBooksDirty + saveState after every 10 and when the run ends.
+//   * Only Google Books (the existing proxy) and Open Library are asked, and only with a book's title, author and ISBN.
+//   * A description is written only into a blank one, never over one that is there. No other field changes except
+//     descFrom ('google' | 'openlibrary' | 'none' = looked up, none found) and descAt (the ms of that lookup).
+//   * 'none' only when the catalogues ANSWERED and held no matching description. A ceiling (Google 429 or 403, Open
+//     Library 429), a failure (network, the per-book deadline, any other status, a reply that is not JSON) stops the
+//     run and marks nothing; a Google 400 or 413 (that one query refused) skips that book unmarked and goes on.
+//   * A book with neither an author nor an ISBN is not looked up and not marked: "can't be matched" (F4).
+//   * The room guard: before any request, the shelf's one cloud document is measured by D1a's own meter (d1aSend,
+//     which keeps d1aDocBytes.books); with less than one description's room under 650 KB, no request is made and the
+//     run stops "no room". An add is never blocked or delayed by it: its book is saved as today, unmarked.
+//   * Plain text: tags stripped, entities decoded, then cut to 600 at the last sentence end inside 600 (one in its
+//     second half: an early "Dr." or "A novel." would keep a stub), else at a word and an ellipsis.
+//   * The match rule (every LOOKUP): an ISBN match; or the first author's surname AND the folded main title (before
+//     the first ":", a leading the/a/an dropped) agree, and when BOTH sides have a subtitle they share a real word
+//     (DESC_STOP). A record the reader PICKED or a scan match they confirmed is the same book by construction: its
+//     own description is kept without that test (ruling C), and only a book's fallback lookup is tested.
+// =====================================================================
+var DESC_MAX = 600;            // F3
+var DESC_MIN = 40;             // shorter is catalogue filler ("No description available"): nothing is saved
+var DESC_BATCH = 10;           // F1: saved after every 10 books written
+var DESC_GAP_MS = 250;         // the pause between books
+var DESC_WAIT_MS = 60000;      // one book's deadline, all its requests included (Google Books has no timeout of its own)
+var DESC_OL_MS = 8000;         // one Open Library request's limit
+var DESC_ROOM = 665600;        // 650 KB: no request once the shelf's document has less than DESC_NEED below it
+var DESC_NEED = 1900;          // the most one description (600 characters, 3 bytes each) and its two marks can add
+// A subtitle's "real words": its folded words of three or more letters or digits, except these.
+var DESC_STOP = ' and the for with from into onto upon its his her hers their our your this that these those are was were not but nor yet via per vol volume volumes book books part parts ';
+var descEng = { q: [], busy: false, timer: null, gen: 0, cur: null, stopAsked: false, fill: false,
+                done: 0, found: 0, none: 0, skipped: 0, cant: 0, unsaved: 0, stop: '', status: 0, by: '', onChange: null };
+
+function descBlank(s) { return typeof s !== 'string' || s.replace(/^\s+|\s+$/g, '') === ''; }
+function descTagless(t) { return t.replace(/<\/?[a-z!][^>]*>/gi, ' '); }
+// Plain text: tags out, the entities decoded (then any tag they spelled out again), white space collapsed.
+function descPlain(s) {
+  var t = (typeof s === 'string') ? descTagless(s) : '';
+  t = t.replace(/&#([0-9]+);/g, function (m, d) { var n = parseInt(d, 10); return (n > 31 && n < 65536 && (n < 55296 || n > 57343)) ? String.fromCharCode(n) : ' '; });
+  t = t.replace(/&#x([0-9a-f]+);/gi, function (m, h) { var n = parseInt(h, 16); return (n > 31 && n < 65536 && (n < 55296 || n > 57343)) ? String.fromCharCode(n) : ' '; });
+  t = t.replace(/&([a-z]+);/gi, function (m, n) { var c = DESC_ENT[n.toLowerCase()]; return c ? String.fromCharCode(c) : m; });
+  t = t.replace(/&nbsp;/gi, ' ').replace(/&quot;/gi, '"').replace(/&apos;/gi, '\'').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
+  return descTagless(t).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+// The named entities a catalogue text carries most (beyond the five decoded above), as character codes.
+var DESC_ENT = { mdash: 8212, ndash: 8211, hellip: 8230, lsquo: 8216, rsquo: 8217, ldquo: 8220, rdquo: 8221, laquo: 171, raquo: 187,
+                 copy: 169, reg: 174, trade: 8482, middot: 183, bull: 8226, eacute: 233, egrave: 232, ecirc: 234, aacute: 225, agrave: 224,
+                 iacute: 237, oacute: 243, uacute: 250, ntilde: 241, ccedil: 231, auml: 228, ouml: 246, uuml: 252, szlig: 223 };
+// F3: 600 at most; the last sentence end inside 600 (. ! or ?, any closing quote or bracket, then a space or the end)
+// when it falls in the second half (red-team F1: an early one kept a permanent stub), else the last whole word and "...".
+function descCut(t) {
+  var re = new RegExp('[.!?][\'")\\]' + String.fromCharCode(8217, 8221) + ']*(?=\\s|$)', 'g'), m, end = -1, sp;
+  if (t.length <= DESC_MAX) { return t; }
+  while ((m = re.exec(t)) !== null) {
+    if (m.index + m[0].length > DESC_MAX) { break; }
+    end = m.index + m[0].length;
+  }
+  // only a sentence end in the second half: an early one ("Dr.", "A novel.") would keep a stub and lose the rest
+  if (end >= DESC_MAX / 2) { return t.substring(0, end); }
+  sp = t.lastIndexOf(' ', DESC_MAX - 1);
+  return ((sp > 0) ? t.substring(0, sp) : t.substring(0, DESC_MAX - 1)).replace(/\s+$/, '') + String.fromCharCode(8230);
+}
+// What is saved, or '' (nothing worth saving).
+function descText(s) { var t = descPlain(s); return (t.length < DESC_MIN) ? '' : descCut(t); }
+
+function descIsbn(raw) { return (typeof isbnKey13 === 'function') ? isbnKey13(raw) : ''; }            // views.js
+function descSurname(a) { return (typeof identitySurnameKey === 'function') ? identitySurnameKey(a) : ''; }   // views.js
+function descFold(s) {
+  var t = (typeof s === 'string') ? s.replace(/&/g, ' and ') : '';
+  return (typeof r1Fold === 'function') ? r1Fold(t) : resolverNormalize(t);
+}
+// A title's main part (before the first ":", folded, a leading article dropped) and its subtitle (folded).
+function descSplit(title, subtitle) {
+  var t = (typeof title === 'string') ? title : '', i = t.indexOf(':'), sub = (typeof subtitle === 'string') ? subtitle : '';
+  if (i !== -1) { sub = t.substring(i + 1) + ' ' + sub; t = t.substring(0, i); }
+  return { main: descFold(t).replace(/^(the|a|an) /, ''), sub: descFold(sub) };
+}
+function descRealWords(folded) {
+  var w = folded ? folded.split(' ') : [], out = {}, i;
+  for (i = 0; i < w.length; i++) { if (w[i].length >= 3 && DESC_STOP.indexOf(' ' + w[i] + ' ') === -1) { out['w:' + w[i]] = true; } }
+  return out;
+}
+// The match rule. rec = { title, subtitle, authors: [names], isbns: [codes] }.
+function descMatches(book, rec) {
+  var bi = descIsbn(book.isbn), bs = descSurname(book.author), same = false, i, bt, rt, wb, wr, k;
+  if (!rec) { return false; }
+  if (bi) { for (i = 0; i < rec.isbns.length; i++) { if (descIsbn(rec.isbns[i]) === bi) { return true; } } }
+  if (!bs || (typeof candidateIsPeriodical === 'function' && candidateIsPeriodical((rec.title || '') + ' ' + (rec.subtitle || '')))) { return false; }
+  for (i = 0; i < rec.authors.length; i++) { if (descSurname(rec.authors[i]) === bs) { same = true; } }
+  if (!same) { return false; }
+  bt = descSplit(book.title, '');
+  rt = descSplit(rec.title, rec.subtitle);
+  if (!bt.main || bt.main !== rt.main) { return false; }
+  if (bt.sub && rt.sub) {   // both have a subtitle: they must share a real word
+    wb = descRealWords(bt.sub);
+    wr = descRealWords(rt.sub);
+    for (k in wb) { if (wb.hasOwnProperty(k) && wr.hasOwnProperty(k)) { return true; } }
+    return false;
+  }
+  return true;
+}
+// F4: a book the rule could ever match.
+function descAskable(b) { return !!(descIsbn(b.isbn) || (descSurname(b.author) && descSplit(b.title, '').main)); }
+
+// One Open Library GET with a status and a limit. cb(data, err): a 404 is an answer with nothing in it (null, null).
+function descOlGet(url, cb) {
+  var done = false, timer = window.setTimeout(function () { fin(null, { kind: 'timeout', status: 0 }); }, DESC_OL_MS);
+  function fin(d, e) { if (done) { return; } done = true; window.clearTimeout(timer); cb(d, e); }
+  try {
+    fetch(url).then(function (res) {
+      if (res.status === 404) { fin(null, null); return; }
+      if (!res.ok) { fin(null, { kind: 'http', status: res.status }); return; }
+      res.json().then(function (d) { fin(d, null); }, function () { fin(null, { kind: 'parse', status: res.status }); });
+    }, function () { fin(null, { kind: 'network', status: 0 }); });
+  } catch (e) { fin(null, { kind: 'network', status: 0 }); }
+}
+// An Open Library work's own description: a string or { type, value }.
+function descOlText(d) {
+  var v = d ? d.description : null;
+  if (v && typeof v === 'object' && typeof v.value === 'string') { v = v.value; }
+  return descText(v);
+}
+function descGbRec(item) {
+  var vi = (item && item.volumeInfo) ? item.volumeInfo : {}, ids = [], i, x;
+  x = (vi.industryIdentifiers instanceof Array) ? vi.industryIdentifiers : [];
+  for (i = 0; i < x.length; i++) { if (x[i] && x[i].identifier) { ids.push('' + x[i].identifier); } }
+  return { title: vi.title || '', subtitle: vi.subtitle || '', authors: (vi.authors instanceof Array) ? vi.authors : [], isbns: ids, text: vi.description };
+}
+
+// One book's lookup. cb once: {kind:'found', text, from} | {kind:'none'} | {kind:'skip', status, by} |
+// {kind:'stop', why:'ceiling'|'failure', status, by}. hand.workKey: the Open Library work the reader picked, asked first.
+// Order: that work; Google Books by ISBN; Google Books by title and author; Open Library by ISBN, then by title and
+// author (up to three matching works). Each step sends only the ISBN, or the title and the author.
+function descAsk(book, hand, cb, alive) {
+  var raw = ('' + (book.isbn || '')).toUpperCase().replace(/[^0-9X]/g, ''), isbn = descIsbn(raw),
+      main = ('' + (book.title || '')).split(':')[0].replace(/^\s+|\s+$/g, ''), author = ('' + (book.author || '')).replace(/^\s+|\s+$/g, ''),
+      byName = !!(descSurname(author) && main), steps = [], tried = {}, works = 0,
+      fields = '&fields=key,title,subtitle,author_name,isbn&limit=5';
+  if (hand && typeof hand.workKey === 'string' && /^\/works\/OL[0-9]+W$/.test(hand.workKey)) { steps.push({ k: 'work', key: hand.workKey }); }
+  if (isbn) { steps.push({ k: 'gb', q: 'isbn:' + raw }); }
+  if (byName) { steps.push({ k: 'gb', q: 'intitle:' + main.substring(0, 150) + '+inauthor:' + author.substring(0, 100) }); }
+  if (isbn) { steps.push({ k: 'ols', url: 'https://openlibrary.org/search.json?q=' + encodeURIComponent('isbn:' + raw) + fields }); }
+  if (byName) { steps.push({ k: 'ols', url: 'https://openlibrary.org/search.json?title=' + encodeURIComponent(main) + '&author=' + encodeURIComponent(author) + fields }); }
+  function stopFor(by, err) {
+    var st = (err && err.status) || 0;
+    if (err && err.kind === 'http' && (st === 429 || (st === 403 && by === 'Google Books'))) { return { kind: 'stop', why: 'ceiling', status: st, by: by }; }
+    return { kind: 'stop', why: 'failure', status: st, by: by };
+  }
+  function work(key, then) {
+    if (alive && !alive()) { return; }   // the engine gave up on this book (its deadline): ask nothing more
+    tried[key] = true;
+    works = works + 1;
+    descOlGet('https://openlibrary.org' + key + '.json', function (d, err) {
+      var t;
+      if (err) { cb(stopFor('Open Library', err)); return; }
+      t = descOlText(d);
+      if (t) { cb({ kind: 'found', text: t, from: 'openlibrary' }); return; }
+      then();
+    });
+  }
+  function run(i) {
+    var s = steps[i];
+    if (alive && !alive()) { return; }
+    if (!s) { cb({ kind: 'none' }); return; }   // every catalogue answered; none held a matching description
+    if (s.k === 'work') { work(s.key, function () { run(i + 1); }); return; }
+    if (s.k === 'gb') {
+      googleBooksSearch(s.q, function (items, err) {
+        var j, rec, t;
+        if (err) {
+          if (err.kind === 'http' && (err.status === 400 || err.status === 413)) { cb({ kind: 'skip', status: err.status, by: 'Google Books' }); return; }
+          cb(stopFor('Google Books', err));
+          return;
+        }
+        for (j = 0; items && j < items.length; j++) {
+          rec = descGbRec(items[j]);
+          if (descMatches(book, rec)) { t = descText(rec.text); if (t) { cb({ kind: 'found', text: t, from: 'google' }); return; } }
+        }
+        run(i + 1);
+      });
+      return;
+    }
+    descOlGet(s.url, function (d, err) {
+      var docs = (d && d.docs instanceof Array) ? d.docs : [], keys = [], j, dc;
+      if (err) { cb(stopFor('Open Library', err)); return; }
+      for (j = 0; j < docs.length; j++) {
+        dc = docs[j];
+        if (!dc || typeof dc.key !== 'string' || !/^\/works\/OL[0-9]+W$/.test(dc.key) || tried[dc.key]) { continue; }
+        if (descMatches(book, { title: dc.title || '', subtitle: dc.subtitle || '', authors: (dc.author_name instanceof Array) ? dc.author_name : [],
+                                isbns: (dc.isbn instanceof Array) ? dc.isbn : [] })) { keys.push(dc.key); tried[dc.key] = true; }
+      }
+      function each(n) {
+        if (n >= keys.length || works >= 3) { run(i + 1); return; }
+        work(keys[n], function () { each(n + 1); });
+      }
+      each(0);
+    });
+  }
+  run(0);
+}
+
+function descNotify() { if (typeof descEng.onChange === 'function') { try { descEng.onChange(); } catch (e) { /* the page's own trouble */ } } }
+function descSignedUid() { var u = (typeof getCurrentUser === 'function') ? getCurrentUser() : null; return (u && u.uid) ? u.uid : ''; }
+function descOnShelf(uid, id) {
+  var ub = (state.userBooks && state.userBooks[uid]) ? state.userBooks[uid] : null, i;
+  if (!ub || !(ub.bookIds instanceof Array)) { return false; }
+  for (i = 0; i < ub.bookIds.length; i++) { if (ub.bookIds[i] === id) { return true; } }
+  return false;
+}
+// The record a job may write, re-read NOW (a merge can replace the object while a lookup is out): the signed-in
+// reader's own, on their shelf, its description still blank and never looked up.
+function descTarget(job) {
+  var b;
+  if (!job || job.uid !== descSignedUid() || !descOnShelf(job.uid, job.id)) { return null; }
+  b = state.books ? state.books[job.id] : null;
+  if (!b || typeof b !== 'object' || !descBlank(b.description) || (typeof b.descFrom === 'string' && b.descFrom !== '')) { return null; }
+  return b;
+}
+// The shelf's document by D1a's own meter (d1aSend measures the document saveState would send: d1aDocBytes.books).
+// -1 when it cannot be measured, which counts as no room.
+function descDocBytes(uid) {
+  if (typeof d1aSend !== 'function' || typeof buildUserBookDoc !== 'function') { return -1; }
+  try { d1aSend('books', uid, buildUserBookDoc(uid)); } catch (e) { return -1; }
+  return (typeof d1aDocBytes.books === 'number') ? d1aDocBytes.books : -1;
+}
+function descRoom(uid) { var n = descDocBytes(uid); return { ok: n >= 0 && n + DESC_NEED <= DESC_ROOM, bytes: n }; }
+function descFlush() { if (descEng.unsaved > 0) { descEng.unsaved = 0; markBooksDirty(); saveState(); } }
+function descKick(ms) {
+  if (descEng.timer || descEng.busy) { return; }
+  descEng.timer = window.setTimeout(function () { descEng.timer = null; descPump(); }, ms || 0);
+}
+// The run ends: nothing more is asked, what was written is saved, the stop is kept for the page.
+function descEnd(stop, res) {
+  descEng.q = [];
+  descEng.stopAsked = false;
+  descEng.fill = false;
+  descEng.stop = stop;
+  descEng.status = (res && typeof res.status === 'number') ? res.status : 0;
+  descEng.by = (res && res.by) ? res.by : '';
+  descFlush();
+  descNotify();
+}
+function descPump() {
+  var job, b, room, gen, timer;
+  if (descEng.busy) { return; }
+  if (descEng.stopAsked) { descEnd('asked', null); return; }
+  job = descEng.q.shift();
+  if (!job) {
+    descFlush();
+    if (descEng.fill) { descEng.fill = false; descEng.stop = 'done'; }
+    descNotify();
+    return;
+  }
+  b = descTarget(job);
+  if (!b) { descKick(0); return; }
+  if (!descAskable(b)) { descEng.cant = descEng.cant + 1; descKick(0); return; }   // F4: not asked, not marked
+  room = descRoom(job.uid);
+  if (!room.ok) { descEnd('room', { status: room.bytes, by: '' }); return; }         // no request with no room
+  job.t = b.title || ''; job.a = b.author || ''; job.i = b.isbn || '';
+  descEng.busy = true;
+  descEng.cur = job;
+  descEng.gen = descEng.gen + 1;
+  gen = descEng.gen;
+  timer = window.setTimeout(function () {
+    if (gen !== descEng.gen) { return; }
+    descEng.gen = descEng.gen + 1;   // the late answer, if it ever comes, is dropped
+    descAfter(job, { kind: 'stop', why: 'failure', status: 0, by: 'the ' + (DESC_WAIT_MS / 1000) + ' s limit for one book' });
+  }, DESC_WAIT_MS);
+  descAsk({ title: job.t, author: job.a, isbn: job.i }, job.hand, function (res) {
+    if (gen !== descEng.gen) { return; }
+    descEng.gen = descEng.gen + 1;
+    window.clearTimeout(timer);
+    descAfter(job, res);
+  }, function () { return gen === descEng.gen; });
+}
+function descAfter(job, res) {
+  var b;
+  descEng.busy = false;
+  descEng.cur = null;
+  if (!res || res.kind === 'stop') { descEnd(res ? res.why : 'failure', res); return; }   // nothing marked for this book
+  if (res.kind === 'skip') { descEng.skipped = descEng.skipped + 1; descNotify(); descKick(DESC_GAP_MS); return; }
+  b = descTarget(job);
+  // written only to the same record it was asked for: still blank, never looked up, the same title, author and ISBN
+  if (b && (b.title || '') === job.t && (b.author || '') === job.a && (b.isbn || '') === job.i) {
+    if (res.kind === 'found') { b.description = res.text; b.descFrom = res.from; descEng.found = descEng.found + 1; }
+    else { b.descFrom = 'none'; descEng.none = descEng.none + 1; }
+    b.descAt = new Date().getTime();
+    descEng.done = descEng.done + 1;
+    descEng.unsaved = descEng.unsaved + 1;
+    if (descEng.unsaved >= DESC_BATCH) { descFlush(); }
+  }
+  descNotify();
+  descKick(DESC_GAP_MS);
+}
+function descEnqueue(uid, id, hand) {
+  var i;
+  if (!uid || !id) { return false; }
+  if (descEng.cur && descEng.cur.uid === uid && descEng.cur.id === id) { return false; }
+  for (i = 0; i < descEng.q.length; i++) { if (descEng.q[i].uid === uid && descEng.q[i].id === id) { return false; } }
+  descEng.q.push({ uid: uid, id: id, hand: hand || null });
+  descKick(0);
+  return true;
+}
+
+// THE ADD PATHS' DOORS. Neither throws, neither waits: the book is already saved, and a failed lookup leaves it as
+// today, unmarked, for the fill. hand = the record the reader picked or confirmed: { text } (its own description, from
+// Google Books) or { workKey } (an Open Library work).
+// descKeepPicked: called by scanCommitBook BEFORE its first save, on the record it just made. Keeps the picked record's
+// own description (made plain, cut to 600) when there is room. true when it kept one (then no lookup is queued).
+function descKeepPicked(uid, b, hand) {
+  var t;
+  try {
+    if (!b || !hand || typeof hand.text !== 'string' || !descBlank(b.description)) { return false; }
+    t = descText(hand.text);
+    if (!t || !descRoom(uid).ok) { return false; }
+    b.description = t;
+    b.descFrom = 'google';
+    b.descAt = new Date().getTime();
+    return true;
+  } catch (e) { return false; }
+}
+// descOnAdd: the lookup after an add, through the engine's own queue and batching (condition 6).
+function descOnAdd(uid, id, hand) {
+  try { return descEnqueue(uid, id, (hand && hand.workKey) ? { workKey: hand.workKey } : null); } catch (e) { return false; }
+}
+
+// THE FILL (#deepread). The counts, for the signed-in reader's shelf, each book once.
+function descCounts(uid) {
+  var c = { books: 0, has: 0, none: 0, cant: 0, todo: 0 }, ub = (uid && state.userBooks) ? state.userBooks[uid] : null,
+      ids = (ub && ub.bookIds instanceof Array) ? ub.bookIds : [], seen = {}, i, b;
+  for (i = 0; i < ids.length; i++) {
+    if (typeof ids[i] !== 'string' || seen['b:' + ids[i]]) { continue; }
+    seen['b:' + ids[i]] = true;
+    b = state.books ? state.books[ids[i]] : null;
+    if (!b || typeof b !== 'object') { continue; }
+    c.books = c.books + 1;
+    if (!descBlank(b.description)) { c.has = c.has + 1; }
+    else if (typeof b.descFrom === 'string' && b.descFrom !== '') { c.none = c.none + 1; }
+    else if (!descAskable(b)) { c.cant = c.cant + 1; }
+    else { c.todo = c.todo + 1; }
+  }
+  return c;
+}
+// Start (or carry on) the fill: every book not yet looked up, in shelf order. { ok, n } or { ok:false, why }.
+function descFillStart() {
+  var uid = descSignedUid(), ub, ids, i, n = 0, b, seen = {};
+  if (!uid) { return { ok: false, why: 'Sign in first.' }; }
+  if (!booksLoaded) { return { ok: false, why: 'Your shelf is still loading. Try again in a moment.' }; }
+  if (descEng.fill) { return { ok: false, why: 'Already looking up.' }; }
+  descEng.done = 0; descEng.found = 0; descEng.none = 0; descEng.skipped = 0; descEng.cant = 0;
+  descEng.stop = ''; descEng.status = 0; descEng.by = ''; descEng.stopAsked = false;
+  ub = state.userBooks ? state.userBooks[uid] : null;
+  ids = (ub && ub.bookIds instanceof Array) ? ub.bookIds : [];
+  for (i = 0; i < ids.length; i++) {
+    if (typeof ids[i] !== 'string' || seen['b:' + ids[i]]) { continue; }
+    seen['b:' + ids[i]] = true;
+    b = state.books ? state.books[ids[i]] : null;
+    if (b && typeof b === 'object' && descBlank(b.description) && !(typeof b.descFrom === 'string' && b.descFrom !== '') && descAskable(b)) {
+      if (descEnqueue(uid, ids[i], null)) { n = n + 1; }
+    }
+  }
+  descEng.fill = n > 0;
+  if (!n) { descEng.stop = 'nothing'; }
+  descNotify();
+  return { ok: true, n: n };
+}
+// Stop: the book in hand finishes, what was written is saved, then it ends.
+function descFillStop() { if (descEng.fill || descEng.busy || descEng.q.length) { descEng.stopAsked = true; descKick(0); } }
+
+// =====================================================================
 // Alive Yumi -- voice-out (TTS playback). playLine(text, onStart, onEnd)
 // speaks a gate-PASSED line via the ElevenLabs proxy (x-praxis-key gated).
 // Per-utterance in-memory cache reuses an object URL on replay (no re-fetch,

@@ -607,3 +607,15 @@ Stage 0 4 Dec ~16:20–16:43 (≈23) · recon gate + rulings recorded ~16:44–1
 suites, failing-first and mutants 16:59–17:10 (≈11) · (stopped overnight) · 5 Dec: version, BETA, screenshots
 16:45–16:51 (≈6) · reviewer + red-team in parallel ≈4 · fixes + new proofs + re-runs 16:51–16:59 (≈8) · full checks
 from 17:00.
+
+## The push (6 Dec 2026) — recorded in the next build's commit (Y2a), as Y1a's was
+- "commit" (Preston): b8d524c on build/y1b-deep-read-engine, praxis-v3.355.
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/y1b-deep-read-engine`, unedited: branch run **#34**
+  (id 47664460470) green, every check run; main moved e8869b1 -> b8d524c, a fast-forward, never forced; main's own run
+  #35 (id 47667724384) skipped the Windows job ("Already green on this commit: run #34 ... ran every check and
+  passed"). Re-read 6 Dec from GitHub with `tools/promote.ps1 -Commit b8d524c -NoPush` (read-only, main untouched) and
+  `git ls-remote`: main = build/y1b-deep-read-engine = b8d524c. A green run carries no notes, so its CHECKS line is
+  not readable from here without signing in; the local full run on the same bytes read `CHECKS: 50 of 50 passed, 0
+  failed` (The proof, above).
+- Live check from this machine: the origin is unreachable (as for Y1a). Discharged by Preston on device: "After the
+  push (Preston)" above. His run of 6 Dec on his own shelf (144 books, 47 thin) is what ruled Y2a.

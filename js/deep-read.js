@@ -1,5 +1,8 @@
 // deep-read.js -- Y1a (4 Dec 2026) + Y1b: Yumi's deep read, DARK. Nothing here is
-// reachable from any room; nothing here saves anything, on the device or the cloud.
+// reachable from any room; the deep read saves nothing, on the device or the cloud.
+// Y2a (6 Dec 2026): the test page also carries the "Book descriptions" block, whose Look up
+// starts the description fill (integrations.js descFillStart), which DOES save, to the books
+// only; and the copied report now carries the "Will send" line.
 //
 // What this file holds:
 //   - the three instruction texts, character for character from
@@ -911,6 +914,7 @@ function deepReadResultText(run, err) {
       (err.why ? ' -- ' + err.why : ''));
   } else { L.push('Result: OK'); }
   if (!run || !g) { return L.join('\n'); }
+  L.push(deepReadSendLine(g));   // Y2a: what was sent, so two runs can be compared
   var thoughtText = {};
   for (i = 0; i < run.thoughts.length; i++) { for (j = 0; j < run.thoughts[i].length; j++) { thoughtText[run.thoughts[i][j].id] = run.thoughts[i][j].text; } }
   L.push('');
@@ -993,6 +997,61 @@ function deepReadSendLine(g) {
   return s;
 }
 
+// ---- Y2a: the "Book descriptions" block (ruling F1) --------------------------------------
+// Its own element and classes (deepread-desc-*), so nothing the y1 suites read changes. The fill is
+// integrations.js's engine (descFillStart / descFillStop / descEng): it keeps running if this page is
+// drawn again or left; the block reads its state each time it changes.
+function deepReadDescCounts(c) {
+  return 'Book descriptions: ' + c.books + (c.books === 1 ? ' book' : ' books') + ' · ' + c.has + ' with a description · ' +
+    c.none + ' looked up, none found · ' + c.todo + ' not yet looked up · ' + c.cant + ' can\'t be matched (no author and no ISBN).';
+}
+function deepReadDescRun() {
+  var E = descEng, s = E.done + ' looked up · ' + E.found + ' found · ' + E.none + ' none found' +
+    (E.skipped ? ' · ' + E.skipped + ' skipped (a query Google Books refused)' : '');
+  if (E.stop === 'done') { return 'Done: ' + s + '.'; }
+  if (E.stop === 'nothing') { return 'Nothing to look up.'; }
+  if (E.stop === 'asked') { return 'Stopped, as asked: ' + s + '. Look up carries on where it stopped.'; }
+  if (E.stop === 'ceiling') { return 'Stopped: the ceiling. ' + E.by + ' answered status ' + E.status + ' (its daily limit; a 403 can also be a refused key). ' +
+    s + '. Nothing was marked for the book in hand. Look up carries on where it stopped.'; }
+  if (E.stop === 'failure') { return 'Stopped: a failure at ' + E.by + (E.status ? ' (status ' + E.status + ')' : ' (no answer)') + '. ' +
+    s + '. Nothing was marked for the book in hand. Look up carries on where it stopped.'; }
+  if (E.stop === 'room') { return 'Stopped: no room. ' + (E.status >= 0 ? 'The shelf\'s cloud document is ' + E.status + ' bytes; ' : 'The shelf\'s cloud document could not be measured; ') +
+    'no description is looked up past ' + DESC_ROOM + ' bytes (650 KB). ' + s + '.'; }
+  if (E.fill || E.busy || E.q.length) { return 'Looking up: ' + s + ' · ' + (E.q.length + (E.busy ? 1 : 0)) + ' left.'; }
+  return 'Looks up a description for each book that has none, from Google Books and Open Library, sending only its title, author and ISBN. ' +
+    'What is found is saved to the shelf.';
+}
+function deepReadDescBlock(el) {
+  var box = el('div', 'deepread-desc');
+  var counts = el('p', 'book-review-sub deepread-desc-counts');
+  var run = el('p', 'book-review-sub deepread-desc-run');
+  run.setAttribute('role', 'status');
+  var acts = el('div', 'shelf-bulk-editor-actions');
+  var look = el('button', 'review-confirm deepread-desc-look', 'Look up descriptions'); look.type = 'button';
+  var stop = el('button', 'review-mark-all deepread-desc-stop', 'Stop'); stop.type = 'button';
+  function paint() {
+    var u = (typeof getCurrentUser === 'function') ? getCurrentUser() : null, going = !!(descEng.fill || descEng.busy || descEng.q.length);
+    if (!u) { counts.textContent = 'Book descriptions: sign in first.'; }
+    else if (!booksLoaded) { counts.textContent = 'Book descriptions: your shelf is still loading.'; }
+    else { counts.textContent = deepReadDescCounts(descCounts(u.uid)); }
+    run.textContent = deepReadDescRun();
+    look.disabled = going || !u;
+    stop.disabled = !going;
+  }
+  look.addEventListener('click', function () {
+    var r = descFillStart();
+    if (!r.ok) { run.textContent = r.why; return; }
+    paint();
+  });
+  stop.addEventListener('click', function () { descFillStop(); paint(); });
+  descEng.onChange = function () { if (document.body.contains(box)) { paint(); } };
+  acts.appendChild(look); acts.appendChild(stop);
+  box.appendChild(el('div', 'book-review-eyebrow', 'Book descriptions'));
+  box.appendChild(counts); box.appendChild(acts); box.appendChild(run);
+  paint();
+  return box;
+}
+
 function renderDeepReadPage() {
   var host = document.getElementById(APP_EL_ID);
   if (!host) { return; }
@@ -1004,7 +1063,8 @@ function renderDeepReadPage() {
   wrap.appendChild(el('div', 'book-review-eyebrow', 'Yumi · deep read · test'));
   wrap.appendChild(el('h1', 'book-review-title', 'Deep read'));
   wrap.appendChild(el('p', 'book-review-sub', 'Reads your whole shelf and the notes Yumi may see in three steps on Claude Opus 5.5, then shows the lenses she proposes. ' +
-    'About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books. Nothing is saved: no lens is offered, nothing is written.'));
+    'About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books. The deep read saves nothing: no lens is offered, nothing is written.'));
+  wrap.appendChild(deepReadDescBlock(el));   // Y2a
   for (i = 0; i < 3; i++) {
     (function (k) {
       var lab = el('label', 'book-review-sub deepread-q', DEEP_READ_QUESTIONS[k]);
