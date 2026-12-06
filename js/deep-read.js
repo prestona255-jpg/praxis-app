@@ -1,18 +1,21 @@
-// deep-read.js -- Y1a (4 Dec 2026): Yumi's deep read, DARK. Nothing here is
+// deep-read.js -- Y1a (4 Dec 2026) + Y1b: Yumi's deep read, DARK. Nothing here is
 // reachable from any room; nothing here saves anything, on the device or the cloud.
 //
-// What Y1a holds:
+// What this file holds:
 //   - the three instruction texts, character for character from
 //     tools/rig/fixtures/y1/y1-yumi-instructions.md (STEP 1 2,701 · STEP 2 2,386 ·
 //     STEP 3 5,560 characters; the rig suite y1a compares them);
-//   - deepReadSendStep: sends ONE step through the long-step path (claude-proxy ->
-//     a background function -> the reply held for pickup) and waits for the reply;
-//   - the hidden #deepread timing page: STEP 1 on a 220-book sample shelf built
-//     from the repo's fixture books (no reader data), with seconds, tokens, cost
-//     and the stop reason.
-// The engine (the gather, steps 2 and 3, the checks, the splitter) is Y1b.
-// Loads after yumi-brain.js (it uses aiProxyRequest) and before views.js (the
-// router calls renderDeepReadPage).
+//   - deepReadSendStep (Y1a): sends ONE request through the long-step path
+//     (claude-proxy -> a background function -> the reply held for pickup), waits
+//     for the reply (at most 6 minutes, Y1b) and confirms it has it (Y1b: only then
+//     does the server delete the held reply);
+//   - the engine (Y1b): deepReadGather (the shelf, the notes Yumi may see, the lens
+//     names, the values), deepReadSplit (the answers into thoughts), and deepReadRun
+//     (step 1 map, step 2 one request a group three at a time, step 3 lenses), with
+//     every reply checked in code; it saves nothing and never calls generateLens*;
+//   - the hidden #deepread test page (Y1b; it replaces Y1a's timing page).
+// Loads after yumi-brain.js (aiProxyRequest and today's lens eval helpers) and
+// before views.js (the router calls renderDeepReadPage).
 
 // ---- the three instruction texts (generated from the file; do not edit by hand) ----
 var DEEP_READ_STEP1 =
@@ -129,7 +132,7 @@ var DEEP_READ_STEP3 =
 var DEEP_READ_MODEL      = 'claude-opus-5-5';
 var DEEP_READ_MAX_BYTES  = 240000;              // the server's cap (deep-read-core.js); checked here first
 var DEEP_READ_POLL_MS    = 4000;
-var DEEP_READ_WAIT_MS    = 14 * 60 * 1000;      // the background function's 15 minutes, less a margin
+var DEEP_READ_WAIT_MS    = 6 * 60 * 1000;       // Y1b: the app gives up on a request after 6 minutes (was 14)
 var DEEP_READ_PROXY_PATH = '/.netlify/functions/claude-proxy';
 var DEEP_READ_PRICE_IN   = 4;                   // dollars per million tokens (Opus 5.5)
 var DEEP_READ_PRICE_OUT  = 20;
@@ -152,7 +155,7 @@ function deepReadUtf8Bytes(s) {
 }
 
 // A named error: err.code is the name; extra fields (usage, text, stop, ms, status,
-// bytes) ride on it so a cut-off reply still reports what it cost.
+// bytes, step, why) ride on it so a cut-off reply still reports what it cost.
 function deepReadError(code, extra) {
   var e = new Error('deep read: ' + code), k;
   e.code = code;
@@ -160,16 +163,16 @@ function deepReadError(code, extra) {
   return e;
 }
 
-// THE ONE FUNCTION: send one step and wait for Yumi's reply.
+// THE ONE FUNCTION: send one request and wait for Yumi's reply.
 //   step = { system, user, maxTokens, effort }
 //   opts = { onStatus(word), pollMs, waitMs } (all optional)
-// Resolves { text, stop, usage: { input, output, cacheRead, cacheWrite }, ms, serverMs }.
+// Resolves { text, stop, usage: { input, output, cacheRead, cacheWrite }, ms, serverMs, confirmed }.
 // Rejects with a named error, never an empty result: deep_read_too_large (before
 // any network), consent_required / sign_in_required (aiProxyRequest, before any
 // network), deep_read_not_listed / deep_read_unconfigured / daily_limit / ... (the
 // server's own codes), deep_read_cut_off (stop max_tokens), deep_read_refusal,
-// deep_read_empty, deep_read_timeout, deep_read_network, and the background
-// function's named failures (deep_read_upstream_*, deep_read_stream_broken).
+// deep_read_empty, deep_read_timeout (6 minutes), deep_read_network, and the
+// background function's named failures (deep_read_upstream_*, deep_read_stream_broken).
 function deepReadSendStep(step, opts) {
   var o = opts || {};
   var s = step || {};
@@ -201,14 +204,47 @@ function deepReadSendStep(step, opts) {
   });
 }
 
-// Pick the reply up: ask every pollMs until it is done or failed. A pickup is
-// never counted against the daily limit (the server answers it before the count).
+// Y1b: tell the server the app has the reply, so it deletes it. Resolves true or
+// false, never rejects: a lost confirm never fails a step (the 15-minute rule and
+// the scheduled sweep remove the held reply then). A confirm that hangs is given up
+// after DEEP_READ_CONFIRM_MS (red-team N6), so it can never hold a step past its limit.
+var DEEP_READ_CONFIRM_MS = 20000;
+function deepReadConfirm(url, job) {
+  return new Promise(function (resolve) {
+    var done = false;
+    function end(v) { if (!done) { done = true; resolve(v); } }
+    setTimeout(function () { end(false); }, DEEP_READ_CONFIRM_MS);
+    aiProxyRequest(url, { praxis_deep_read: { op: 'confirm', job: job } }).then(function (r) {
+      end(!!(r && r.ok));
+    }, function () { end(false); });
+  });
+}
+
+// Pick the reply up: ask every pollMs until it is done or failed, then confirm it.
+// A pickup or a confirm is never counted against the daily limit (the server answers
+// both before the count).
 function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
   return new Promise(function (resolve, reject) {
     var misses = 0;
     function later() {
       if (new Date().getTime() - t0 > waitMs) { reject(deepReadError('deep_read_timeout', { ms: new Date().getTime() - t0 })); return; }
       setTimeout(ask, pollMs);
+    }
+    function settle(j) {
+      var u = j.usage || {};
+      var res = { text: (typeof j.reply === 'string') ? j.reply : '', stop: (typeof j.stop === 'string') ? j.stop : '',
+                  usage: { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0 },
+                  ms: new Date().getTime() - t0, serverMs: j.ms || 0, confirmed: false };
+      deepReadConfirm(url, job).then(function (ok) {
+        res.confirmed = ok;
+        if (j.status === 'error') { reject(deepReadError((typeof j.code === 'string' && j.code) ? j.code : 'deep_read_failed', res)); return; }
+        if (res.stop === 'max_tokens') { reject(deepReadError('deep_read_cut_off', res)); return; }
+        if (res.stop === 'refusal') { reject(deepReadError('deep_read_refusal', res)); return; }
+        if (res.stop !== 'end_turn' && res.stop !== 'stop_sequence') { reject(deepReadError('deep_read_stopped', res)); return; }
+        if (res.text.replace(/^\s+|\s+$/g, '') === '') { reject(deepReadError('deep_read_empty', res)); return; }
+        say('done');
+        resolve(res);
+      });
     }
     function ask() {
       aiProxyRequest(url, { praxis_deep_read: { op: 'pickup', job: job } }).then(function (r) {
@@ -227,18 +263,8 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
         }
         misses = 0;
         if (j.status === 'queued' || j.status === 'running') { say(j.status); later(); return; }
-        var u = j.usage || {};
-        var res = { text: (typeof j.reply === 'string') ? j.reply : '', stop: (typeof j.stop === 'string') ? j.stop : '',
-                    usage: { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0 },
-                    ms: new Date().getTime() - t0, serverMs: j.ms || 0 };
-        if (j.status === 'error') { reject(deepReadError((typeof j.code === 'string' && j.code) ? j.code : 'deep_read_failed', res)); return; }
-        if (j.status !== 'done') { reject(deepReadError('deep_read_failed', res)); return; }
-        if (res.stop === 'max_tokens') { reject(deepReadError('deep_read_cut_off', res)); return; }
-        if (res.stop === 'refusal') { reject(deepReadError('deep_read_refusal', res)); return; }
-        if (res.stop !== 'end_turn' && res.stop !== 'stop_sequence') { reject(deepReadError('deep_read_stopped', res)); return; }
-        if (res.text.replace(/^\s+|\s+$/g, '') === '') { reject(deepReadError('deep_read_empty', res)); return; }
-        say('done');
-        resolve(res);
+        if (j.status === 'done' || j.status === 'error') { settle(j); return; }
+        reject(deepReadError('deep_read_failed', { ms: new Date().getTime() - t0 }));
       }, function (err) {
         if (err && (err.code === 'consent_required' || err.code === 'sign_in_required')) { reject(err); return; }
         misses = misses + 1;                      // a dropped connection: try again; three in a row ends it
@@ -250,100 +276,695 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
   });
 }
 
-// What a step's tokens cost, in dollars, at $4 in / $20 out per million.
+// What a request's tokens cost, in dollars, at $4 in / $20 out per million.
 function deepReadCost(usage) {
   var u = usage || {};
   var inTok = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
   return { input: inTok * DEEP_READ_PRICE_IN / 1000000, output: (u.output || 0) * DEEP_READ_PRICE_OUT / 1000000 };
 }
 
-// ---- the 220-book sample shelf (no reader data) --------------------------------
-// The distinct books in the repo's fixtures (tools/rig/scenarios/r2.js and
-// tools/r2-test catalogue fixtures, plus the rig's shelf books), cycled to 220
-// entries; statuses, dates, "moved me" and note counts are made up by rule. The
-// fixtures hold no descriptions, so none is sent: Y1a measures a shelf with no
-// descriptions (a smaller input than a real shelf). Title|Author|Category.
-var DEEP_READ_SAMPLE_BOOKS = [
-  'Pedagogy of the Oppressed|Paulo Freire|Education',
-  'Pedagogy of Hope|Paulo Freire|Education',
-  'Pedagogy of Freedom|Paulo Freire|Education',
-  'Pedagogy of the Heart|Paulo Freire|Education',
-  'Education for Critical Consciousness|Paulo Freire|Education',
-  'We Make the Road by Walking|Myles Horton, Paulo Freire|Education',
-  'Teaching to Transgress|bell hooks|Education',
-  'Teaching Community|bell hooks|Education',
-  'Teaching Critical Thinking|bell hooks|Education',
-  'All About Love|bell hooks|Essays & Criticism',
-  'Bone Black|bell hooks|Essays & Criticism',
-  'Feminism Is for Everybody|bell hooks|Essays & Criticism',
-  'The Will to Change|bell hooks|Essays & Criticism',
-  'Where We Stand|bell hooks|Essays & Criticism',
-  'The Wretched of the Earth|Frantz Fanon|Theory & Philosophy',
-  'Discipline and Punish|Michel Foucault|Theory & Philosophy',
-  'Power/Knowledge|Michel Foucault|Theory & Philosophy',
-  'The Human Condition|Hannah Arendt|Theory & Philosophy',
-  'The Origins of Totalitarianism|Hannah Arendt|Theory & Philosophy',
-  'The Art of Loving|Erich Fromm|Theory & Philosophy',
-  'The Undercommons|Stefano Harney, Fred Moten|Theory & Philosophy',
-  'Empire of AI|Karen Hao|Technology & Society',
-  'Rendezvous with Rama|Arthur C. Clarke|Fiction',
-  'Beloved|Toni Morrison|Fiction',
-  'Of Mice and Men|John Steinbeck|Fiction',
-  'The Overstory|Richard Powers|Fiction',
-  'All Quiet on the Western Front|Erich Maria Remarque|Fiction'
+// ---- the engine: what is gathered (Y1b) --------------------------------------------
+var DEEP_READ_DESC_MAX = 400;                   // ruled: tags stripped, whitespace collapsed, 400 on a word boundary
+var DEEP_READ_MIN_BOOKS = 5;                    // under five books no call is made
+var DEEP_READ_QUESTIONS = [
+  'Before we look at your shelf: what are you hoping to find when you open a book?',
+  'What is one thing you believe that the people around you find hard to accept?',
+  'Tell me about yourself. What you care about, what you do, anything you want me to know.'
 ];
-var DEEP_READ_SAMPLE_SIZE = 220;
 
+function deepReadIsArray(a) { return Object.prototype.toString.call(a) === '[object Array]'; }
+function deepReadTrim(s) { return (typeof s === 'string') ? s.replace(/^\s+|\s+$/g, '') : ''; }
 function deepReadPad2(n) { return (n < 10) ? ('0' + n) : ('' + n); }
 
-// The STEP 1 user message for the sample shelf. Y1a's own provisional layout (the
-// engine's real message is Y1b's): one numbered line a book, then the lens names.
-function deepReadSampleStep1Message() {
-  var lines = [], i, p, st, day, d, moved, notes;
-  var statuses = [ 'read', 'reading', 'will read' ];
-  for (i = 0; i < DEEP_READ_SAMPLE_SIZE; i++) {
-    p = DEEP_READ_SAMPLE_BOOKS[i % DEEP_READ_SAMPLE_BOOKS.length].split('|');
-    st = statuses[i % 3];
-    d = new Date(Date.UTC(2023, 0, 1) + i * 3 * 86400000);
-    day = d.getUTCFullYear() + '-' + deepReadPad2(d.getUTCMonth() + 1) + '-' + deepReadPad2(d.getUTCDate());
-    moved = (i % 9 === 0) ? 'yes' : 'no';
-    notes = i % 4;
-    lines.push((i + 1) + '. "' + p[0] + '" by ' + p[1] + ' [' + p[2] + '] | no description | status: ' + st +
-               ' | added: ' + day + ' | moved me: ' + moved + ' | notes: ' + notes);
+// One line of text: tags stripped, every run of whitespace one space, trimmed; cut
+// at max characters on a word boundary with an ellipsis when cut (max 0 = no cut).
+function deepReadClean(s, max) {
+  var t = (typeof s === 'string') ? s : '';
+  t = t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  if (max && t.length > max) {
+    var cut = t.substring(0, max + 1), sp = cut.lastIndexOf(' ');
+    cut = (sp > 0) ? cut.substring(0, sp) : t.substring(0, max);
+    t = cut.replace(/\s+$/, '') + String.fromCharCode(8230);
   }
-  return 'Here is the reader\'s whole shelf, numbered.\n\n' + lines.join('\n') +
-    '\n\nLenses they keep: none.\nLenses they have set aside or turned down: none.\n';
+  return t;
 }
 
-// ---- the #deepread timing page ---------------------------------------------------
-// Hidden: no room links here. Built like #diag (the same classes, no new design).
-// Everything from the reply is set as text, never as HTML.
-var deepReadRun = { busy: false };
+function deepReadDay(ms) {
+  if (typeof ms !== 'number' || !(ms > 0)) { return 'unknown'; }
+  var d = new Date(ms);
+  return d.getUTCFullYear() + '-' + deepReadPad2(d.getUTCMonth() + 1) + '-' + deepReadPad2(d.getUTCDate());
+}
 
+// The date a book was added: the book record's date, else the timestamp in its id
+// (mergeRecordAge, views.js -- the one rule; it is loaded by the time anything runs).
+function deepReadAddedMs(id) {
+  return (typeof mergeRecordAge === 'function') ? mergeRecordAge(id) : 0;
+}
+
+// THE GATHER. Reads state only; calls nothing that writes (no getProfile, no
+// lensOffersDoc, no ensure* helper -- recon gate B3/item 6). Returns
+//   books:  [{ n, id, title, author, category, desc, status, day, moved, notes }] in shelf order
+//   notes:  [{ id:'n1', entryId, text, books:[n] }]  every note Yumi may see that sits on a shelf book
+//   left:   { privateN, journal, noBook, blank, switchOff } notes NOT sent, counted only
+//   names:  { kept, later, declined, open } lens names;  against: today's sameLens set;  values
+function deepReadGather(uid) {
+  var g = { uid: uid, books: [], byId: {}, notes: [], noteById: {}, withDesc: 0, missing: 0, repeated: 0,
+            commonDay: '', commonDayN: 0, readsAlong: true,
+            left: { privateN: 0, journal: 0, noBook: 0, blank: 0, switchOff: 0 },
+            names: { kept: [], later: [], declined: [], open: [] }, against: [], values: [] };
+  var ub = (uid && state.userBooks && state.userBooks[uid]) ? state.userBooks[uid] : null;
+  var ids = (ub && deepReadIsArray(ub.bookIds)) ? ub.bookIds : [];
+  var i, id, b, bk, days = {}, k, e, j, ent = [], nums, seen, n, prof, t, o, offers;
+  for (i = 0; i < ids.length; i++) {
+    id = ids[i];
+    if (typeof id !== 'string' || id === '') { g.missing++; continue; }
+    if (g.byId.hasOwnProperty('b:' + id)) { g.repeated++; continue; }
+    b = state.books ? state.books[id] : null;
+    if (!b || typeof b !== 'object') { g.missing++; continue; }
+    bk = { n: g.books.length + 1, id: id, title: deepReadClean(b.title, 0) || '(no title)',
+           author: deepReadClean(b.author, 0), category: (typeof lensBookCategory === 'function') ? lensBookCategory(b) : '',
+           desc: deepReadClean(b.description, DEEP_READ_DESC_MAX),
+           status: normalizeStatus(b.status).replace('-', ' '), day: deepReadDay(deepReadAddedMs(id)),
+           moved: b.movedMe === true, notes: 0 };
+    if (bk.desc !== '') { g.withDesc++; }
+    days['d' + bk.day] = (days['d' + bk.day] || 0) + 1;
+    g.byId['b:' + id] = bk;
+    g.books.push(bk);
+  }
+  for (k in days) {
+    if (days.hasOwnProperty(k) && days[k] > g.commonDayN) { g.commonDayN = days[k]; g.commonDay = k.substring(1); }
+  }
+  prof = (uid && state.users && state.users[uid]) ? state.users[uid].profile : null;
+  g.readsAlong = !(prof && prof.yumiReadsAlong === false);
+  // The notes: the five-part rule (Stage 0 section c, ruled). Parts 1 (the one yes)
+  // is also enforced inside aiProxyRequest; 2-5 here. Journal before private, so a
+  // private Journal entry is counted as Journal.
+  if (state.notebookEntries) {
+    for (k in state.notebookEntries) {
+      if (!state.notebookEntries.hasOwnProperty(k)) { continue; }
+      e = state.notebookEntries[k];
+      if (e && typeof e === 'object' && e.userId === uid) { ent.push(e); }
+    }
+  }
+  ent.sort(function (a, c) {
+    var x = (typeof a.createdAt === 'number') ? a.createdAt : 0, y = (typeof c.createdAt === 'number') ? c.createdAt : 0;
+    if (x !== y) { return x - y; }
+    return (String(a.id) < String(c.id)) ? -1 : ((String(a.id) > String(c.id)) ? 1 : 0);
+  });
+  for (i = 0; i < ent.length; i++) {
+    e = ent[i];
+    if (e.register === 'journal') { g.left.journal++; continue; }
+    if (e.isPrivate === true) { g.left.privateN++; continue; }
+    if (typeof e.body !== 'string' || deepReadTrim(e.body) === '') { g.left.blank++; continue; }
+    if (!g.readsAlong) { g.left.switchOff++; continue; }
+    nums = []; seen = {};
+    if (deepReadIsArray(e.bookIds)) {
+      for (j = 0; j < e.bookIds.length; j++) {
+        bk = g.byId.hasOwnProperty('b:' + e.bookIds[j]) ? g.byId['b:' + e.bookIds[j]] : null;
+        if (bk && !seen.hasOwnProperty('n' + bk.n)) { seen['n' + bk.n] = true; nums.push(bk.n); }
+      }
+    }
+    if (!nums.length) { g.left.noBook++; continue; }
+    n = { id: 'n' + (g.notes.length + 1), entryId: e.id, text: e.body, books: nums };
+    for (j = 0; j < nums.length; j++) { g.books[nums[j] - 1].notes++; }
+    g.notes.push(n);
+    g.noteById[n.id] = n;
+  }
+  // Lens names: kept (userThemes of this reader), then every offer by its state --
+  // later = set aside, declined = turned down, anything else open (as
+  // ensureLensOfferFields defaults it). The against list is today's lensAgainstList set.
+  if (state.userThemes) {
+    for (k in state.userThemes) {
+      if (!state.userThemes.hasOwnProperty(k)) { continue; }
+      t = state.userThemes[k];
+      if (!t || t.userId !== uid) { continue; }
+      if (typeof t.name === 'string' && deepReadTrim(t.name) !== '') { g.names.kept.push(t.name); }
+      g.against.push({ name: t.name, bookIds: deepReadIsArray(t.bookIds) ? t.bookIds : [], kind: 'kept' });
+    }
+  }
+  offers = (uid && state.userLensOffers && state.userLensOffers[uid] && state.userLensOffers[uid].offers) ? state.userLensOffers[uid].offers : null;
+  if (offers && typeof offers === 'object') {
+    for (k in offers) {
+      if (!offers.hasOwnProperty(k)) { continue; }
+      o = offers[k];
+      if (!o || typeof o !== 'object') { continue; }
+      var kind = (o.state === 'later' || o.state === 'declined') ? o.state : 'open';
+      if (typeof o.name === 'string' && deepReadTrim(o.name) !== '') { g.names[kind].push(o.name); }
+      g.against.push({ name: o.name, bookIds: deepReadIsArray(o.bookIds) ? o.bookIds : [], kind: kind });
+    }
+  }
+  var vals = (prof && typeof valueNamesFromArr === 'function') ? valueNamesFromArr(prof.values) : [];
+  for (i = 0; i < vals.length; i++) { if (deepReadTrim(vals[i]) !== '') { g.values.push(vals[i]); } }
+  return g;
+}
+
+// THE SPLITTER (Stage 0 section h): an answer splits at every line break, and after
+// a run of . ! ? (with any closing quote or bracket) followed by whitespace, unless
+// the word before is a known abbreviation or a single letter. Every thought is the
+// exact slice of what was typed, outer whitespace left off; a slice with no letter
+// or digit is dropped. Nothing is corrected or joined.
+var DEEP_READ_ABBR = { 'e.g': 1, 'i.e': 1, 'etc': 1, 'vs': 1, 'mr': 1, 'mrs': 1, 'ms': 1, 'dr': 1, 'st': 1, 'no': 1 };
+function deepReadIsLetter(c) { return c.toLowerCase() !== c.toUpperCase(); }
+function deepReadHasWord(s) {
+  var i, c;
+  for (i = 0; i < s.length; i++) { c = s.charAt(i); if (deepReadIsLetter(c) || (c >= '0' && c <= '9')) { return true; } }
+  return false;
+}
+function deepReadSplit(text, q) {
+  var s = (typeof text === 'string') ? text : '';
+  var cuts = [], i = 0, j, k, w, out = [], from, piece, a, z;
+  var closers = '"\')]}' + String.fromCharCode(8221, 8217, 187);
+  var openers = '("\x27[{' + String.fromCharCode(8220, 8216, 171);
+  while (i < s.length) {
+    var c = s.charAt(i);
+    if (c === '\n' || c === '\r') { cuts.push([i, i + 1]); i++; continue; }
+    if (c === '.' || c === '!' || c === '?') {
+      j = i;
+      while (j < s.length && (s.charAt(j) === '.' || s.charAt(j) === '!' || s.charAt(j) === '?')) { j++; }
+      while (j < s.length && closers.indexOf(s.charAt(j)) !== -1) { j++; }
+      if (j < s.length && /\s/.test(s.charAt(j))) {
+        k = i;
+        while (k > 0 && !/\s/.test(s.charAt(k - 1))) { k--; }
+        w = s.substring(k, i);
+        while (w.length && openers.indexOf(w.charAt(0)) !== -1) { w = w.substring(1); }
+        w = w.toLowerCase();
+        if (!(DEEP_READ_ABBR.hasOwnProperty(w) || (w.length === 1 && deepReadIsLetter(w)))) { cuts.push([j, j]); }
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  from = 0;
+  cuts.push([s.length, s.length]);
+  for (i = 0; i < cuts.length; i++) {
+    a = from; z = cuts[i][0];
+    while (a < z && /\s/.test(s.charAt(a))) { a++; }
+    while (z > a && /\s/.test(s.charAt(z - 1))) { z--; }
+    piece = s.substring(a, z);
+    if (piece !== '' && deepReadHasWord(piece)) { out.push({ id: 'a' + q + '.' + (out.length + 1), text: piece, at: a }); }
+    from = cuts[i][1];
+  }
+  return out;
+}
+
+// ---- the engine: what is sent -----------------------------------------------------
+function deepReadQ(s) { return JSON.stringify(String(s)); }
+function deepReadNameList(arr) {
+  var out = [], i;
+  for (i = 0; i < arr.length; i++) { out.push(deepReadQ(arr[i])); }
+  return out.length ? out.join('; ') : 'none';
+}
+function deepReadNamesBlock(g) {
+  return 'Lenses they keep: ' + deepReadNameList(g.names.kept) + '\n' +
+    'Lenses they have set aside: ' + deepReadNameList(g.names.later) + '\n' +
+    'Lenses they have turned down: ' + deepReadNameList(g.names.declined) + '\n' +
+    'Lenses offered to them and still open: ' + deepReadNameList(g.names.open) + '\n';
+}
+
+// STEP 1's user message: the whole shelf, numbered, then the lens names.
+function deepReadStep1Message(g) {
+  var lines = [], i, b;
+  for (i = 0; i < g.books.length; i++) {
+    b = g.books[i];
+    lines.push(b.n + '. ' + deepReadQ(b.title) + (b.author ? ' by ' + deepReadQ(b.author) : '') +
+      (b.category ? ' [' + b.category + ']' : '') +
+      ' | description: ' + (b.desc ? deepReadQ(b.desc) : 'none') + ' | status: ' + b.status +
+      ' | added: ' + b.day + ' | moved me: ' + (b.moved ? 'yes' : 'no') + ' | notes: ' + b.notes);
+  }
+  return 'Here is the reader\'s whole shelf, numbered (' + g.books.length + ' books).\n\n' + lines.join('\n') + '\n\n' + deepReadNamesBlock(g);
+}
+
+// The notes list, as the test page shows it (id | on book(s) | exact text).
+function deepReadNotesList(g) {
+  var lines = [], i, n;
+  for (i = 0; i < g.notes.length; i++) {
+    n = g.notes[i];
+    lines.push(n.id + ' | on ' + (n.books.length === 1 ? 'book ' : 'books ') + n.books.join(', ') + ' | ' + deepReadQ(n.text));
+  }
+  return lines.length ? lines.join('\n') : '(no notes)';
+}
+
+// STEP 2's user message for one group, and the note ids it gives.
+function deepReadStep2Message(g, grp, known) {
+  var lines = [], i, b, notes = [], given = {}, inGroup = {}, n, j, on;
+  for (i = 0; i < grp.books.length; i++) { inGroup['n' + grp.books[i]] = true; }
+  for (i = 0; i < grp.books.length; i++) {
+    b = g.books[grp.books[i] - 1];
+    lines.push(b.n + '. ' + deepReadQ(b.title) + (b.author ? ' by ' + deepReadQ(b.author) : '') +
+      ' | description: ' + (b.desc ? deepReadQ(b.desc) : 'none') + ' | ' + (known[b.n] === 'known' ? 'known' : 'thin'));
+  }
+  for (i = 0; i < g.notes.length; i++) {
+    n = g.notes[i]; on = [];
+    for (j = 0; j < n.books.length; j++) { if (inGroup.hasOwnProperty('n' + n.books[j])) { on.push(n.books[j]); } }
+    if (!on.length) { continue; }
+    given[n.id] = true;
+    notes.push(n.id + ' | on ' + (on.length === 1 ? 'book ' : 'books ') + on.join(', ') + ' | ' + deepReadQ(n.text));
+  }
+  return { given: given,
+    user: 'Group ' + grp.id + ', working name: ' + deepReadQ(grp.name) + '\nWhat it asks: ' + deepReadQ(grp.asks) + '\n\n' +
+      'The books in this group:\n' + lines.join('\n') + '\n\n' +
+      'The reader\'s notes on these books that you may see (id | on book | text):\n' + (notes.length ? notes.join('\n') : 'none') + '\n' };
+}
+
+// STEP 3's user message, and the note and thought ids it gives.
+function deepReadStep3Message(g, run) {
+  var lines = [], i, j, b, r, rd, linked = [], given = {}, tg = {}, th = [], map;
+  for (i = 0; i < g.books.length; i++) {
+    b = g.books[i];
+    lines.push(b.n + '. ' + deepReadQ(b.title) + (b.author ? ' by ' + deepReadQ(b.author) : '') + ' | ' + (run.known[b.n] === 'known' ? 'known' : 'thin'));
+  }
+  map = { groups: [], alone: run.map.alone, movement: run.map.movement, weight: run.map.weight, open: run.map.open };
+  for (i = 0; i < run.map.groups.length; i++) {
+    map.groups.push({ id: run.map.groups[i].id, working_name: run.map.groups[i].name, asks: run.map.groups[i].asks, books: run.map.groups[i].books });
+  }
+  var reads = [];
+  for (i = 0; i < run.readings.length; i++) {
+    r = run.readings[i];
+    rd = { group: r.id, working_name: r.name, books: [], tension: r.tension, together: r.together };
+    for (j = 0; j < r.books.length; j++) {
+      rd.books.push({ i: r.books[j].i, idea: run.ideas['n' + r.books[j].i], does: r.books[j].does, notes: r.books[j].notes });
+    }
+    reads.push(JSON.stringify(rd));
+  }
+  for (i = 0; i < run.linkedNotes.length; i++) {
+    given[run.linkedNotes[i]] = true;
+    linked.push(run.linkedNotes[i] + ' | ' + deepReadQ(g.noteById[run.linkedNotes[i]].text));
+  }
+  for (i = 0; i < run.answers.length; i++) {
+    th.push('Question ' + (i + 1) + ': ' + deepReadQ(run.answers[i].q) + ' (' + (run.answers[i].how || 'typed') + ')');
+    for (j = 0; j < run.thoughts[i].length; j++) {
+      tg[run.thoughts[i][j].id] = true;
+      th.push(run.thoughts[i][j].id + ' | ' + deepReadQ(run.thoughts[i][j].text));
+    }
+    if (!run.thoughts[i].length) { th.push('(no answer)'); }
+  }
+  return { givenNotes: given, givenThoughts: tg,
+    user: 'The shelf, numbered, with how well you know each book (step 1):\n' + lines.join('\n') + '\n\n' +
+      'The map (step 1):\n' + JSON.stringify(map) + '\n\n' +
+      'The close readings (step 2), one per group:\n' + (reads.length ? reads.join('\n') : 'none') + '\n\n' +
+      'The reader\'s notes that step 2 linked (id | text):\n' + (linked.length ? linked.join('\n') : 'none') + '\n\n' +
+      'The reader\'s answers, split into thoughts (id | text):\n' + th.join('\n') + '\n\n' +
+      deepReadNamesBlock(g) + 'Values they have declared: ' + deepReadNameList(g.values) + '\n' };
+}
+
+// ---- the engine: the checks -------------------------------------------------------
+// Parse a reply as JSON after stripping ONE surrounding markdown code fence (ruled).
+// Returns { ok: true, value } or { ok: false }.
+function deepReadParse(text) {
+  var t = deepReadTrim(text), f = String.fromCharCode(96, 96, 96), m;
+  if (t.indexOf(f) === 0 && t.length > 6 && t.substring(t.length - 3) === f) {
+    m = new RegExp('^' + f + '[A-Za-z0-9_-]*[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?' + f + '$').exec(t);
+    if (m) { t = m[1]; }
+  }
+  try { return { ok: true, value: JSON.parse(t) }; } catch (e) { return { ok: false }; }
+}
+function deepReadIsNum(x, max) { return typeof x === 'number' && isFinite(x) && Math.floor(x) === x && x >= 1 && x <= max; }
+
+// STEP 1: valid JSON; "books" holds every number exactly once; every group has at
+// least two real numbers; at most 12 groups. A number that is not on the shelf is
+// taken out of its group (and recorded), not counted as one of its two.
+function deepReadCheckStep1(text, N) {
+  var p = deepReadParse(text), v, i, j, it, seen = {}, cnt = 0, known = {}, groups = [], drops = [], grp, nums, gs, miss = [];
+  if (!p.ok) { return { ok: false, why: 'not valid JSON' }; }
+  v = p.value;
+  if (!v || typeof v !== 'object' || deepReadIsArray(v)) { return { ok: false, why: 'not a JSON object' }; }
+  if (!deepReadIsArray(v.books)) { return { ok: false, why: '"books" is missing' }; }
+  for (i = 0; i < v.books.length; i++) {
+    it = v.books[i];
+    if (!it || !deepReadIsNum(it.i, N)) { return { ok: false, why: '"books" holds a number not on the shelf' }; }
+    if (seen.hasOwnProperty('n' + it.i)) { return { ok: false, why: 'book ' + it.i + ' is in "books" twice' }; }
+    if (it.know !== 'known' && it.know !== 'thin') { return { ok: false, why: 'book ' + it.i + ' is neither known nor thin' }; }
+    seen['n' + it.i] = true; known[it.i] = it.know; cnt++;
+  }
+  if (cnt !== N) {
+    for (i = 1; i <= N && miss.length < 10; i++) { if (!seen.hasOwnProperty('n' + i)) { miss.push(i); } }
+    return { ok: false, why: '"books" is missing ' + (N - cnt) + ' book(s), e.g. ' + miss.join(', ') };
+  }
+  gs = deepReadIsArray(v.groups) ? v.groups : (v.groups === undefined ? [] : null);
+  if (gs === null) { return { ok: false, why: '"groups" is not a list' }; }
+  if (gs.length > 12) { return { ok: false, why: 'more than 12 groups (' + gs.length + ')' }; }
+  var gids = {};
+  for (i = 0; i < gs.length; i++) {
+    grp = gs[i] || {}; nums = []; seen = {};
+    // A group's id is used bare in step 2's message: only a short plain id is kept;
+    // anything else, or a repeat, becomes g<k> (red-team N2, reviewer 4).
+    var gid = (typeof grp.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(grp.id) && !gids.hasOwnProperty('g:' + grp.id)) ? grp.id : '';
+    if (gid === '') {
+      gid = 'g' + (i + 1);
+      while (gids.hasOwnProperty('g:' + gid)) { gid = gid + 'x'; }
+      if (grp.id !== undefined) { drops.push({ step: 1, what: 'group ' + (i + 1), why: 'its id ' + J1(grp.id) + ' is not a short plain id or repeats one; called ' + gid }); }
+    }
+    gids['g:' + gid] = true;
+    var list = deepReadIsArray(grp.books) ? grp.books : [];
+    for (j = 0; j < list.length; j++) {
+      if (!deepReadIsNum(list[j], N)) { drops.push({ step: 1, what: 'group ' + gid, why: 'book number ' + J1(list[j]) + ' is not on the shelf; taken out of the group' }); continue; }
+      if (seen.hasOwnProperty('n' + list[j])) { continue; }
+      seen['n' + list[j]] = true; nums.push(list[j]);
+    }
+    if (nums.length < 2) { return { ok: false, why: 'group ' + gid + ' has fewer than two real books' }; }
+    groups.push({ id: gid, name: (typeof grp.working_name === 'string') ? grp.working_name : '', asks: (typeof grp.asks === 'string') ? grp.asks : '', books: nums });
+  }
+  function J1(x) { try { return JSON.stringify(x); } catch (e) { return '?'; } }
+  function nums1(a) { var o = [], k; if (!deepReadIsArray(a)) { return o; } for (k = 0; k < a.length; k++) { if (deepReadIsNum(a[k], N)) { o.push(a[k]); } } return o; }
+  function strs(a) { var o = [], k; if (!deepReadIsArray(a)) { return o; } for (k = 0; k < a.length; k++) { if (typeof a[k] === 'string') { o.push(a[k]); } } return o; }
+  return { ok: true, known: known, drops: drops,
+           map: { groups: groups, alone: nums1(v.alone), movement: strs(v.movement), weight: nums1(v.weight), open: strs(v.open) } };
+}
+
+// STEP 2: every book in the group comes back exactly once; every note id was given.
+function deepReadCheckStep2(text, grp, given) {
+  var p = deepReadParse(text), v, i, j, it, seen = {}, inG = {}, books = [];
+  if (!p.ok) { return { ok: false, why: 'not valid JSON' }; }
+  v = p.value;
+  if (!v || typeof v !== 'object' || deepReadIsArray(v) || !deepReadIsArray(v.books)) { return { ok: false, why: '"books" is missing' }; }
+  for (i = 0; i < grp.books.length; i++) { inG['n' + grp.books[i]] = true; }
+  for (i = 0; i < v.books.length; i++) {
+    it = v.books[i] || {};
+    if (!deepReadIsNum(it.i, 1000000) || !inG.hasOwnProperty('n' + it.i)) { return { ok: false, why: 'book ' + it.i + ' is not in this group' }; }
+    if (seen.hasOwnProperty('n' + it.i)) { return { ok: false, why: 'book ' + it.i + ' comes back twice' }; }
+    seen['n' + it.i] = true;
+    var notes = (it.notes === undefined) ? [] : it.notes;
+    if (!deepReadIsArray(notes)) { return { ok: false, why: 'book ' + it.i + ': "notes" is not a list' }; }
+    for (j = 0; j < notes.length; j++) {
+      if (typeof notes[j] !== 'string' || !given.hasOwnProperty(notes[j])) { return { ok: false, why: 'note id ' + JSON.stringify(notes[j]) + ' was not given' }; }
+    }
+    books.push({ i: it.i, idea: (typeof it.idea === 'string') ? it.idea : '', does: (typeof it.does === 'string') ? it.does : '', notes: notes });
+  }
+  for (i = 0; i < grp.books.length; i++) {
+    if (!seen.hasOwnProperty('n' + grp.books[i])) { return { ok: false, why: 'book ' + grp.books[i] + ' did not come back' }; }
+  }
+  return { ok: true, reading: { id: grp.id, name: grp.name, books: books,
+    tension: (typeof v.tension === 'string') ? v.tension : '', together: (typeof v.together === 'string') ? v.together : '' } };
+}
+
+// Quotation marks (Stage 0 FORK 6, ruled): every straight double quote, every curly,
+// low or angle quote; the straight ' and the curly right single quote count too,
+// EXCEPT between two letters, where they are an apostrophe (Freire's, don't).
+var DEEP_READ_QUOTES = '"\'' + String.fromCharCode(0x201C, 0x201D, 0x201E, 0x201F, 0x2018, 0x2019, 0x201A, 0x201B, 0x00AB, 0x00BB, 0x2039, 0x203A, 0x300C, 0x300D, 0xFF02);
+function deepReadQuoteIn(s) {
+  var i, c, apos = '\'' + String.fromCharCode(0x2019);
+  for (i = 0; i < s.length; i++) {
+    c = s.charAt(i);
+    if (DEEP_READ_QUOTES.indexOf(c) === -1) { continue; }
+    if (apos.indexOf(c) !== -1 && i > 0 && i + 1 < s.length && deepReadIsLetter(s.charAt(i - 1)) && deepReadIsLetter(s.charAt(i + 1))) { continue; }
+    return true;
+  }
+  return false;
+}
+function deepReadWords(s) { var t = deepReadTrim(s); return t === '' ? 0 : t.split(/\s+/).length; }
+
+// STEP 3: each lens is kept or dropped (with its reason); at most eight kept, the
+// first five shown. Returns { ok:false, why } only when the reply is not a JSON list.
+function deepReadCheckStep3(text, g, run, given) {
+  var p = deepReadParse(text), list, i, j, L, why, nm, books, seenB, ids, thin, kept = [], drops = [], hit, tw, idea;
+  var N = g.books.length;
+  if (!p.ok) { return { ok: false, why: 'not valid JSON' }; }
+  list = p.value;
+  if (!deepReadIsArray(list)) { return { ok: false, why: 'not a JSON list' }; }
+  for (i = 0; i < list.length; i++) {
+    L = list[i]; why = ''; books = []; ids = []; thin = []; seenB = {};
+    nm = (L && typeof L === 'object' && typeof L.name === 'string') ? deepReadTrim(L.name) : '';
+    if (nm === '') { why = 'it has no name'; }
+    if (!why && deepReadWords(nm) > 7) { why = 'the name is over seven words'; }
+    if (!why && typeof isBlockedLensName === 'function' && isBlockedLensName(nm)) { why = 'the name is a genre (today\'s blocklist)'; }
+    if (!why && L.source !== 'said' && L.source !== 'books') { why = 'source is neither "said" nor "books"'; }
+    if (!why) {
+      var bl = deepReadIsArray(L.books) ? L.books : [];
+      for (j = 0; j < bl.length; j++) {
+        if (!deepReadIsNum(bl[j], N)) { why = 'book number ' + JSON.stringify(bl[j]) + ' was not given'; break; }
+        if (!seenB.hasOwnProperty('n' + bl[j])) { seenB['n' + bl[j]] = true; books.push(bl[j]); }
+      }
+      if (!why && books.length < 2) { why = 'it has fewer than two real books'; }
+    }
+    var said = (L && L.said !== undefined) ? L.said : [], lnotes = (L && L.notes !== undefined) ? L.notes : [], ideas = (L && L.ideas !== undefined) ? L.ideas : [];
+    if (!why && (!deepReadIsArray(said) || !deepReadIsArray(lnotes) || !deepReadIsArray(ideas))) { why = '"said", "notes" or "ideas" is not a list'; }
+    if (!why) { for (j = 0; j < said.length; j++) { if (typeof said[j] !== 'string' || !given.thoughts.hasOwnProperty(said[j])) { why = 'thought id ' + JSON.stringify(said[j]) + ' was not given'; break; } } }
+    if (!why && L.source === 'said' && said.length === 0) { why = 'source is "said" but "said" is empty'; }
+    if (!why) { for (j = 0; j < lnotes.length; j++) { if (typeof lnotes[j] !== 'string' || !given.notes.hasOwnProperty(lnotes[j])) { why = 'note id ' + JSON.stringify(lnotes[j]) + ' was not given'; break; } } }
+    if (!why) {
+      for (j = 0; j < ideas.length; j++) {
+        idea = ideas[j] || {};
+        if (!deepReadIsNum(idea.i, N)) { why = 'book number ' + JSON.stringify(idea.i) + ' (in ideas) was not given'; break; }
+        if (run.known[idea.i] !== 'known') { why = 'an idea is given for book ' + idea.i + ', which is thin'; break; }
+        if (idea.idea !== run.ideas['n' + idea.i]) { why = 'the idea for book ' + idea.i + ' is not exactly step 2\'s'; break; }
+      }
+    }
+    var tie = (L && typeof L.tie === 'string') ? L.tie : null, q = (L && typeof L.q === 'string') ? L.q : null;
+    if (!why && (tie === null || deepReadTrim(tie) === '')) { why = 'it has no tie'; }
+    if (!why && tie.length > 160) { why = 'the tie is over 160 characters (' + tie.length + ')'; }
+    if (!why && (q === null || q.length > 110 || deepReadTrim(q).charAt(deepReadTrim(q).length - 1) !== '?')) {
+      why = (q !== null && q.length > 110) ? 'the question is over 110 characters (' + q.length + ')' : 'the question does not end in a question mark';
+    }
+    if (!why && deepReadQuoteIn(tie)) { why = 'a quotation mark in the tie'; }
+    if (!why && deepReadQuoteIn(q)) { why = 'a quotation mark in the question'; }
+    if (!why && typeof lensVoiceHit === 'function') {
+      hit = lensVoiceHit(nm, false) || lensVoiceHit(tie, false) || lensVoiceHit(q, false);
+      if (hit) { why = 'a reader-claim phrase: "' + hit + '"'; }
+    }
+    if (!why && typeof nameCollidesWith === 'function' && nameCollidesWith(nm, g.values)) { why = 'the name collides with a declared value'; }
+    if (!why && typeof lensTwinOf === 'function') {
+      for (j = 0; j < books.length; j++) { ids.push(g.books[books[j] - 1].id); }
+      tw = lensTwinOf({ name: nm, bookIds: ids }, g.against);
+      if (tw) { why = 'the same lens as ' + ({ kept: 'a kept lens', open: 'an open offer', later: 'a set-aside lens', declined: 'a turned-down lens' }[tw.kind] || 'a lens') + ': ' + JSON.stringify(String(tw.name)); }
+    }
+    if (why) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm || '(no name)'), why: why }); continue; }
+    if (kept.length >= 8) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm), why: 'over eight lenses' }); continue; }
+    for (j = 0; j < books.length; j++) { if (run.known[books[j]] !== 'known') { thin.push(books[j]); } }
+    kept.push({ name: nm, source: L.source, said: said, notes: lnotes, books: books, ideas: ideas, thin: thin, tie: tie, q: q,
+                shown: kept.length < 5 });
+  }
+  return { ok: true, lenses: kept, drops: drops };
+}
+
+// ---- the engine: the run ----------------------------------------------------------
+// One request with its check: a failed check gets ONE re-ask of the same request,
+// unchanged (ruled); a second failure is the step's named error. Transport errors
+// (cut off, refusal, timeout, broken stream, empty, the server's refusals) are named
+// errors at once, never retried here.
+function deepReadAsk(run, stepNo, label, req, check) {
+  function one(attempt) {
+    run.active++; if (run.active > run.maxActive) { run.maxActive = run.active; }
+    var rec = { step: stepNo, label: label, attempt: attempt, ms: 0, serverMs: 0, usage: null, stop: '', text: '', error: '' };
+    run.calls.push(rec);
+    run.say(stepNo, label + (attempt > 1 ? ' (asked again)' : ''));
+    return deepReadSendStep(req, { pollMs: run.pollMs, waitMs: run.waitMs }).then(function (res) {
+      run.active--;
+      rec.ms = res.ms; rec.serverMs = res.serverMs; rec.usage = res.usage; rec.stop = res.stop; rec.text = res.text;
+      var c = check(res.text);
+      if (c.ok) { return c; }
+      rec.error = 'failed check: ' + c.why;
+      // red-team N5: once another request of the run has failed, a sibling never asks
+      // again (a re-ask is a new paid call for a run that has already ended).
+      if (attempt === 1 && !run.failed) { return one(2); }
+      throw deepReadError(run.failed && attempt === 1 ? 'deep_read_stopped_after_failure' : ('deep_read_step' + stepNo + '_bad_reply'),
+                          { step: stepNo, label: label, why: c.why });
+    }, function (err) {
+      run.active--;
+      var e = err || deepReadError('deep_read_failed');
+      rec.error = e.code || e.message || 'error';
+      if (typeof e.ms === 'number') { rec.ms = e.ms; }
+      if (e.usage) { rec.usage = e.usage; }
+      if (typeof e.text === 'string') { rec.text = e.text; }
+      if (typeof e.stop === 'string') { rec.stop = e.stop; }
+      if (!e.step) { e.step = stepNo; e.label = label; }
+      throw e;
+    });
+  }
+  return one(1);
+}
+
+// Run fn over items with at most limit at once; results in item order. The first
+// failure ends it: onFail() is called at once (no sibling asks again), nothing new
+// starts, and the promise rejects with that failure only once every request already
+// in flight has settled (red-team N5: the report then counts every request paid for,
+// and the page stays busy until nothing of this run is still going).
+function deepReadPool(items, limit, fn, onFail) {
+  return new Promise(function (resolve, reject) {
+    var out = [], next = 0, live = 0, done = 0, failed = false, firstErr = null;
+    if (!items.length) { resolve(out); return; }
+    function start() {
+      while (!failed && live < limit && next < items.length) {
+        (function (k) {
+          live++;
+          fn(items[k], k).then(function (v) {
+            live--; done++; out[k] = v;
+            if (failed) { if (live === 0) { reject(firstErr); } return; }
+            if (done === items.length) { resolve(out); } else { start(); }
+          }, function (e) {
+            live--;
+            if (!failed) { failed = true; firstErr = e; if (typeof onFail === 'function') { onFail(); } }
+            if (live === 0) { reject(firstErr); }
+          });
+        })(next++);
+      }
+    }
+    start();
+  });
+}
+
+// THE DEEP READ. answers = [{ q, text, how }] x3. opts = { onProgress(step, label),
+// pollMs, waitMs } (tests only shorten the polling). Resolves the result; rejects with
+// a named error carrying .step, .label, .why and .run (what was spent so far).
+// Saves nothing: no state write, no saveState, no sv(), no cloud write.
+function deepReadRun(answers, opts) {
+  var o = opts || {};
+  var fbUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  if (!fbUser || !cu || !fbUser.uid) { return Promise.reject(deepReadError('sign_in_required')); }
+  if (fbUser.uid !== cu.uid) { return Promise.reject(deepReadError('deep_read_uid_mismatch')); }
+  var uid = fbUser.uid;
+  if (!deepReadLoaded()) { return Promise.reject(deepReadError('deep_read_not_loaded')); }
+  var g = deepReadGather(uid);
+  if (g.books.length < DEEP_READ_MIN_BOOKS) { return Promise.reject(deepReadError('deep_read_shelf_too_small', { books: g.books.length })); }
+  var run = { uid: uid, g: g, t0: new Date().getTime(), calls: [], active: 0, maxActive: 0, drops: [], answers: [], thoughts: [],
+              known: {}, map: null, readings: [], ideas: {}, linkedNotes: [], lenses: [],
+              pollMs: o.pollMs, waitMs: o.waitMs, step: 0, label: '' };
+  run.say = function (step, label) {
+    run.step = step; run.label = label;
+    if (typeof o.onProgress === 'function') { try { o.onProgress(step, label); } catch (e) {} }
+  };
+  var i, a;
+  for (i = 0; i < 3; i++) {
+    a = (answers && answers[i]) ? answers[i] : {};
+    run.answers.push({ q: (typeof a.q === 'string') ? a.q : DEEP_READ_QUESTIONS[i], text: (typeof a.text === 'string') ? a.text : '', how: (typeof a.how === 'string') ? a.how : 'typed' });
+    run.thoughts.push(deepReadSplit(run.answers[i].text, i + 1));
+  }
+  function fail(err) {
+    var e = err || deepReadError('deep_read_failed');
+    e.run = run;
+    throw e;
+  }
+  var N = g.books.length;
+  return deepReadAsk(run, 1, 'map the shelf',
+    { system: DEEP_READ_STEP1, user: deepReadStep1Message(g), maxTokens: 32000, effort: 'medium' },
+    function (t) { return deepReadCheckStep1(t, N); }).then(function (c1) {
+    run.known = c1.known; run.map = c1.map;
+    for (i = 0; i < c1.drops.length; i++) { run.drops.push(c1.drops[i]); }
+    var groups = run.map.groups;
+    return deepReadPool(groups, 3, function (grp, k) {
+      var m = deepReadStep2Message(g, grp, run.known);
+      return deepReadAsk(run, 2, 'read group ' + (k + 1) + ' of ' + groups.length + ' (' + grp.id + ')',
+        { system: DEEP_READ_STEP2, user: m.user, maxTokens: 16000, effort: 'medium' },
+        function (t) { return deepReadCheckStep2(t, grp, m.given); });
+    }, function () { run.failed = true; });
+  }).then(function (c2s) {
+    var j, k, r, b, seenNote = {};
+    for (k = 0; k < c2s.length; k++) {
+      r = c2s[k].reading;
+      run.readings.push(r);
+      for (j = 0; j < r.books.length; j++) {
+        b = r.books[j];
+        if (!run.ideas.hasOwnProperty('n' + b.i)) { run.ideas['n' + b.i] = b.idea; }   // a book in two groups keeps its first group's idea
+        var nn;
+        for (nn = 0; nn < b.notes.length; nn++) {
+          if (!seenNote.hasOwnProperty(b.notes[nn])) { seenNote[b.notes[nn]] = true; run.linkedNotes.push(b.notes[nn]); }
+        }
+      }
+    }
+    var m3 = deepReadStep3Message(g, run);
+    return deepReadAsk(run, 3, 'propose lenses',
+      { system: DEEP_READ_STEP3, user: m3.user, maxTokens: 32000, effort: 'high' },
+      function (t) { return deepReadCheckStep3(t, g, run, { notes: m3.givenNotes, thoughts: m3.givenThoughts }); });
+  }).then(function (c3) {
+    var j;
+    run.lenses = c3.lenses;
+    for (j = 0; j < c3.drops.length; j++) { run.drops.push(c3.drops[j]); }
+    run.say(4, 'done');
+    run.ms = new Date().getTime() - run.t0;
+    return run;
+  }, function (err) { run.ms = new Date().getTime() - run.t0; return fail(err); });
+}
+
+// The cloud-load latches (recon gate B3): the shelf, the notes, the kept lenses and
+// the offers must have loaded, or the run would read a partial shelf.
+function deepReadLoaded() {
+  return (typeof booksLoaded !== 'undefined' && booksLoaded === true) &&
+         (typeof notebookLoaded !== 'undefined' && notebookLoaded === true) &&
+         (typeof themesLoaded !== 'undefined' && themesLoaded === true) &&
+         (typeof lensOffersLoaded !== 'undefined' && lensOffersLoaded === true);
+}
+
+// ---- the report (plain text: the page sets it as a textarea's value, never HTML) ---------
 function deepReadMoney(x) { return '$' + x.toFixed(4); }
-
-function deepReadReportText(res, err) {
-  var u = (res && res.usage) ? res.usage : ((err && err.usage) ? err.usage : null);
-  var lines = [ 'Deep read timing (Y1a) -- STEP 1, sample shelf of ' + DEEP_READ_SAMPLE_SIZE + ' books (fixture books, no descriptions)',
-                'Model ' + DEEP_READ_MODEL + ' · effort medium · max_tokens 32000 · thinking adaptive' ];
-  var ms = res ? res.ms : (err && typeof err.ms === 'number' ? err.ms : null);
-  if (err) { lines.push('Result: ERROR ' + (err.code || err.message || 'unknown')); }
-  else { lines.push('Result: OK'); }
-  if (typeof ms === 'number') { lines.push('Seconds (tap to reply in hand): ' + (ms / 1000).toFixed(1)); }
-  var smsv = res ? res.serverMs : (err && typeof err.serverMs === 'number' ? err.serverMs : 0);
-  if (smsv) { lines.push('Seconds (the model call alone, on the server): ' + (smsv / 1000).toFixed(1)); }
-  var stop = res ? res.stop : (err && err.stop) || '';
-  if (stop) { lines.push('Stop reason: ' + stop); }
-  if (u) {
-    var c = deepReadCost(u);
-    lines.push('Input tokens: ' + u.input + (u.cacheRead || u.cacheWrite ? ' (+ cache read ' + (u.cacheRead || 0) + ', cache write ' + (u.cacheWrite || 0) + ')' : ''));
-    lines.push('Output tokens (thinking included): ' + u.output);
-    lines.push('Cost: input ' + deepReadMoney(c.input) + ' at $4/M · output ' + deepReadMoney(c.output) + ' at $20/M · total ' + deepReadMoney(c.input + c.output));
+function deepReadSum(calls, step) {
+  var s = { ms: 0, input: 0, output: 0, n: 0 }, i, u;
+  for (i = 0; i < calls.length; i++) {
+    if (step && calls[i].step !== step) { continue; }
+    u = calls[i].usage || {};
+    s.n++; s.ms += calls[i].ms || 0;
+    s.input += (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0); s.output += u.output || 0;
   }
-  var text = res ? res.text : (err && typeof err.text === 'string' ? err.text : '');
-  if (text) { lines.push('Reply length: ' + text.length + ' characters'); lines.push(''); lines.push('--- the raw reply ---'); lines.push(text); }
-  return lines.join('\n');
+  return s;
 }
+function deepReadCostLine(label, s) {
+  var c = deepReadCost({ input: s.input, output: s.output });
+  return label + ': ' + (s.ms / 1000).toFixed(1) + ' s · ' + s.input + ' in / ' + s.output + ' out · input ' +
+    deepReadMoney(c.input) + ' at $4/M + output ' + deepReadMoney(c.output) + ' at $20/M = ' + deepReadMoney(c.input + c.output);
+}
+
+function deepReadResultText(run, err) {
+  var L = [], i, j, x, g = run ? run.g : null, b, inLens = {}, nIn = 0, thinN = 0, n;
+  L.push('Deep read (Y1b) -- ' + new Date().toISOString());
+  if (err) {
+    L.push('Result: ERROR ' + (err.code || err.message || 'unknown') + (err.step ? ' at step ' + err.step + (err.label ? ' (' + err.label + ')' : '') : '') +
+      (err.why ? ' -- ' + err.why : ''));
+  } else { L.push('Result: OK'); }
+  if (!run || !g) { return L.join('\n'); }
+  var thoughtText = {};
+  for (i = 0; i < run.thoughts.length; i++) { for (j = 0; j < run.thoughts[i].length; j++) { thoughtText[run.thoughts[i][j].id] = run.thoughts[i][j].text; } }
+  L.push('');
+  L.push('LENSES (' + run.lenses.length + ' kept)');
+  if (!run.lenses.length) { L.push(err ? 'none: the run ended at step ' + (err.step || '?') + ' before any lens was proposed' : 'none'); }
+  for (i = 0; i < run.lenses.length; i++) {
+    x = run.lenses[i];
+    L.push((i + 1) + '. [' + (x.shown ? 'shown' : 'held') + '] ' + x.name + '   (source: ' + x.source + ')');
+    for (j = 0; j < x.said.length; j++) { L.push('   the reader: ' + x.said[j] + ' ' + JSON.stringify(thoughtText[x.said[j]])); }
+    for (j = 0; j < x.notes.length; j++) { L.push('   note: ' + x.notes[j] + ' ' + JSON.stringify(g.noteById[x.notes[j]] ? g.noteById[x.notes[j]].text : '')); }
+    for (j = 0; j < x.books.length; j++) {
+      b = g.books[x.books[j] - 1];
+      L.push('   book ' + b.n + '. ' + b.title + (b.author ? ' -- ' + b.author : '') + (run.known[b.n] === 'known' ? '' : ' (thin)'));
+      if (!inLens.hasOwnProperty('n' + b.n)) { inLens['n' + b.n] = true; nIn++; }
+    }
+    for (j = 0; j < x.ideas.length; j++) { L.push('   idea: book ' + x.ideas[j].i + ': ' + x.ideas[j].idea); }
+    L.push('   thin: ' + (x.thin.length ? x.thin.join(', ') : 'none'));
+    L.push('   tie: ' + x.tie);
+    L.push('   question: ' + x.q);
+  }
+  L.push('');
+  L.push('DROPPED (' + run.drops.length + ')');
+  if (!run.drops.length) { L.push('none'); }
+  for (i = 0; i < run.drops.length; i++) { L.push('- step ' + run.drops[i].step + ' ' + run.drops[i].what + ': ' + run.drops[i].why); }
+  for (n = 1; n <= g.books.length; n++) { if (run.known[n] === 'thin') { thinN++; } }
+  L.push('');
+  L.push('COUNTS');
+  L.push('Books: ' + g.books.length + ' · thin: ' + (run.map ? thinN : '-') + ' · groups: ' + (run.map ? run.map.groups.length : '-') +
+    ' · alone: ' + (run.map ? run.map.alone.length : '-') + ' · in any lens: ' + nIn);
+  L.push('Notes sent: ' + g.notes.length + ' · linked by step 2: ' + run.linkedNotes.length + ' · most requests at once: ' + run.maxActive);
+  L.push('');
+  L.push('STEPS (time is tap to reply in hand; tokens from the API\'s usage numbers)');
+  for (i = 0; i < run.calls.length; i++) {
+    x = run.calls[i];
+    L.push(deepReadCostLine('Step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : ''), deepReadSum([x], 0)) +
+      (x.stop ? ' · stop ' + x.stop : '') + (x.error ? ' · ' + x.error : ''));
+  }
+  for (i = 1; i <= 3; i++) { if (deepReadSum(run.calls, i).n) { L.push(deepReadCostLine('Step ' + i + ' in all', deepReadSum(run.calls, i))); } }
+  L.push(deepReadCostLine('Total (requests added up)', deepReadSum(run.calls, 0)) + ' · ' + ((run.ms || 0) / 1000).toFixed(1) + ' s from tap to end');
+  L.push('');
+  L.push('RAW REPLIES');
+  for (i = 0; i < run.calls.length; i++) {
+    x = run.calls[i];
+    L.push('--- step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : '') + ' ---');
+    L.push(x.text || '(no reply text)');
+  }
+  return L.join('\n');
+}
+
+// ---- the #deepread test page ------------------------------------------------------
+// Hidden: no room links here. Built from existing classes (as #diag). Everything from
+// Yumi or from notes is set as text (textContent / a textarea's value), never as HTML.
+// The answers live in memory only, never saved.
+var deepReadPage = { busy: false, answers: [ '', '', '' ], preview: '', report: '', status: '' };
 
 function deepReadRefusalLine(err) {
   var c = err && err.code;
@@ -353,68 +974,108 @@ function deepReadRefusalLine(err) {
   if (c === 'consent_required') { return 'This account has not given Yumi the one yes, so nothing is sent.'; }
   if (c === 'sign_in_required') { return 'Sign in first.'; }
   if (c === 'daily_limit') { return 'Today\'s limit for Yumi is reached on this account.'; }
+  if (c === 'deep_read_not_loaded') { return 'Your shelf and notes are still loading. Try again in a moment.'; }
+  if (c === 'deep_read_shelf_too_small') { return 'A deep read needs at least five books on the shelf. Nothing was sent.'; }
+  if (c === 'deep_read_uid_mismatch') { return 'The signed-in account does not match this device\'s account. Nothing was sent.'; }
+  if (c === 'deep_read_too_large') { return 'One request is over the 240,000-byte limit. Nothing more was sent.'; }
   return '';
+}
+
+// The one line saying what will be sent.
+function deepReadSendLine(g) {
+  var s = 'Will send: ' + g.books.length + (g.books.length === 1 ? ' book' : ' books') + ' (' + g.withDesc + ' with a description), ' +
+    g.notes.length + (g.notes.length === 1 ? ' note' : ' notes') + ', and the three answers. ' +
+    g.commonDayN + (g.commonDayN === 1 ? ' book has' : ' books share') + ' the most common added date (' + (g.commonDay || 'none') + '). ' +
+    'Left out, not sent: ' + g.left.privateN + ' private, ' + g.left.journal + ' Journal ' + (g.left.journal === 1 ? 'entry' : 'entries') +
+    ', ' + g.left.noBook + ' on no shelf book.';
+  if (!g.readsAlong) { s = s + ' "Yumi reads along" is off, so no notes are sent (' + g.left.switchOff + ' more left out).'; }
+  if (g.missing || g.repeated) { s = s + ' Skipped shelf entries: ' + g.missing + ' with no book record, ' + g.repeated + ' repeated.'; }
+  return s;
 }
 
 function renderDeepReadPage() {
   var host = document.getElementById(APP_EL_ID);
   if (!host) { return; }
   host.innerHTML = '';
+  var P = deepReadPage, i;
   var wrap = document.createElement('section');
   wrap.className = 'library-cleanup';
-  var eyebrow = document.createElement('div'); eyebrow.className = 'book-review-eyebrow';
-  eyebrow.textContent = 'Yumi · deep read · timing';
-  var h1 = document.createElement('h1'); h1.className = 'book-review-title';
-  h1.textContent = 'Deep read, step 1';
-  var sub = document.createElement('p'); sub.className = 'book-review-sub';
-  sub.textContent = 'Sends step 1 once, on a sample shelf of ' + DEEP_READ_SAMPLE_SIZE +
-    ' books made from the app\'s test books, not yours. No notes, no answers, nothing of yours. ' +
-    'One paid call to Claude Opus 5.5: at most about 70 cents (32,000 tokens out at $20 a million, plus the input). Nothing is saved.';
-  wrap.appendChild(eyebrow); wrap.appendChild(h1); wrap.appendChild(sub);
-  var status = document.createElement('p'); status.className = 'book-review-sub deepread-status';
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) { x.className = cls; } if (text !== undefined) { x.textContent = text; } return x; }
+  wrap.appendChild(el('div', 'book-review-eyebrow', 'Yumi · deep read · test'));
+  wrap.appendChild(el('h1', 'book-review-title', 'Deep read'));
+  wrap.appendChild(el('p', 'book-review-sub', 'Reads your whole shelf and the notes Yumi may see in three steps on Claude Opus 5.5, then shows the lenses she proposes. ' +
+    'About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books. Nothing is saved: no lens is offered, nothing is written.'));
+  for (i = 0; i < 3; i++) {
+    (function (k) {
+      var lab = el('label', 'book-review-sub deepread-q', DEEP_READ_QUESTIONS[k]);
+      lab.setAttribute('for', 'deepread-a' + (k + 1));
+      var ta = el('textarea', 'shelf-bulk-editor-textarea deepread-a');
+      ta.id = 'deepread-a' + (k + 1);
+      ta.setAttribute('rows', '3');
+      ta.value = P.answers[k];
+      ta.addEventListener('input', function () { P.answers[k] = ta.value; });
+      wrap.appendChild(lab); wrap.appendChild(ta);
+    })(i);
+  }
+  var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  var line = el('p', 'book-review-sub deepread-line');
+  if (!cu) { line.textContent = 'Sign in first.'; }
+  else if (!deepReadLoaded()) { line.textContent = 'Your shelf and notes are still loading.'; }
+  else { line.textContent = deepReadSendLine(deepReadGather(cu.uid)); }
+  wrap.appendChild(line);
+  var status = el('p', 'book-review-sub deepread-status', P.status || (P.busy ? 'Running…' : 'Ready.'));
   status.setAttribute('role', 'status');
-  status.textContent = deepReadRun.busy ? 'Running…' : 'Ready.';
-  var ta = document.createElement('textarea');
-  ta.className = 'shelf-bulk-editor-textarea diag-out deepread-out';
-  ta.setAttribute('readonly', 'readonly');
-  ta.setAttribute('rows', '18');
-  ta.value = deepReadRun.report || '';
-  var acts = document.createElement('div'); acts.className = 'shelf-bulk-editor-actions';
-  var runBtn = document.createElement('button'); runBtn.type = 'button';
-  runBtn.className = 'review-confirm deepread-run'; runBtn.textContent = 'Run step 1';
-  runBtn.disabled = !!deepReadRun.busy;
-  var copyBtn = document.createElement('button'); copyBtn.type = 'button';
-  copyBtn.className = 'review-mark-all deepread-copy'; copyBtn.textContent = 'Copy';
+  var acts = el('div', 'shelf-bulk-editor-actions');
+  var showBtn = el('button', 'review-mark-all deepread-show', 'Show what would be sent'); showBtn.type = 'button';
+  var runBtn = el('button', 'review-confirm deepread-run', 'Run'); runBtn.type = 'button';
+  var copyBtn = el('button', 'review-mark-all deepread-copy', 'Copy'); copyBtn.type = 'button';
+  runBtn.disabled = !!P.busy;
+  var prev = el('textarea', 'shelf-bulk-editor-textarea diag-out deepread-preview');
+  prev.setAttribute('readonly', 'readonly'); prev.setAttribute('rows', '10'); prev.value = P.preview;
+  prev.style.display = P.preview ? '' : 'none';
+  var out = el('textarea', 'shelf-bulk-editor-textarea diag-out deepread-out');
+  out.setAttribute('readonly', 'readonly'); out.setAttribute('rows', '18'); out.value = P.report;
+  showBtn.addEventListener('click', function () {
+    var u = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+    if (!u) { status.textContent = 'Sign in first.'; return; }
+    var g = deepReadGather(u.uid);
+    P.preview = '--- the step 1 message (system text: STEP 1, ' + DEEP_READ_STEP1.length + ' characters) ---\n' +
+      deepReadStep1Message(g) + '\n--- the notes (' + g.notes.length + ') ---\n' + deepReadNotesList(g);
+    prev.value = P.preview; prev.style.display = '';
+    status.textContent = 'Shown. Nothing was sent.';
+  });
   copyBtn.addEventListener('click', function () {
-    try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) {}
     var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e2) {}
+    try { out.focus(); out.setSelectionRange(0, out.value.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
     copyBtn.textContent = ok ? 'Copied' : 'Select the text and copy';
   });
   runBtn.addEventListener('click', function () {
-    if (deepReadRun.busy) { return; }
-    deepReadRun.busy = true; runBtn.disabled = true;
-    deepReadRun.report = ''; ta.value = '';
-    var words = { sending: 'Sending…', queued: 'Waiting for Yumi (queued)…', running: 'Yumi is reading… (this can take minutes)', done: 'Done.' };
-    var t0 = new Date().getTime();
-    function shown(w) { status.textContent = (words[w] || w) + ' ' + Math.round((new Date().getTime() - t0) / 1000) + ' s'; }
-    deepReadSendStep({ system: DEEP_READ_STEP1, user: deepReadSampleStep1Message(), maxTokens: 32000, effort: 'medium' },
-                     { onStatus: shown }).then(function (res) {
-      deepReadRun.busy = false; runBtn.disabled = false;
-      deepReadRun.report = deepReadReportText(res, null);
-      ta.value = deepReadRun.report;
-      status.textContent = 'Done in ' + (res.ms / 1000).toFixed(1) + ' s.';
+    if (P.busy) { return; }
+    P.busy = true; runBtn.disabled = true; P.report = ''; out.value = '';
+    var t0 = new Date().getTime(), cur = 'Starting';
+    function tick() { P.status = cur + ' · ' + Math.round((new Date().getTime() - t0) / 1000) + ' s'; status.textContent = P.status; }
+    tick();
+    var timer = setInterval(tick, 1000);
+    var ans = [];
+    for (var k = 0; k < 3; k++) { ans.push({ q: DEEP_READ_QUESTIONS[k], text: P.answers[k], how: 'typed' }); }
+    function end(text, line2) {
+      clearInterval(timer);
+      P.busy = false; runBtn.disabled = false;
+      P.report = text; out.value = text;
+      P.status = line2; status.textContent = line2;
+    }
+    deepReadRun(ans, { onProgress: function (step, label) { cur = (step > 3) ? 'Done' : ('Step ' + step + ' of 3 · ' + label); tick(); } }).then(function (run) {
+      end(deepReadResultText(run, null), 'Done in ' + ((run.ms || 0) / 1000).toFixed(1) + ' s.');
     }, function (err) {
-      deepReadRun.busy = false; runBtn.disabled = false;
-      var refused = deepReadRefusalLine(err);
-      deepReadRun.report = deepReadReportText(null, err || {});
-      ta.value = deepReadRun.report;
-      status.textContent = refused || ('Error: ' + ((err && (err.code || err.message)) || 'unknown'));
+      var e = err || {};
+      var why = deepReadRefusalLine(e);
+      end(deepReadResultText(e.run || null, e), why || ('Error: ' + (e.code || e.message || 'unknown') + (e.step ? ' at step ' + e.step : '')));
     });
   });
-  acts.appendChild(runBtn); acts.appendChild(copyBtn);
+  acts.appendChild(showBtn); acts.appendChild(runBtn); acts.appendChild(copyBtn);
   wrap.appendChild(status);
   wrap.appendChild(acts);
-  wrap.appendChild(ta);
+  wrap.appendChild(prev);
+  wrap.appendChild(out);
   host.appendChild(wrap);
 }

@@ -9,18 +9,20 @@
 //   Y2  today's lens call unchanged: the app's own generateLensNames through the real proxy -- the body reaching
 //       Anthropic equals the body the app sent, Sonnet, 400 tokens, counted once, no held job
 //   Y3  the long-step path: start -> background -> held reply -> pickup; the held doc holds only the reply, the usage
-//       and a status (never the request); pickup by another uid refused (the doc untouched); the doc gone after pickup;
+//       and a status (never the request); pickup by another uid refused (the doc untouched); Y1b: the reply still held
+//       after pickup, a second pickup the same reply (the confirm itself is proved in suite y1b);
 //       pickups never counted; a retried / duplicate invocation makes no second model call; a forged signature makes no
 //       call; garbage never throws; only deepReadJobs is ever written
 //   Y4  leftovers: the scheduled sweep deletes a job 15 minutes old and keeps a fresh one; a start sweeps too; a pickup
-//       of a stale job answers expired and deletes it
+//       of a stale job answers expired and deletes it (Y5 picks up, then confirms: Y1b)
 //   Y5  named errors: an upstream failure, a stream that breaks, a cut-off reply, a refusal, an over-size request (on the
 //       server: 413 before any count or call; on the client: before any network)
 //   Y6  the client's deepReadSendStep end to end through the real proxy and background function: the reply, its usage;
 //       nothing written to the device's storage or the rig's cloud
 //   Y7  the three instruction texts in js/deep-read.js equal the file's STEP 1, 2 and 3 (2,701 / 2,386 / 5,560)
-//   Y8  the hidden #deepread page: no link to it in any room; Run step 1 sends the 220-book sample at effort medium and
-//       32,000 tokens and shows seconds, tokens, cost and the stop reason; an unlisted account is told so
+//   Y8  the hidden #deepread page (Y1b: the test page replaced the timing page; its full proof is suite y1b): no link to
+//       it in any room; Run on screen; Show what would be sent makes no call; a shelf under five makes no call; an
+//       unlisted account is told so
 // Run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/rig/run.ps1 -Suite y1a -Tree . -Label HEAD -Out <log>
 // Rig code, not app code: the app's ES3 rule does not bind it.
 'use strict';
@@ -144,9 +146,9 @@ rigSuite(async function () {
   const pA = await proxy({ praxis_deep_read: { op: 'pickup', job: job } }, A);
   check('Y3 the owner picks up the reply and its usage', [pA.status, pA.json && pA.json.status, pA.json && pA.json.reply, pA.json && pA.json.stop, J(pA.json && pA.json.usage)],
     [200, 'done', '{"books":[{"i":1,"know":"known"}]}', 'end_turn', '{"input":12345,"output":6789,"cacheRead":0,"cacheWrite":0}']);
-  check('Y3 the doc is gone after pickup', await W('__y1.jobs()'), []);
+  check('Y3 Y1b: the reply is still held after pickup, until the app confirms', await W('__y1.jobs()'), [job]);
   const pA2 = await proxy({ praxis_deep_read: { op: 'pickup', job: job } }, A);
-  check('Y3 a second pickup finds nothing', [pA2.status, pA2.json && pA2.json.code], [404, 'deep_read_no_job']);
+  check('Y3 Y1b: a second pickup before the confirm returns the same reply', [pA2.status, pA2.json && pA2.json.status, pA2.json && pA2.json.reply], [200, 'done', '{"books":[{"i":1,"know":"known"}]}']);
   check('Y3 pickups never moved the daily count', await W('__y1.enforceCalls'), countBefore);
   check('Y3 only deepReadJobs was ever written on the cloud store', await W('__y1.writes.filter((w) => String(w[1]).indexOf("/documents/deepReadJobs/") === -1).length'), 0);
 
@@ -171,9 +173,10 @@ rigSuite(async function () {
     const s = await proxy(START(), A);
     await ev('await __y1.settle(80); return 1;');
     const p = await proxy({ praxis_deep_read: { op: 'pickup', job: s.json && s.json.job } }, A);
+    await proxy({ praxis_deep_read: { op: 'confirm', job: s.json && s.json.job } }, A);   // Y1b: deleted at the confirm, not the pickup
     return [p.json && p.json.status, p.json && (p.json.code || p.json.stop), await W('__y1.jobs().length')];
   };
-  check('Y5 an upstream HTTP failure is a named error, the doc gone after pickup', await runOne({ http: 529 }), ['error', 'deep_read_upstream_http_529', 0]);
+  check('Y5 an upstream HTTP failure is a named error, the doc gone after the confirm', await runOne({ http: 529 }), ['error', 'deep_read_upstream_http_529', 0]);
   check('Y5 a stream that breaks before its end is a named error, not an empty reply', await runOne({ text: '{"books":[', broken: true }), ['error', 'deep_read_stream_broken', 0]);
   check('Y5 a cut-off reply comes back with its stop reason (the client names it)', await runOne({ text: '{"books":[{"i":1', stop: 'max_tokens' }), ['done', 'max_tokens', 0]);
   await ev(reset + 'return 1;');
@@ -224,25 +227,24 @@ rigSuite(async function () {
   check('Y7 STEP 3: 5,560 characters, equal to the file', texts[2], [5560, 5560, true]);
 
   // ---------------------------------------------------------------- Y8 the hidden page
-  await stage('Y8', 'the hidden #deepread timing page');
+  await stage('Y8', 'the hidden #deepread page (Y1b: the test page)');
   const links = await ev("let n = 0; for (const f of ['/index.html', '/js/views.js', '/js/yumi-ui.js', '/js/deep-read.js', '/js/app.js']) { const t = await (await fetch(f, { cache: 'no-store' })).text(); " +
     "n += (t.match(/href\\s*=\\s*['\"]#deepread|hash\\s*=\\s*['\"]#deepread|['\"]#deepread['\"]/g) || []).length; } return n + document.querySelectorAll('a[href*=\"deepread\"]').length;");
   check('Y8 no room links to #deepread (index.html, views, yumi-ui, deep-read, app: no href, no hash set to it)', links, 0);
-  await ev(reset + "__y1.anthropicScript.push({ text: '{\"books\":[]}', stop: 'end_turn', inTok: 21000, outTok: 9000 }); location.hash = '#deepread'; return 1;");
+  await ev(reset + "location.hash = '#deepread'; return 1;");
   await P.waitFor("document.querySelector('.deepread-run')", 10000);
   const btn = await ev("const b = document.querySelector('.deepread-run'); const r = b.getBoundingClientRect(); return [b.textContent, r.width > 0 && r.height > 0, b.disabled, document.querySelector('.deepread-out').value];");
-  check('Y8 the page shows Run step 1, on screen, enabled, the report empty', btn, ['Run step 1', true, false, '']);
+  check('Y8 the page shows Run, on screen, enabled, the report empty', btn, ['Run', true, false, '']);
+  const n0 = await W('__y1.clientCalls.length');
+  await ev("document.querySelector('.deepread-show').click(); return 1;");
+  const shown = await ev("return [document.querySelector('.deepread-preview').value.indexOf('--- the step 1 message') === 0, __y1.clientCalls.length - " + n0 + ", __y1.anthropicCalls.length];");
+  check('Y8 Show what would be sent shows the step 1 message and makes no call', shown, [true, 0, 0]);
   await ev("document.querySelector('.deepread-run').click(); return 1;");
-  await P.waitFor("document.querySelector('.deepread-out') && document.querySelector('.deepread-out').value.indexOf('Input tokens') !== -1", 30000);
-  const sent = await W('__y1.anthropicCalls[0] && __y1.anthropicCalls[0].body');
-  check('Y8 Run sends STEP 1 with the 220-book sample, effort medium, 32,000 tokens',
-    sent && [sent.system === (await W('DEEP_READ_STEP1')), (sent.messages[0].content.match(/^\d+\. "/mg) || []).length, sent.output_config.effort, sent.max_tokens], [true, 220, 'medium', 32000]);
-  const rep = await ev("return document.querySelector('.deepread-out').value;");
-  check('Y8 the report shows seconds, tokens, cost at $4 and $20 per million, and the stop reason',
-    [/Seconds \(tap to reply in hand\): \d+\.\d/.test(rep), rep.indexOf('Input tokens: 21000') !== -1, rep.indexOf('Output tokens (thinking included): 9000') !== -1,
-     rep.indexOf('input $0.0840 at $4/M') !== -1, rep.indexOf('output $0.1800 at $20/M') !== -1, rep.indexOf('Stop reason: end_turn') !== -1, !!(await ev("return document.querySelector('.deepread-copy');"))],
-    [true, true, true, true, true, true, true]);
-  await ev(reset + "__y1.env.PRAXIS_DEEP_READ_UIDS = " + J(B) + "; document.querySelector('.deepread-run').click(); return 1;");
+  await P.waitFor("document.querySelector('.deepread-status').textContent.indexOf('five books') !== -1", 15000);
+  check('Y8 a shelf under five books: told so, no call', [await ev("return document.querySelector('.deepread-status').textContent;"), await W('__y1.clientCalls.length - ' + n0)],
+    ['A deep read needs at least five books on the shelf. Nothing was sent.', 0]);
+  await ev("const u = getCurrentUser().uid; ensureUser(u); for (let i = 0; i < 5; i++) { const id = 'bk_y8_' + i; state.books[id] = { id: id, title: 'Y8 book ' + i, author: 'A', addedAt: Date.now() }; ensureBookFields(state.books[id]); state.userBooks[u].bookIds.push(id); } " +
+    "__y1.env.PRAXIS_DEEP_READ_UIDS = " + J(B) + "; document.querySelector('.deepread-run').click(); return 1;");
   await P.waitFor("document.querySelector('.deepread-status').textContent.indexOf('does not allow') !== -1", 15000);
   check('Y8 an unlisted account is told the server refuses it', await ev("return document.querySelector('.deepread-status').textContent;"), 'The server does not allow deep reads for this account.');
   await ev("__y1.routeClient(false); return 1;");

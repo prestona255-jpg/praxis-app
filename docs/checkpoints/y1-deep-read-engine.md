@@ -342,3 +342,268 @@ used the UI's build settings.
 Stage 0 ~10:26–10:41 (≈15) · recon gate + design + host docs 10:42–10:53 (≈11) · build 10:53–10:58 (≈5) · proof,
 failing-first and mutations 10:58–11:06 (≈8) · reviewer + red-team 11:07–11:10 (≈3, in parallel) · fixes + re-proof
 11:10–11:14 (≈4) · full checks from 11:14.
+
+## The push (4 Dec 2026) — recorded after the commit, not yet committed
+- "commit" (Preston): e8869b1 on build/y1-deep-read, subject em-dash intact, 16 files, 1,987 / 7, blobs CR=0, sw.js
+  praxis-v3.354. The commit hook passed (its ES3 notes were on rig code only).
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/y1-deep-read`, unedited. The first run pushed the branch at
+  12:20:37 and watched run **#32** (id 47396699366) until 12:31, when the session ended under it; main untouched
+  (6b912a7). The same script was run again: branch "Everything up-to-date"; run #32 completed **success** with
+  `CHECKS: 49 of 49 passed, 0 failed` (commit e8869b1, praxis-v3.354, sw.js LF); main moved 6b912a7 -> e8869b1, a
+  fast-forward, never forced: `PROMOTE: DONE -- main is e8869b1… (run #32 green)`. `git ls-remote`: main =
+  build/y1-deep-read = e8869b1.
+- Live check from this machine: the origin is unreachable (`curl` -> 000, exit 56, for praxisreader.com and
+  praxis-reading.netlify.app). Discharged by Preston on device: the "After the push" click-path above.
+
+---
+
+# Y1b — the deep read engine and its test page, dark — Stage 0 (read only)
+
+Started 4 Dec 2026. Model: Opus 5.5, default effort. Lane FULL: reviewer and red-team lifted by the brief ("Reviewer
+and red-team"). Stage 0 changed no app, test or tool file; it cut the branch and wrote this section.
+
+## Pre-checks (all PASS)
+- `git fetch origin` clean. Tracked changes: only this file (the Y1a push record, +12 lines). Branch at start
+  `build/y1-deep-read` @ e8869b1. `git merge-base --is-ancestor e8869b1 origin/main` → exit 0 (origin/main IS e8869b1).
+
+## a. Protocol files, branch
+- Found: CLAUDE.md, BETA.md, PROTOCOL.md (v1.3), docs/FIX-PROTOCOL.md (v1.4); .claude/agents fix-red-team,
+  praxis-reviewer, praxis-recon, repo-mapper, studio-mockup, studio-scan = `model: sonnet`, fix-implementer = `inherit`.
+  Missing: none. `sh tools/ground-truth`: HEAD e8869b1, hook ARMED, exit 0.
+- Branch `build/y1b-deep-read-engine` cut from origin/main, HEAD e8869b17b36c, upstream UNSET (as Y1a).
+  origin/main = e8869b17b36c9febca2adc011cc1c9e140f5d7a3. sw.js `praxis-v3.354` → this build `praxis-v3.355`.
+- BETA.md's Y1 row still reads "Y1a built … Y1b not started"; its status is corrected in this build's commit.
+
+## b. Anchors moved since Y1a
+- js/yumi-brain.js, js/state.js, js/integrations.js: unchanged since Stage 0 (no commit touches them after 5af246b).
+  Every yumi-brain / state anchor in Stage 0 holds (re-grepped: `_visibleEntriesForScan` :2856, `nameCollidesWith`
+  :1330, `lensVoiceHit` :1475, `sameLens` / `lensTwinOf` :1495 / :1503, `evalLensNames` :1641, `isYumiYesGranted`
+  state.js:1454, `lensOfferList` :2873, `lensKeptThemes` :2896, `lensAgainstList` :2909, `normalizeStatus` :463).
+- js/views.js: Y1a added 6 lines at :908, so every Stage-0 views.js anchor past it is +6: `lensRunGeneration` 30256 →
+  **30262**, `maybeAutoLensRead` 30386 → **30392**, `lxNotesOn` → **30236**, What Yumi sees' notes row 23284 → **23290**,
+  `captureNote` 5259 → **5265**, `mergeRecordAge` **10657**.
+- Y1a's own files (new anchors for this build): js/deep-read.js `DEEP_READ_WAIT_MS` :132 (14 min → 6), `deepReadSendStep`
+  :173, `deepReadWaitFor` :206, the timing page `renderDeepReadPage` :359 (replaced); netlify/functions/lib/deep-read.js
+  `handle` :151, `_pickup` :211 (deletes at :218); deep-read-core.js `drMarkOf` :67 (ops start / pickup), `drPickup` :132
+  (`del: true` on done / error at :137 / :142).
+
+## c. The rule for which notes Yumi may see (exact)
+A note is sent, and counted on its book, only when ALL of these hold — today's code, no new switch:
+1. the signed-in reader has given the one yes (`isYumiYesGranted`, state.js:1454; also enforced inside
+   `aiProxyRequest`, yumi-brain.js:77 — without it nothing is sent at all);
+2. the master switch is not off: `profile.yumiReadsAlong !== false` (the gate in `assembleContextData`,
+   yumi-brain.js:392). Off → no notes at all; the books still go;
+3. the note is the reader's: `e.userId === uid` (as `lxNotesOn` views.js:30236 and What Yumi sees' Journal count; the
+   substrate itself does not check it);
+4. `e.isPrivate !== true` and `e.register !== 'journal'` (the covenant filter, `_visibleEntriesForScan`
+   yumi-brain.js:2856–2866);
+5. `e.body` is a string that is not blank after trimming (same place).
+Then, unlike the substrate: no cap of 20 and no cut to 240 — every such note, full text (Stage 0 FORK 3a, ruled).
+No note carries a "saved passage" mark (FORK 5). Images are never sent; a photo-only note (blank body) is not a note
+here. The engine reads `state.notebookEntries` directly and calls nothing that writes.
+
+## d. Description trim, and the estimate for a 220-book shelf with descriptions and notes
+**Trim (proposed, Stage 0's rule kept):** tags stripped, whitespace collapsed, cut at 400 characters on a word
+boundary with "…" appended when cut; an empty result is "no description" and counted.
+**Measured basis (Y1a, 4 Dec, live):** step 1 on 220 books, no descriptions: 33,922 characters of system + message
+(measured here with the real `deepReadSampleStep1Message`: 31,221 + 2,701) → **14,065 tokens in** (≈2.4 chars a
+token for that dense list), **6,869 out**, 55.0 s model, 60.5 s tap to reply, $0.19.
+**Assumptions (not measured):** every book has a description near the 400 cap (~115 tokens at ~3.3 chars/token for
+prose); 9 groups averaging ~30 books (books in more than one group); 100 notes Yumi may see, ~300 characters each;
+output speed ~125 tokens/s as measured; ~6 s of start + polling overhead a request.
+
+| step | requests | input tokens | output (thinking incl.) | seconds | cost at $4 / $20 per M |
+|---|---|---|---|---|---|
+| 1 map (medium) | 1 | ~40k | 7–10k | ~65–90 | $0.30–0.36 |
+| 2 read (medium), 3 at once | ~9 | ~7k each, ~63k | 3–6k each, ~40k | ~35–55 each; ~3 waves ≈ 2–3 min | ~$1.05 |
+| 3 propose (high) | 1 | ~30–40k | 8–15k | ~70–130 | $0.28–0.46 |
+| **whole run** | **~11** (+ any re-asks) | **~140k** | **~60k** | **~5–7 min tap to lenses** | **~$1.75 (range $1.3–2.5)** |
+
+Step 2's output is the largest unknown. A run is ~11 counts against the daily 300. Worst case per request: 32,000
+tokens out ≈ 4.3 min, inside the new 6-minute limit.
+
+## e. Does step 1 fit under 240,000 bytes?
+**Yes.** ~142 bytes of fields a book line (measured) + ~385 bytes of trimmed description ≈ **530 bytes a book** →
+220 books ≈ **120 KB** with the system text and wrapper. It stops fitting at about **450 books** if every book has a
+full 400-character description (≈1,600 books with none). Over the cap the page says so before any call
+(`deep_read_too_large`, checked on the device first, then on the server). Step 3 (≈ list + map + nine readings + the
+linked notes, full text) is ~100–130 KB on the same shelf; a reader with many very long notes could pass the cap there —
+the same named error, never a silent cut.
+
+## f. Forks for Preston (numbered options, recommendation first)
+**FORK 1 — a note on more than one book.** (A) it is listed once (one id) under every shelf book it names, and counted
+on each; (B) only under its first book. **Recommend A.**
+**FORK 2 — a note Yumi may see that is on no shelf book** (Inbox, or its book removed). Step 2 is the only step that
+receives notes by book, and step 3 receives only the notes step 2 linked, so such a note has no place in any request.
+(A) not sent; the "what will be sent" line counts it separately ("N notes, M on no book, not sent"); (B) give step 3 an
+extra "notes on no book" block — a change to what step 3 is given. **Recommend A.**
+**FORK 3 — what a re-ask sends.** (A) the same request again, unchanged; (B) the same request plus Yumi's failed reply
+and one line naming what failed (a two-turn message, twice the input). **Recommend A** (the instruction texts stay
+character for character; no new wording to Yumi).
+**FORK 4 — "unreadable" vs "valid JSON".** The brief lists valid JSON as a step-1 check (one re-ask) and also names an
+"unreadable reply" as an immediate error. (A) a reply that is not the asked-for JSON is a failed check: one re-ask, then
+`deep_read_step<N>_bad_reply`; a cut-off, refusal, timeout, broken stream or empty reply is an immediate named error, no
+re-ask; (B) any unparseable reply is an immediate error. **Recommend A.**
+**FORK 5 — the 6 minutes.** (A) per request — each `deepReadSendStep` call, the unit the 14 minutes it replaces
+governed; (B) per step, so step 2's ~9 requests share one 6-minute budget (likely to fire on a big shelf). **Recommend A.**
+Decisions I will carry (mechanical, listed so they are not buried): a held error is also kept until the confirm (one rule
+for every reply); an expired job is still deleted at pickup; a shelf id with no book record is skipped and counted; a
+book in two groups keeps the idea from its first group in step 1's order; the open-offer / kept / later / declined twin
+test is today's `lensTwinOf` (same name, or ≥ 2/3 of the books shared) on book ids mapped from the numbers, and the value
+test is today's `nameCollidesWith`; today's blocklist of genre names is NOT added (the brief's drop list is explicit);
+offers and kept lenses are read straight from `state` without the `ensure*` helpers, so not even an in-memory default is
+written. y1a checks that change with the confirm: "Y3 the doc is gone after pickup" and "Y3 a second pickup finds
+nothing" (both become: held until confirm; a second pickup returns the same reply; gone after confirm).
+
+## Preston's GO (4 Dec 2026) — rulings
+Forks 1–5: all A. Accepted: the five-part note rule (c), the 400-character trim, a held error also waits for the
+confirm, the named y1a checks change. Changed: today's genre blocklist (`LENS_GEN_BLOCKLIST` / `isBlockedLensName`,
+read where it lives) IS a step 3 drop rule, with its own fixture; one surrounding markdown code fence is stripped before
+a reply is judged not valid JSON, with a fixture accepted without a re-ask. Added: the "what will be sent" line counts,
+separately, the notes left out as private, as Journal entries, and as on no shelf book (counts only).
+
+## Recon reviewer gate (FIX-PROTOCOL §1#8) — fix-red-team on this section
+0 hard BLOCK on anchors (every one resolves; aiProxyRequest's consent check is :87, the function :77). Findings:
+- B1 the blocklist — already resolved by Preston's change above.
+- B2 more y1a checks change than §f named. Full list: Y3 :147 "the doc is gone after pickup", Y3 :149 "a second pickup
+  finds nothing", Y5 :176 / :177 / :178 (each asserts no held job right after a raw pickup), and every Y8 check (the
+  timing page this build replaces). Y6 :194 "nothing left held" stays as written and passes only because the client now
+  confirms. Comments at y1a.js:12, :15 and lib/deep-read.js:26–28 go stale and are corrected.
+- B3 the cloud-load latches: today's lens read refuses to run before `lensOffersLoaded` (state.js:3125), and
+  `booksLoaded`, `notebookLoaded`, `themesLoaded` exist (integrations.js:56–70). Taken: the engine refuses to start,
+  with a named error and no call, until all four are true.
+- Notes taken: N1 the client confirms on receipt of a done OR error reply and never fails a step because a confirm
+  failed (the sweep is the fallback: a reply is then held up to ~20 min); N2 the run binds the uid from the signed-in
+  Firebase user and refuses when it differs from `getCurrentUser().uid`; N3 an over-size step 2 or step 3 request is a
+  hard stop (`deep_read_too_large`), never a cut; N4 a repeated shelf id is sent once, a book with no title is sent as
+  (no title); `getProfile` heals values in place, so values are read with the pure `valueNamesFromArr` on the stored
+  array; offers are read with no state filter (open / later / declined / anything else all count, as
+  `lensAgainstList`). N5 (the server's 13-minute upstream limit outlives a 6-minute client) left as is: the brief keeps
+  the server's limits.
+
+---
+
+# Y1b — the build (4–5 Dec 2026, on e8869b1, praxis-v3.355)
+
+Model: Opus 5.5, default effort. Branch `build/y1b-deep-read-engine`. Staged, NOT committed. This file's Y1a push
+record (uncommitted since Y1a) rides this commit.
+
+## What changed
+| file | what | bytes (LF, e8869b1 → now) |
+|---|---|---|
+| js/deep-read.js | the engine (`deepReadGather`, `deepReadSplit`, `deepReadRun` with the step 1/2/3 checks, `deepReadPool` three at a time), `deepReadSendStep` waits 6 min (was 14) and confirms every reply it picks up (a confirm that hangs is given up after 20 s), the `#deepread` test page replacing the timing page (the sample shelf removed); the three instruction texts byte-identical (11,566 B block, `cmp`) | 28,673 → 67,487 |
+| netlify/functions/lib/deep-read-core.js | op `confirm` in the mark; `drPickup` leaves a done or error reply in place; new `drConfirm` (owner already checked; queued/running → 409 untouched; stale → 410 + delete; finished → 200 + delete) | 12,648 → 14,016 |
+| netlify/functions/lib/deep-read.js | `_pickup` hoisted into `_held(…, decide)` used by pickup and confirm (one owner rule, no ceiling call); doc comments | 16,257 → 16,803 |
+| js/views.js | the route comment only ("timing page" → "test page") | +2 |
+| sw.js | `praxis-v3.354` → `praxis-v3.355` (+0) and the deep-read precache comment (+9) | 6,974 → 6,983 |
+| BETA.md | the Y1 row: wording (deleted at the confirm) and status; still 150 lines | 15,369 → 15,518 |
+| tools/rig/scenarios/y1a.js | the checks the confirm and the new page change (below); 66 checks as before | 26,736 → 27,029 |
+| tools/rig/fixtures/y1/server-sim.js | `W.responder` (answer by request), `W.failConfirms`, `W.hangConfirms`; unused by y1a | 13,707 → 14,358 |
+| tools/rig/scenarios/y1b.js · tools/rig/fixtures/y1/y1b-fixtures.js | NEW: the proof | 25,280 · 13,403 |
+`js/yumi-brain.js`, state.js, integrations.js, claude-proxy.js, firestore.rules: no diff. Foundations: lumen-amber md5
+631bc2aa…, marks.js 772886c0… — unchanged. ES3: no const / let / => / class / backtick in js/deep-read.js; parse OK.
+
+## How the engine reads the rulings (decisions, for Preston's read)
+- Notes: the five-part rule exactly (c); Journal is counted before private; a note on several shelf books is listed
+  once under each and counted on each (FORK 1); a note on no shelf book is not sent and counted (FORK 2); the line
+  also counts private, Journal and no-shelf-book notes (counts only).
+- Re-ask: the same request unchanged, once (FORK 3). Not valid JSON → one re-ask, after one surrounding code fence is
+  stripped (FORK 4 + the ruling); cut-off, refusal, timeout, broken stream, empty → the named error at once.
+- 6 minutes per request (FORK 5). A run never starts until the four load latches are open, the signed-in Firebase uid
+  equals `getCurrentUser().uid`, and the shelf has five books (each a named error, no call).
+- Step 3 drop rules, in this order: no name · over seven words · today's blocklist (`isBlockedLensName`, read where it
+  lives, deep-read.js `deepReadCheckStep3`) · source neither said nor books · a book number not given · under two
+  real books · said / notes / ideas not a list · a thought id not given · said empty when source is said · a note id
+  not given · an idea for a thin book · an idea not exactly step 2's (first group's) idea · tie missing or over 160 ·
+  question over 110 or without a final ? · a quotation mark in tie or question (' and ’ between two letters are
+  apostrophes) · a reader-claim phrase (`lensVoiceHit`) in name, tie or question · the name collides with a declared
+  value (`nameCollidesWith`) · the same lens (`lensTwinOf`: same name, or ≥ 2/3 of the books) as a kept, open,
+  set-aside or turned-down lens · then over eight. Thin lists recomputed from step 1; the first five shown.
+- Step 1: a number not on the shelf is taken out of its group and recorded (the group still needs two real books);
+  a group id that is not a short plain id, or repeats one, becomes g<k> and is recorded (red-team N2).
+- Step 2: when one group fails, no sibling asks again, nothing new starts, and the error is returned only when every
+  request already in flight has settled, so the report counts every paid request (red-team N5).
+
+## The proof
+- **rig y1b on this build: 78 / 78 passed, 0 failed.** Z1 260 books sent once each (the repeated and the stale id
+  skipped; descriptions one line, tags stripped, 400 on a word boundary; a description cannot forge a book line);
+  Z2 private / Journal / another reader's / blank notes in no request and no count, a no-book note not sent, reads-along
+  off sends none; Z3 step 1 re-ask once, twice = `deep_read_step1_bad_reply`, cut-off = `deep_read_cut_off` with
+  `map === null` and its cost, not JSON re-asked, a fenced reply accepted without a re-ask, bad numbers taken out,
+  forged / repeated group ids renamed; Z4 nine groups never more than three requests outstanding (counted from the
+  device's own start and confirm calls), book 29 keeps g1's idea, a dropped book re-asked once, twice = the named error,
+  a book number sent as text fails, a note id not given fails, a failed group returns with nothing outstanding and
+  every paid request in the report; Z5 one fixture per drop rule (20, reasons matched word for word), three clean
+  lenses kept (Freire's and hooks’s kept), nine lenses → eight, five shown, three held; Z6 the splitter (exact slices,
+  the Stage 0 examples, "teh" kept); Z7 the confirm (409 while running; held after pickup; a second pickup the same
+  reply; another uid / unlisted / no token refused; the owner's confirm deletes; neither moves the daily count; a lost
+  or hanging confirm never fails the step; an error is confirmed too); Z8 `DEEP_READ_WAIT_MS` 360000 and a step still
+  unanswered after 6 minutes (clock moved) ends `deep_read_timeout` at step 1; Z9 a full run leaves localStorage, the
+  shelf, notes, lenses, offers and profile byte-identical and writes nothing to the rig's cloud, no Sonnet call, no
+  lens-names stamp; Z10 js/yumi-brain.js = e8869b1's (length 188,248, FNV-1a 1161173887 — computed independently in
+  cscript and in the browser); Z11 the test page (the three questions, the sent line word for word, Show = no call,
+  Run shows lenses / drops / counts / per-step and total seconds, tokens and cost, HTML from a reply and a note shown as
+  text with no element made, Copy, an unlisted account told so).
+- **Failing first** on the origin/main tree (e8869b1): 3 / 9 passed, 6 failed, then STOPPED in [Z2] (the passes are the
+  file load, the fixture write and "no secret note sent" — nothing was sent at all).
+- **Mutants**, each a scratch copy: A (private notes let through, blocklist off, pool of four) → 9 FAIL on exactly those
+  checks; B (pickup deletes again, fence not stripped) → 8 FAIL (Z3 fence, Z5 nine, Z7 ×6); C (14-minute wait) → Z8
+  FAIL then stopped; D (group ids not cleaned, pool rejects at once) → 2 FAIL (Z3 ids, Z4 nothing outstanding).
+- **rig y1a: 66 / 66** (count kept). Changed, as the recon gate named: Y3 :149 "the reply is still held after pickup,
+  until the app confirms" (was "the doc is gone after pickup") and :151 "a second pickup before the confirm returns
+  the same reply" (was "finds nothing"); Y5 `runOne` confirms after its pickup, so :176–:178 keep their values and
+  :176's label says "after the confirm"; Y8 re-targeted to the test page (no link, Run on screen, Show makes no call,
+  a shelf under five makes no call, an unlisted account told so, no page error). Y6 :194 "nothing left held" is
+  unchanged and passes only because the client now confirms. The y1a header comments were updated.
+- **Full `tools/checks.ps1`** on the final bytes: **`CHECKS: 50 of 50 passed, 0 failed`** (5 Dec, after every fix; 49 before plus rig y1b). Every harness and suite at its count: fx1c 72, delete 58, export 58, ceiling-core 36, lens-data 101, lens-eval 68, r1 88, r3 68, r2-test 116, lc2 76, kit 10; rig _template 1, b2 231, b3 270, capture-circle 259, d1a 82, fb-1a 99, fb-1a-extras 20, fix-a 51, motion-switch 12, r2 158, r3 32, y1a 66, y1b 78.
+
+## Gates
+- Recon gate (fix-red-team): above.
+- Reviewer (praxis-reviewer, Sonnet): HOLD on one finding, FIXED: my Y8 rewrite had turned `\\s` into `\s` in y1a's
+  "no room links to #deepread" regex (a weaker check, unnamed) — restored byte for byte from e8869b1:229, y1a re-run
+  66/66. NITs: a stale "picked up" in lib/deep-read.js's write comment — FIXED ("confirmed"); the page's cost words are
+  a projection (below); sw.js changed two lines (the version, the precache comment); duplicate group ids — FIXED with
+  N2. Otherwise PASS: ES3, parse, foundations, texts, EOL (i/lf w/lf), saves nothing, notes rule, honest empty states,
+  existing classes only, rig evidence.
+- Red-team (fix-red-team, Sonnet, deep): no BLOCK; held on all five attack lines (notes, wrong account, cut-off as
+  empty, hidden instructions, HTML). NOTEs: N1 = the reviewer's regex (FIXED); N2 a group id from step 1 went bare into
+  step 2's message — FIXED (renamed unless a short plain id, proved Z3); N3 step 2 accepted "4" for 4 — FIXED (proved
+  Z4); N5 a failed group let siblings re-ask and the report undercount — FIXED (proved Z4); N6 a hanging confirm could
+  hold a step forever — FIXED (20 s, proved Z7); N7 the no-lenses line now says the run ended at step N — FIXED;
+  N4 and N8 are residuals below.
+
+## Residuals (named, not absorbed)
+- R1 (red-team N4) the step 3 prompt also asks for: at most four ideas, ideas only for the lens's own books, at most two
+  lenses from the books alone, said empty when source is books. None is in the brief's drop list, so none is checked.
+- R2 A malformed confirm (unparseable body or a misspelt op) falls into claude-proxy's ordinary, counted path — the same
+  as Y1a's pickup; the app never sends one.
+- R3 An unconfirmed reply (a lost or hanging confirm, or a page closed mid-run) stays held, server-only, until the
+  15-minute rule and the 5-minute sweep: up to ~20 minutes (was: until pickup).
+- R4 The server's 13-minute upstream limit outlives the app's 6 minutes: a request the app gave up on keeps running and
+  is counted (the brief keeps the server's limits).
+- R5 After a failed run the page is free again only when nothing of that run is in flight (fixed by N5), but a second
+  Run can then start while a background model call of the first is still finishing on the server.
+- R6 The page's words "About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books" are Stage 0's
+  projection (groups + 2 requests, plus re-asks), not a measurement; Preston's run measures it.
+- R7 The test page reuses #diag's classes: on a phone the text runs to the screen's edge and the answer boxes are tall
+  (the class's own height). Hidden page; not a designed surface; no felt pass asked for.
+
+## What was not checked
+- Nothing ran on Netlify, Firestore or Anthropic: the rig runs the real function files with fakes at the network edge.
+  No paid call was made. Real reply quality, real step times and the real 6-minute path are Preston's run.
+- Persistence: nothing is saved by design; the rig is signed out of real Firebase.
+- Screenshots (5 Dec 16:4x, dpr 1, local static server, SIGNED OUT — the page with the questions, the boxes and "Sign in
+  first.", no reader data): 1360 × 900 and 390 × 844, kept out of the commit. The answer boxes are 16 px on the phone.
+
+## After the push (Preston)
+Open https://praxisreader.com/#deepread signed in as a listed account with the one yes; hard-refresh; confirm
+praxis-v3.355. Check the line (books, descriptions, notes, the left-out counts); tap **Show what would be sent** (no
+call) and skim it; type the three answers; tap **Run** once and wait (the line counts seconds by step; about 11 of the
+day's 300 calls); tap **Copy** and paste the report back. PASS: "Result: OK" or a named error with its step; the
+lenses with their sources, words and books; seconds, tokens and cost per step and in total.
+
+## Minutes (wall clock)
+Stage 0 4 Dec ~16:20–16:43 (≈23) · recon gate + rulings recorded ~16:44–16:50 (≈6) · build 16:50–16:59 (≈9) · rig
+suites, failing-first and mutants 16:59–17:10 (≈11) · (stopped overnight) · 5 Dec: version, BETA, screenshots
+16:45–16:51 (≈6) · reviewer + red-team in parallel ≈4 · fixes + new proofs + re-runs 16:51–16:59 (≈8) · full checks
+from 17:00.

@@ -1,4 +1,4 @@
-// Praxis rig -- Y1a server simulator, loaded into a device by the y1a suite. It runs the REAL Netlify function
+// Praxis rig -- Y1a server simulator (Y1b: W.responder, W.failConfirms, W.hangConfirms), loaded into a device by the y1a suite. It runs the REAL Netlify function
 // files of the tree under test (claude-proxy.js, deep-read-background.js, deep-read-sweep.mjs, lib/deep-read.js,
 // lib/deep-read-core.js), fetched from the device's own origin byte for byte, inside this page. What is fake is only
 // what sits at the network's edge and the ceiling (its own harness proves it):
@@ -114,7 +114,8 @@
     url = String(url);
     if (url === 'https://api.anthropic.com/v1/messages') {
       W.anthropicCalls.push({ headers: opts.headers, body: JSON.parse(opts.body) });
-      const script = W.anthropicScript.length ? W.anthropicScript.shift() : { text: '{"ok":true}' };
+      // Y1b: W.responder(body) answers by what was asked (steps run three at a time, so a queue cannot); else the queue.
+      const script = (typeof W.responder === 'function') ? W.responder(JSON.parse(opts.body)) : (W.anthropicScript.length ? W.anthropicScript.shift() : { text: '{"ok":true}' });
       if (script.ordinary) { return new Response(JSON.stringify(script.ordinary), { status: 200, headers: { 'content-type': 'application/json' } }); }
       return anthropicResponse(script);
     }
@@ -215,6 +216,11 @@
           W.failPickups--;
           return new Response(JSON.stringify({ code: 'deep_read_unavailable' }), { status: 503 });
         }
+        if (W.failConfirms > 0 && parsed.praxis_deep_read && parsed.praxis_deep_read.op === 'confirm') {   // Y1b: a lost confirm
+          W.failConfirms--;
+          throw new TypeError('rig: confirm dropped');
+        }
+        if (W.hangConfirms && parsed.praxis_deep_read && parsed.praxis_deep_read.op === 'confirm') { return new Promise(function () {}); }   // Y1b: a confirm that never answers
         const res = await W.mod('claude-proxy.js').handler({ httpMethod: 'POST', headers: hdr, body: opts.body, isBase64Encoded: false });
         return new Response(res.body, { status: res.statusCode, headers: res.headers });
       }

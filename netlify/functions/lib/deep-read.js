@@ -25,7 +25,10 @@
 //      status. It never throws: every failure is a named status.
 //   4. PICKUP: the same uid gate, NO ceiling call (pickups are never counted), the
 //      job must belong to the caller (else 403, the doc untouched); done or error
-//      is handed over and the doc deleted; queued / running says so.
+//      is handed over and the doc LEFT in place (Y1b); queued / running says so.
+//      CONFIRM (Y1b): the app says it has the reply; the same uid gate and owner
+//      rule, never counted; a finished job is then deleted. An unconfirmed reply
+//      can be picked up again (the same reply) until the 15-minute rule takes it.
 //   5. A leftover is deleted once it is 15 minutes old: by the sweep at every
 //      start, and by the scheduled function deep-read-sweep (every 5 minutes).
 //
@@ -167,7 +170,8 @@ async function handle(event, nowMs) {
   var listed = core.listed(uid, process.env.PRAXIS_DEEP_READ_UIDS);
   if (listed === 'unconfigured') { return _json(503, { error: 'deep read unconfigured', code: 'deep_read_unconfigured' }); }
   if (listed !== 'listed') { return _json(403, { error: 'not a deep-read account', code: 'deep_read_not_listed' }); }
-  if (mark.op === 'pickup') { return _pickup(sa, uid, mark.job, nowMs); }
+  if (mark.op === 'pickup') { return _held(sa, uid, mark.job, nowMs, core.pickup, 'pickup'); }
+  if (mark.op === 'confirm') { return _held(sa, uid, mark.job, nowMs, core.confirm, 'confirm'); }
   return _start(event, sa, uid, body, nowMs);
 }
 
@@ -208,17 +212,19 @@ async function _start(event, sa, uid, body, nowMs) {
   return _json(202, { job: jobId });
 }
 
-async function _pickup(sa, uid, jobId, nowMs) {
+// A pickup or (Y1b) a confirm: the owner rule, then core.pickup / core.confirm
+// decides what is answered and whether the held doc is deleted. Never counted.
+async function _held(sa, uid, jobId, nowMs, decide, what) {
   if (!core.owns(uid, jobId)) { return _json(403, { error: 'not your job', code: 'deep_read_not_yours' }); }
   var projectId = sa.project_id;
   try {
     var access = await ceiling.saAccessToken(sa, nowMs);
     var got = await _getJob(projectId, access, jobId);
-    var d = core.pickup(got ? got.doc : null, nowMs);
+    var d = decide(got ? got.doc : null, nowMs);
     if (d.del) { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); }
     return _json(d.http, d.body);
   } catch (e) {
-    console.error('deep-read: pickup', e && e.message);
+    console.error('deep-read: ' + what, e && e.message);
     return _json(503, { error: 'deep read unavailable', code: 'deep_read_unavailable' });
   }
 }
@@ -267,7 +273,7 @@ async function runJob(event, nowMs) {
   var fields = _toFields(rec), mask = [], k;
   for (k in fields) { if (Object.prototype.hasOwnProperty.call(fields, k)) { mask.push(k); } }
   try {
-    // exists:true -- a job swept or picked up meanwhile is not brought back.
+    // exists:true -- a job swept or confirmed meanwhile is not brought back.
     await _commit(projectId, access, [ {
       update: { name: _docName(projectId, jobId), fields: fields },
       updateMask: { fieldPaths: mask },

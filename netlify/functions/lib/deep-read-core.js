@@ -7,6 +7,8 @@
 //   - what a deep-read request may contain (Opus 5.5 only, max_tokens <= 32,000);
 //   - the held job: its id (uid + '__' + random), who may pick it up, when it is
 //     stale (15 minutes), the ONLY fields it may hold;
+//   - Y1b: a reply is handed over at pickup and LEFT in place; it is deleted only
+//     when the app confirms it has it (op 'confirm'), or at 15 minutes;
 //   - reading Anthropic's streamed reply (server-sent events) into text, usage
 //     and a stop reason, and the named error when the stream did not finish.
 //
@@ -62,14 +64,16 @@ function drListed(uid, envStr) {
 
 function drIsArray(a) { return Object.prototype.toString.call(a) === '[object Array]'; }
 
-// The deep-read mark: a TOP-LEVEL praxis_deep_read object with op 'start' or
-// 'pickup'. Anything else is not a deep read (the ordinary path answers it).
+// The deep-read mark: a TOP-LEVEL praxis_deep_read object with op 'start',
+// 'pickup' or (Y1b) 'confirm'. Anything else is not a deep read (the ordinary
+// path answers it).
 function drMarkOf(body) {
   if (!body || typeof body !== 'object' || drIsArray(body)) { return null; }
   var m = body.praxis_deep_read;
   if (!m || typeof m !== 'object' || drIsArray(m)) { return null; }
   if (m.op === 'start') { return { op: 'start' }; }
   if (m.op === 'pickup') { return { op: 'pickup', job: (typeof m.job === 'string') ? m.job : '' }; }
+  if (m.op === 'confirm') { return { op: 'confirm', job: (typeof m.job === 'string') ? m.job : '' }; }
   return null;
 }
 
@@ -127,23 +131,39 @@ function drIsStale(createdAt, nowMs) {
 }
 
 // THE PICKUP DECISION. doc = { status, createdAt, ... } or null. Returns
-// { http, body, del } -- del: delete the held doc (done, error, or stale).
+// { http, body, del } -- del: delete the held doc (stale only).
+// Y1b: a done or error reply is handed over and LEFT in place (del: false); the app
+// confirms it has it and the confirm deletes it (drConfirm). An unconfirmed reply
+// can be picked up again, the same reply, until it is 15 minutes old.
 // The caller has ALREADY established that uid owns jobId (drOwns).
 function drPickup(doc, nowMs) {
   if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
   if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
   if (doc.status === 'queued' || doc.status === 'running') { return { http: 200, body: { status: doc.status }, del: false }; }
   if (doc.status === 'done') {
-    return { http: 200, del: true, body: { status: 'done', reply: doc.reply || '', stop: doc.stop || '',
+    return { http: 200, del: false, body: { status: 'done', reply: doc.reply || '', stop: doc.stop || '',
       usage: { input: doc.inTok || 0, output: doc.outTok || 0, cacheRead: doc.cacheRead || 0, cacheWrite: doc.cacheWrite || 0 },
       ms: doc.ms || 0 } };
   }
   if (doc.status === 'error') {
-    return { http: 200, del: true, body: { status: 'error', code: doc.code || 'deep_read_failed',
+    return { http: 200, del: false, body: { status: 'error', code: doc.code || 'deep_read_failed',
       usage: { input: doc.inTok || 0, output: doc.outTok || 0, cacheRead: doc.cacheRead || 0, cacheWrite: doc.cacheWrite || 0 },
       ms: doc.ms || 0 } };
   }
   return { http: 200, del: true, body: { status: 'error', code: 'deep_read_failed' } };
+}
+
+// Y1b THE CONFIRM DECISION: the app says it has the reply. Same owner rule as a
+// pickup (the caller has ALREADY checked drOwns) and, like a pickup, never counted.
+// Only a finished job (done or error) is deleted by a confirm: a queued or running
+// job is refused untouched, so a confirm can never cut a model call short.
+function drConfirm(doc, nowMs) {
+  if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
+  if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
+  if (doc.status === 'queued' || doc.status === 'running') {
+    return { http: 409, body: { error: 'not finished', code: 'deep_read_not_finished' }, del: false };
+  }
+  return { http: 200, body: { status: 'confirmed' }, del: true };
 }
 
 // The ONLY fields a held job may carry (ruling 1: Yumi's reply, the API's usage
@@ -224,7 +244,7 @@ if (typeof module === 'object' && module && module.exports) {
     STALE_MS: DR_STALE_MS, COLLECTION: DR_COLLECTION,
     utf8Bytes: drUtf8Bytes, parseUids: drParseUids, listed: drListed, markOf: drMarkOf,
     checkRequest: drCheckRequest, jobId: drJobId, validJobId: drValidJobId, owns: drOwns,
-    isStale: drIsStale, pickup: drPickup, docFields: drDocFields, sigInput: drSigInput,
+    isStale: drIsStale, pickup: drPickup, confirm: drConfirm, docFields: drDocFields, sigInput: drSigInput,
     sseStart: drSseStart, sseFeed: drSseFeed, sseResult: drSseResult
   };
 }

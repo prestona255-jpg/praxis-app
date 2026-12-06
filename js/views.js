@@ -905,7 +905,7 @@ function renderRoute() {
     renderShelfDiagnostic();
     return;
   }
-  // Y1a: #deepread -- the hidden deep-read timing page (js/deep-read.js). No room
+  // Y1a/Y1b: #deepread -- the hidden deep-read test page (js/deep-read.js). No room
   // links here; like #diag it changes nothing and saves nothing.
   if (parts[0] === 'deepread' && typeof renderDeepReadPage === 'function') {
     renderDeepReadPage();
