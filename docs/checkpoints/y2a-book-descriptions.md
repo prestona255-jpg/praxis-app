@@ -446,3 +446,13 @@ Staged by name, NOT committed: BETA.md, docs/checkpoints/y1-deep-read-engine.md,
 js/deep-read.js, js/integrations.js, js/intros.js, js/views.js, sw.js, tools/rig/scenarios/y2a.js. The full staged
 diff: C:\Users\pallen\Downloads\y2a-book-descriptions-staged-diff.txt (not staged). Commit on Preston's word "commit";
 push is its own word (tools/promote.ps1 -Branch build/y2a-book-descriptions, unedited).
+
+## The push (6 Dec 2026) — recorded after the commit; rides the next build
+- "commit" (Preston): 6c4c3c6 on build/y2a-book-descriptions, praxis-v3.356, 9 files, +1,429 / -9, subject em-dash
+  intact, staged blobs CR=0.
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/y2a-book-descriptions`, unedited: branch run **#36**
+  (id 47710956285) green, `CHECKS: 51 of 51 passed, 0 failed` (commit 6c4c3c6, praxis-v3.356, sw.js LF); main moved
+  b8d524c -> 6c4c3c6, a fast-forward, never forced: `PROMOTE: DONE -- main is 6c4c3c6… (run #36 green)`.
+  `git ls-remote`: main = build/y2a-book-descriptions = 6c4c3c6.
+- Live check from this machine: the origin is unreachable (`curl` -> 000, exit 56, praxisreader.com and
+  praxis-reading.netlify.app). Discharged by Preston on device: "After the push (Preston)" above.

@@ -3,6 +3,14 @@
 // Y2a (6 Dec 2026): the test page also carries the "Book descriptions" block, whose Look up
 // starts the description fill (integrations.js descFillStart), which DOES save, to the books
 // only; and the copied report now carries the "Will send" line.
+// Y2b (15 Dec 2026): a read that ends with Result OK is KEPT (deepReadKeep, called by the page,
+// never by deepReadRun, which still saves nothing): Yumi's step 1 map, each book's known or thin
+// with its title and author, the three answers exactly as typed, every kept lens (shown or held)
+// and the counts, in the reader's own lens-offers document (state.userLensOffers[uid].readings,
+// the newest five), through markLensOffersDirty + saveState. A read that fails or is stopped keeps
+// nothing. The page also keeps the screen on during a read, leaves time in the back out of the
+// 6-minute limit, asks at once on return, and pauses at a step whose reply the server no longer
+// holds (deep_read_reply_gone) until the reader taps "Run step N again" or "End the read".
 //
 // What this file holds:
 //   - the three instruction texts, character for character from
@@ -140,6 +148,64 @@ var DEEP_READ_PROXY_PATH = '/.netlify/functions/claude-proxy';
 var DEEP_READ_PRICE_IN   = 4;                   // dollars per million tokens (Opus 5.5)
 var DEEP_READ_PRICE_OUT  = 20;
 
+// ---- Y2b: time in the back, the at-once ask, the screen kept on ---------------------------
+// A step's 6-minute limit counts only time the page was in front: time in the back (the phone
+// locked, another app in front) is left out while a reply may be waiting. When the page comes
+// to the front again, every request waiting for its next pickup asks at once, and the screen
+// lock is asked for again (the browser lets go of it whenever the page goes to the back).
+var deepReadAway = { since: 0, total: 0, waiters: [] };
+function deepReadHidden() { return (typeof document !== 'undefined') && document.visibilityState === 'hidden'; }
+function deepReadAwayMs() {
+  return deepReadAway.total + (deepReadAway.since ? (new Date().getTime() - deepReadAway.since) : 0);
+}
+function deepReadOnVisibility() {
+  var now = new Date().getTime(), list, i;
+  if (deepReadHidden()) { if (!deepReadAway.since) { deepReadAway.since = now; } return; }
+  if (deepReadAway.since) { deepReadAway.total = deepReadAway.total + (now - deepReadAway.since); deepReadAway.since = 0; }
+  list = deepReadAway.waiters.slice(0);
+  for (i = 0; i < list.length; i++) { try { list[i](); } catch (e) {} }
+  deepReadLockAsk();
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  if (deepReadHidden()) { deepReadAway.since = new Date().getTime(); }
+  document.addEventListener('visibilitychange', deepReadOnVisibility);
+}
+
+// The screen lock (the Screen Wake Lock API): asked for when a read starts, let go when it ends,
+// fails or pauses. A browser without it, or one that refuses, still runs the read.
+var deepReadLock = { want: false, s: null, busy: false, asked: 0, got: 0, freed: 0, state: '' };
+function deepReadLockAsk() {
+  var L = deepReadLock, wl = (typeof navigator !== 'undefined') ? navigator.wakeLock : null;
+  if (!L.want || L.s || L.busy || deepReadHidden()) { return; }
+  if (!wl || typeof wl.request !== 'function') { if (!L.got) { L.state = 'none'; } return; }
+  L.asked++; L.busy = true;
+  try {
+    wl.request('screen').then(function (s) {
+      L.busy = false;
+      if (!L.want || !s) { if (s) { L.freed++; try { s.release(); } catch (e1) {} } return; }
+      L.s = s; L.got++; L.state = 'on';
+      if (s.addEventListener) { s.addEventListener('release', function () { if (L.s === s) { L.s = null; } }); }
+    }, function () { L.busy = false; if (!L.got) { L.state = 'refused'; } });
+  } catch (e) { L.busy = false; if (!L.got) { L.state = 'refused'; } }
+}
+function deepReadLockOn(fresh) {
+  if (fresh) { deepReadLock.asked = 0; deepReadLock.got = 0; deepReadLock.freed = 0; deepReadLock.state = ''; }
+  deepReadLock.want = true;
+  deepReadLockAsk();
+}
+function deepReadLockOff() {
+  var L = deepReadLock, s = L.s;
+  L.want = false; L.s = null;
+  if (s) { L.freed++; try { s.release(); } catch (e) {} }
+}
+function deepReadLockLine() {
+  var L = deepReadLock;
+  if (L.got) { return 'Screen kept on: yes'; }
+  if (L.state === 'none') { return 'Screen kept on: no (this browser does not offer it)'; }
+  if (L.state === 'refused') { return 'Screen kept on: no (the browser refused)'; }
+  return 'Screen kept on: no';
+}
+
 // The UTF-8 byte length of a string (no TextEncoder in ES3).
 function deepReadUtf8Bytes(s) {
   var n = 0, i, c, d;
@@ -191,7 +257,7 @@ function deepReadSendStep(step, opts) {
   var bytes = deepReadUtf8Bytes(JSON.stringify(body));
   if (bytes > DEEP_READ_MAX_BYTES) { return Promise.reject(deepReadError('deep_read_too_large', { bytes: bytes })); }
   var url = PRAXIS_API_BASE + DEEP_READ_PROXY_PATH;
-  var t0 = new Date().getTime();
+  var t0 = new Date().getTime(), away0 = deepReadAwayMs();   // Y2b: time in the back is counted from here
   var pollMs = (typeof o.pollMs === 'number') ? o.pollMs : DEEP_READ_POLL_MS;
   var waitMs = (typeof o.waitMs === 'number') ? o.waitMs : DEEP_READ_WAIT_MS;
   function say(w) { if (typeof o.onStatus === 'function') { try { o.onStatus(w); } catch (e) {} } }
@@ -203,7 +269,7 @@ function deepReadSendStep(step, opts) {
                           { status: r.status, resetAt: j.resetAt || null });
     }
     say('queued');
-    return deepReadWaitFor(url, j.job, t0, pollMs, waitMs, say);
+    return deepReadWaitFor(url, j.job, t0, pollMs, waitMs, say, away0);
   });
 }
 
@@ -226,12 +292,27 @@ function deepReadConfirm(url, job) {
 // Pick the reply up: ask every pollMs until it is done or failed, then confirm it.
 // A pickup or a confirm is never counted against the daily limit (the server answers
 // both before the count).
-function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
-  return new Promise(function (resolve, reject) {
-    var misses = 0;
+// Y2b: the limit counts only time in front (away0 = deepReadAwayMs() when the step was sent);
+// the page's return to the front asks at once (deepReadAway.waiters); a reply the server no
+// longer holds (410 deep_read_expired, 404 deep_read_no_job) is the named error
+// deep_read_reply_gone, which deepReadAsk turns into a pause.
+function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0) {
+  var a0 = (typeof away0 === 'number') ? away0 : deepReadAwayMs();
+  return new Promise(function (resolve0, reject0) {
+    var misses = 0, timer = null;
+    function off() {
+      var w = deepReadAway.waiters, k;
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      for (k = w.length - 1; k >= 0; k--) { if (w[k] === wake) { w.splice(k, 1); } }
+    }
+    function resolve(v) { off(); resolve0(v); }
+    function reject(e) { off(); reject0(e); }
+    function wake() { if (timer !== null) { clearTimeout(timer); timer = null; ask(); } }
+    function front() { return new Date().getTime() - t0 - (deepReadAwayMs() - a0); }
+    deepReadAway.waiters.push(wake);
     function later() {
-      if (new Date().getTime() - t0 > waitMs) { reject(deepReadError('deep_read_timeout', { ms: new Date().getTime() - t0 })); return; }
-      setTimeout(ask, pollMs);
+      if (front() > waitMs) { reject(deepReadError('deep_read_timeout', { ms: new Date().getTime() - t0 })); return; }
+      timer = setTimeout(ask, pollMs);
     }
     function settle(j) {
       var u = j.usage || {};
@@ -250,6 +331,7 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
       });
     }
     function ask() {
+      timer = null;
       aiProxyRequest(url, { praxis_deep_read: { op: 'pickup', job: job } }).then(function (r) {
         var j = r.json || {};
         // A passing 502 / 503 / 504 (the host, or the store a moment unavailable) is
@@ -258,6 +340,10 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
           misses = misses + 1;
           if (misses >= 3) { reject(deepReadError((typeof j.code === 'string') ? j.code : ('deep_read_http_' + r.status), { status: r.status })); return; }
           later();
+          return;
+        }
+        if ((r.status === 410 && j.code === 'deep_read_expired') || (r.status === 404 && j.code === 'deep_read_no_job')) {
+          reject(deepReadError('deep_read_reply_gone', { status: r.status, server: j.code, ms: new Date().getTime() - t0, away: deepReadAwayMs() - a0 }));
           return;
         }
         if (!r.ok) {
@@ -275,7 +361,7 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say) {
         later();
       });
     }
-    setTimeout(ask, pollMs);
+    timer = setTimeout(ask, pollMs);
   });
 }
 
@@ -745,12 +831,17 @@ function deepReadCheckStep3(text, g, run, given) {
 // unchanged (ruled); a second failure is the step's named error. Transport errors
 // (cut off, refusal, timeout, broken stream, empty, the server's refusals) are named
 // errors at once, never retried here.
+// Y2b (ruled F8): a reply the server no longer holds (deep_read_reply_gone) does not end the
+// read: this request waits, the page is told (opts.onGone), and nothing is sent again until the
+// reader taps "Run step N again" (run.again: the same request, once more, a new paid request) or
+// "End the read" (run.endGone: the read ends and keeps nothing). Its siblings carry on; once
+// another request of the run has failed, a waiting one ends with that failure (red-team N5).
 function deepReadAsk(run, stepNo, label, req, check) {
-  function one(attempt) {
+  function one(attempt, again) {
     run.active++; if (run.active > run.maxActive) { run.maxActive = run.active; }
-    var rec = { step: stepNo, label: label, attempt: attempt, ms: 0, serverMs: 0, usage: null, stop: '', text: '', error: '' };
+    var rec = { step: stepNo, label: label, attempt: attempt, again: !!again, ms: 0, serverMs: 0, usage: null, stop: '', text: '', error: '' };
     run.calls.push(rec);
-    run.say(stepNo, label + (attempt > 1 ? ' (asked again)' : ''));
+    run.say(stepNo, label + (attempt > 1 ? ' (asked again)' : '') + (again ? ' (sent again)' : ''));
     return deepReadSendStep(req, { pollMs: run.pollMs, waitMs: run.waitMs }).then(function (res) {
       run.active--;
       rec.ms = res.ms; rec.serverMs = res.serverMs; rec.usage = res.usage; rec.stop = res.stop; rec.text = res.text;
@@ -771,10 +862,16 @@ function deepReadAsk(run, stepNo, label, req, check) {
       if (typeof e.text === 'string') { rec.text = e.text; }
       if (typeof e.stop === 'string') { rec.stop = e.stop; }
       if (!e.step) { e.step = stepNo; e.label = label; }
+      if (e.code === 'deep_read_reply_gone' && typeof run.onGone === 'function' && !run.failed && !run.ended) {
+        return new Promise(function (res, rej) {
+          run.gone.push({ step: stepNo, label: label, err: e, again: function () { res(one(attempt, true)); }, end: function () { rej(e); } });
+          try { run.onGone(run); } catch (x) {}
+        });
+      }
       throw e;
     });
   }
-  return one(1);
+  return one(1, false);
 }
 
 // Run fn over items with at most limit at once; results in item order. The first
@@ -822,7 +919,22 @@ function deepReadRun(answers, opts) {
   if (g.books.length < DEEP_READ_MIN_BOOKS) { return Promise.reject(deepReadError('deep_read_shelf_too_small', { books: g.books.length })); }
   var run = { uid: uid, g: g, t0: new Date().getTime(), calls: [], active: 0, maxActive: 0, drops: [], answers: [], thoughts: [],
               known: {}, map: null, readings: [], ideas: {}, linkedNotes: [], lenses: [],
-              pollMs: o.pollMs, waitMs: o.waitMs, step: 0, label: '' };
+              pollMs: o.pollMs, waitMs: o.waitMs, step: 0, label: '',
+              gone: [], ended: false, onGone: (typeof o.onGone === 'function') ? o.onGone : null };
+  // Y2b: the reader's two answers to a paused step (deepReadAsk). endGone(true) is "End the read";
+  // endGone(false) ends a waiting request because another request of the run has failed.
+  run.again = function () {
+    var g = run.gone, k;
+    run.gone = [];
+    if (run.failed || run.ended) { for (k = 0; k < g.length; k++) { g[k].end(); } return; }
+    for (k = 0; k < g.length; k++) { g[k].again(); }
+  };
+  run.endGone = function (byReader) {
+    var g = run.gone, k;
+    run.gone = [];
+    if (byReader) { run.ended = true; }
+    for (k = 0; k < g.length; k++) { if (byReader) { g[k].err.ended = true; } g[k].end(); }
+  };
   run.say = function (step, label) {
     run.step = step; run.label = label;
     if (typeof o.onProgress === 'function') { try { o.onProgress(step, label); } catch (e) {} }
@@ -850,7 +962,7 @@ function deepReadRun(answers, opts) {
       return deepReadAsk(run, 2, 'read group ' + (k + 1) + ' of ' + groups.length + ' (' + grp.id + ')',
         { system: DEEP_READ_STEP2, user: m.user, maxTokens: 16000, effort: 'medium' },
         function (t) { return deepReadCheckStep2(t, grp, m.given); });
-    }, function () { run.failed = true; });
+    }, function () { run.failed = true; run.endGone(false); });
   }).then(function (c2s) {
     var j, k, r, b, seenNote = {};
     for (k = 0; k < c2s.length; k++) {
@@ -911,10 +1023,12 @@ function deepReadResultText(run, err) {
   L.push('Deep read (Y1b) -- ' + new Date().toISOString());
   if (err) {
     L.push('Result: ERROR ' + (err.code || err.message || 'unknown') + (err.step ? ' at step ' + err.step + (err.label ? ' (' + err.label + ')' : '') : '') +
-      (err.why ? ' -- ' + err.why : ''));
+      (err.why ? ' -- ' + err.why : '') + (err.ended ? ' -- ended by the reader; nothing was kept' : ''));
   } else { L.push('Result: OK'); }
   if (!run || !g) { return L.join('\n'); }
   L.push(deepReadSendLine(g));   // Y2a: what was sent, so two runs can be compared
+  if (typeof run.keptLine === 'string' && run.keptLine) { L.push(run.keptLine); }   // Y2b
+  L.push(deepReadLockLine());                                                      // Y2b
   var thoughtText = {};
   for (i = 0; i < run.thoughts.length; i++) { for (j = 0; j < run.thoughts[i].length; j++) { thoughtText[run.thoughts[i][j].id] = run.thoughts[i][j].text; } }
   L.push('');
@@ -949,7 +1063,7 @@ function deepReadResultText(run, err) {
   L.push('STEPS (time is tap to reply in hand; tokens from the API\'s usage numbers)');
   for (i = 0; i < run.calls.length; i++) {
     x = run.calls[i];
-    L.push(deepReadCostLine('Step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : ''), deepReadSum([x], 0)) +
+    L.push(deepReadCostLine('Step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : '') + (x.again ? ' (sent again)' : ''), deepReadSum([x], 0)) +
       (x.stop ? ' · stop ' + x.stop : '') + (x.error ? ' · ' + x.error : ''));
   }
   for (i = 1; i <= 3; i++) { if (deepReadSum(run.calls, i).n) { L.push(deepReadCostLine('Step ' + i + ' in all', deepReadSum(run.calls, i))); } }
@@ -958,17 +1072,152 @@ function deepReadResultText(run, err) {
   L.push('RAW REPLIES');
   for (i = 0; i < run.calls.length; i++) {
     x = run.calls[i];
-    L.push('--- step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : '') + ' ---');
+    L.push('--- step ' + x.step + ', ' + x.label + (x.attempt > 1 ? ' (asked again)' : '') + (x.again ? ' (sent again)' : '') + ' ---');
     L.push(x.text || '(no reply text)');
   }
   return L.join('\n');
+}
+
+// ---- Y2b: the kept reading ---------------------------------------------------------------------
+// One reading: { id, ranAt, ms, books: [{ id, title, author, know }] (book n is books[n-1]), map:
+// { groups: [{ id, name, asks, books: [n] }], alone, movement, weight, open }, answers: [{ q, text,
+// how }] exactly as typed, lenses: [{ name, source, said, notes (the notes' own entry ids), books,
+// ideas: [{ i, idea }], thin, tie, q, shown }], counts }. Objects and flat lists only, no undefined:
+// Firestore refuses an array inside an array (red-team, recon gate 1).
+var DEEP_READ_KEEP_ROOM = 716800;   // 700 KB of Firestore's 1 MiB a document, D1a's own line
+function deepReadNums(a) { var o = [], i; if (deepReadIsArray(a)) { for (i = 0; i < a.length; i++) { if (typeof a[i] === 'number' && isFinite(a[i])) { o.push(a[i]); } } } return o; }
+function deepReadStrs(a) { var o = [], i; if (deepReadIsArray(a)) { for (i = 0; i < a.length; i++) { if (typeof a[i] === 'string') { o.push(a[i]); } } } return o; }
+function deepReadStr(s) { return (typeof s === 'string') ? s : ''; }
+function deepReadRecord(run) {
+  var g = run.g, i, j, x, b, grp, lens, ids, nid, inLens = {}, nIn = 0, thinN = 0, sum = deepReadSum(run.calls, 0), cost = deepReadCost({ input: sum.input, output: sum.output });
+  var rec = { id: 'dread_' + run.t0.toString(36) + '_' + Math.floor(Math.random() * 1679616).toString(36), ranAt: run.t0, ms: run.ms || 0,
+              books: [], map: { groups: [], alone: deepReadNums(run.map.alone), movement: deepReadStrs(run.map.movement), weight: deepReadNums(run.map.weight), open: deepReadStrs(run.map.open) },
+              answers: [], lenses: [], counts: null };
+  for (i = 0; i < g.books.length; i++) {
+    b = g.books[i];
+    rec.books.push({ id: b.id, title: deepReadStr(b.title), author: deepReadStr(b.author), know: (run.known[b.n] === 'known') ? 'known' : 'thin' });
+    if (run.known[b.n] !== 'known') { thinN++; }
+  }
+  for (i = 0; i < run.map.groups.length; i++) {
+    grp = run.map.groups[i];
+    rec.map.groups.push({ id: deepReadStr(grp.id), name: deepReadStr(grp.name), asks: deepReadStr(grp.asks), books: deepReadNums(grp.books) });
+  }
+  for (i = 0; i < run.answers.length; i++) {
+    rec.answers.push({ q: deepReadStr(run.answers[i].q), text: deepReadStr(run.answers[i].text), how: deepReadStr(run.answers[i].how) });
+  }
+  for (i = 0; i < run.lenses.length; i++) {
+    x = run.lenses[i]; ids = [];
+    for (j = 0; j < x.notes.length; j++) { nid = g.noteById[x.notes[j]]; if (nid && typeof nid.entryId === 'string') { ids.push(nid.entryId); } }
+    lens = { name: deepReadStr(x.name), source: deepReadStr(x.source), said: deepReadStrs(x.said), notes: ids, books: deepReadNums(x.books), ideas: [],
+             thin: deepReadNums(x.thin), tie: deepReadStr(x.tie), q: deepReadStr(x.q), shown: x.shown === true };
+    for (j = 0; j < x.ideas.length; j++) { if (x.ideas[j] && typeof x.ideas[j].i === 'number') { lens.ideas.push({ i: x.ideas[j].i, idea: deepReadStr(x.ideas[j].idea) }); } }
+    for (j = 0; j < lens.books.length; j++) { if (!inLens.hasOwnProperty('n' + lens.books[j])) { inLens['n' + lens.books[j]] = true; nIn++; } }
+    rec.lenses.push(lens);
+  }
+  rec.counts = { books: g.books.length, withDesc: g.withDesc, thin: thinN, groups: rec.map.groups.length, alone: rec.map.alone.length, inLens: nIn,
+                 notesSent: g.notes.length, linked: run.linkedNotes.length, drops: run.drops.length, mostAtOnce: run.maxActive, requests: run.calls.length,
+                 input: sum.input, output: sum.output, cost: Math.round((cost.input + cost.output) * 10000) / 10000 };
+  return rec;
+}
+
+// THE KEEP (Y2b): called by the page when a read ends with Result OK, never on a failure or a
+// stop. Only for the account the read ran for, signed in now. Through the existing save path:
+// the uid's lens-offers bucket, markLensOffersDirty, saveState (the cloud write is
+// saveLensOffersToFirestore, behind its load latch). Returns { ok, line, rec }.
+function deepReadKeep(run) {
+  var fbUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  if (!run || !run.uid || !fbUser || !cu || fbUser.uid !== run.uid || cu.uid !== run.uid) {
+    return { ok: false, line: 'Not kept: the account signed in is not the one the read ran for.' };
+  }
+  var d = lensOffersDoc(run.uid), rec = deepReadRecord(run), list = lensReadingsKeep(d.readings.concat([rec]));
+  var bytes = d1aUtf8(JSON.stringify({ offers: d.offers, lastReadAt: d.lastReadAt, lastReadBookCount: d.lastReadBookCount, readings: list }));
+  if (bytes > DEEP_READ_KEEP_ROOM) {
+    return { ok: false, line: 'Not kept: your lens document would be ' + bytes + ' bytes, past the ' + DEEP_READ_KEEP_ROOM + '-byte line. Please tell Preston.' };
+  }
+  // red-team N3: the five are the newest by date; a reading dated before all five kept (a device clock that is
+  // behind) would be trimmed at once, so it is not kept and the page says so, and the five stay as they were
+  var j, inList = false;
+  for (j = 0; j < list.length; j++) { if (list[j] === rec) { inList = true; } }
+  if (!inList) {
+    return { ok: false, line: 'Not kept: this reading is dated before the five already kept (this device\'s clock reads ' + deepReadWhen(rec.ranAt) + ').' };
+  }
+  d.readings = list;
+  markLensOffersDirty();
+  var saved;
+  try { saved = saveState(); } catch (xs) { saved = false; }   // the reading is in the state now; the next save carries it
+  return { ok: true, rec: rec, line: 'Kept on your account: this reading (' + list.length + ' of ' + LENS_READINGS_KEEP + ' kept)' +
+           (saved === false ? '; this device could not save it to its own storage, the cloud copy is on its way' : '') + '.' };
+}
+
+// The last kept reading, as text for the page (local date and time). A book no longer on the
+// reader's shelf keeps the title and author it had, and is marked (ruled F3).
+function deepReadWhen(ms) {
+  var d = new Date(ms);
+  return d.getFullYear() + '-' + deepReadPad2(d.getMonth() + 1) + '-' + deepReadPad2(d.getDate()) + ' ' + deepReadPad2(d.getHours()) + ':' + deepReadPad2(d.getMinutes());
+}
+function deepReadKeptText(uid) {
+  var d = lensOffersDoc(uid), list = d ? d.readings : [], r = list.length ? list[list.length - 1] : null, L = [], i, j, x, b, on = {}, ids, th = {}, t, en, c;
+  if (!r) { return ''; }
+  ids = (state.userBooks && state.userBooks[uid] && deepReadIsArray(state.userBooks[uid].bookIds)) ? state.userBooks[uid].bookIds : [];
+  for (i = 0; i < ids.length; i++) { if (state.books && state.books[ids[i]]) { on['b:' + ids[i]] = true; } }
+  for (i = 0; i < r.answers.length; i++) { t = deepReadSplit(r.answers[i].text, i + 1); for (j = 0; j < t.length; j++) { th[t[j].id] = t[j].text; } }
+  L.push('Last kept reading: ' + deepReadWhen(r.ranAt) + ' (' + list.length + ' of ' + LENS_READINGS_KEEP + ' kept)');
+  L.push('');
+  L.push('YOUR ANSWERS');
+  for (i = 0; i < r.answers.length; i++) { L.push((i + 1) + '. ' + r.answers[i].q); L.push(r.answers[i].text || '(no answer)'); }
+  L.push('');
+  L.push('LENSES (' + r.lenses.length + ' kept)');
+  for (i = 0; i < r.lenses.length; i++) {
+    x = r.lenses[i];
+    L.push((i + 1) + '. [' + (x.shown ? 'shown' : 'held') + '] ' + x.name + '   (source: ' + x.source + ')');
+    for (j = 0; j < x.said.length; j++) { L.push('   the reader: ' + x.said[j] + ' ' + JSON.stringify(th.hasOwnProperty(x.said[j]) ? th[x.said[j]] : '')); }
+    for (j = 0; j < x.notes.length; j++) { en = state.notebookEntries ? state.notebookEntries[x.notes[j]] : null; L.push('   note: ' + (en ? JSON.stringify(en.body) : '(no longer in your notes)')); }
+    for (j = 0; j < x.books.length; j++) {
+      b = r.books[x.books[j] - 1];
+      if (!b) { continue; }
+      L.push('   book ' + x.books[j] + '. ' + b.title + (b.author ? ' -- ' + b.author : '') + (b.know === 'known' ? '' : ' (thin)') +
+        (on.hasOwnProperty('b:' + b.id) ? '' : ' (no longer on your shelf)'));
+    }
+    L.push('   tie: ' + x.tie);
+    L.push('   question: ' + x.q);
+  }
+  L.push('');
+  L.push('THE MAP (step 1)');
+  for (i = 0; i < r.map.groups.length; i++) { L.push('- ' + r.map.groups[i].name + ' (' + r.map.groups[i].books.length + ' books): ' + r.map.groups[i].asks); }
+  L.push('Alone: ' + r.map.alone.length + ' books');
+  for (i = 0; i < r.map.movement.length; i++) { L.push('Movement: ' + r.map.movement[i]); }
+  for (i = 0; i < r.map.open.length; i++) { L.push('Open: ' + r.map.open[i]); }
+  c = r.counts || {};
+  L.push('');
+  L.push('COUNTS');
+  L.push('Books: ' + c.books + ' · thin: ' + c.thin + ' · groups: ' + c.groups + ' · alone: ' + c.alone + ' · in any lens: ' + c.inLens);
+  L.push('Notes sent: ' + c.notesSent + ' · linked by step 2: ' + c.linked + ' · dropped: ' + c.drops + ' · requests: ' + c.requests +
+    ' · ' + c.input + ' in / ' + c.output + ' out · ' + deepReadMoney(c.cost || 0) + ' · ' + ((r.ms || 0) / 1000).toFixed(1) + ' s');
+  return L.join('\n');
+}
+
+// The plain words for a paused read (ruled F8).
+function deepReadGoneLine(run) {
+  var g = run && run.gone && run.gone.length ? run.gone : [], f = g[0], k, mins = 0, expired = false;
+  if (!f) { return ''; }
+  for (k = 0; k < g.length; k++) {
+    if (g[k].err && g[k].err.server === 'deep_read_expired') { expired = true; }
+    if (g[k].err && typeof g[k].err.away === 'number' && g[k].err.away > mins) { mins = g[k].err.away; }
+  }
+  mins = Math.round(mins / 60000);
+  return 'Yumi\'s reply ' + (g.length > 1 ? 'to ' + g.length + ' requests of step ' + f.step : 'for step ' + f.step + ' (' + f.label + ')') +
+    ' is no longer on the server, so this page could not pick it up (deep_read_reply_gone). ' +
+    (expired ? 'The server keeps a reply for 15 minutes from when the step was sent' + (mins > 0 ? ', and this page was in the background for about ' + mins + (mins === 1 ? ' minute' : ' minutes') : '') + '. '
+             : 'The server no longer holds it. ') +
+    'Nothing has been sent again. "Run step ' + f.step + ' again" sends the same request once more, a new paid request. "End the read" ends it and keeps nothing.';
 }
 
 // ---- the #deepread test page ------------------------------------------------------
 // Hidden: no room links here. Built from existing classes (as #diag). Everything from
 // Yumi or from notes is set as text (textContent / a textarea's value), never as HTML.
 // The answers live in memory only, never saved.
-var deepReadPage = { busy: false, answers: [ '', '', '' ], preview: '', report: '', status: '' };
+var deepReadPage = { busy: false, answers: [ '', '', '' ], preview: '', report: '', status: '', gone: null };   // Y2b: gone = a paused run
 
 function deepReadRefusalLine(err) {
   var c = err && err.code;
@@ -981,6 +1230,7 @@ function deepReadRefusalLine(err) {
   if (c === 'deep_read_not_loaded') { return 'Your shelf and notes are still loading. Try again in a moment.'; }
   if (c === 'deep_read_shelf_too_small') { return 'A deep read needs at least five books on the shelf. Nothing was sent.'; }
   if (c === 'deep_read_uid_mismatch') { return 'The signed-in account does not match this device\'s account. Nothing was sent.'; }
+  if (c === 'deep_read_reply_gone' && err.ended) { return 'You ended the read. Nothing was kept.'; }   // Y2b
   if (c === 'deep_read_too_large') { return 'One request is over the 240,000-byte limit. Nothing more was sent.'; }
   return '';
 }
@@ -1063,7 +1313,8 @@ function renderDeepReadPage() {
   wrap.appendChild(el('div', 'book-review-eyebrow', 'Yumi · deep read · test'));
   wrap.appendChild(el('h1', 'book-review-title', 'Deep read'));
   wrap.appendChild(el('p', 'book-review-sub', 'Reads your whole shelf and the notes Yumi may see in three steps on Claude Opus 5.5, then shows the lenses she proposes. ' +
-    'About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books. The deep read saves nothing: no lens is offered, nothing is written.'));
+    'About 11 paid requests, roughly $1.30 to $2.50 for a shelf of 220 books. A finished read is kept on your account (the last five); ' +
+    'no lens is offered and nothing else is written.'));
   wrap.appendChild(deepReadDescBlock(el));   // Y2a
   for (i = 0; i < 3; i++) {
     (function (k) {
@@ -1111,31 +1362,71 @@ function renderDeepReadPage() {
   });
   runBtn.addEventListener('click', function () {
     if (P.busy) { return; }
-    P.busy = true; runBtn.disabled = true; P.report = ''; out.value = '';
+    P.busy = true; runBtn.disabled = true; P.report = ''; out.value = ''; P.gone = null;
     var t0 = new Date().getTime(), cur = 'Starting';
-    function tick() { P.status = cur + ' · ' + Math.round((new Date().getTime() - t0) / 1000) + ' s'; status.textContent = P.status; }
+    // Y2b: the status line is looked up each tick, so a page drawn again (a pause, a return) still shows it
+    function tick() { P.status = cur + ' · ' + Math.round((new Date().getTime() - t0) / 1000) + ' s'; var st = document.querySelector('.deepread-status'); if (st) { st.textContent = P.status; } }
     tick();
     var timer = setInterval(tick, 1000);
     var ans = [];
     for (var k = 0; k < 3; k++) { ans.push({ q: DEEP_READ_QUESTIONS[k], text: P.answers[k], how: 'typed' }); }
     function end(text, line2) {
       clearInterval(timer);
-      P.busy = false; runBtn.disabled = false;
-      P.report = text; out.value = text;
-      P.status = line2; status.textContent = line2;
+      deepReadLockOff();   // Y2b: the screen lock is let go at the end, OK or not
+      P.busy = false; P.gone = null;
+      P.report = text; P.status = line2;
+      deepReadRepaint();
     }
-    deepReadRun(ans, { onProgress: function (step, label) { cur = (step > 3) ? 'Done' : ('Step ' + step + ' of 3 · ' + label); tick(); } }).then(function (run) {
-      end(deepReadResultText(run, null), 'Done in ' + ((run.ms || 0) / 1000).toFixed(1) + ' s.');
+    deepReadLockOn(true);   // Y2b: asked for on the Run tap
+    deepReadRun(ans, {
+      onProgress: function (step, label) { cur = (step > 3) ? 'Done' : ('Step ' + step + ' of 3 · ' + label); tick(); },
+      onGone: function (run) { P.gone = run; deepReadLockOff(); cur = 'Paused at step ' + run.step; tick(); deepReadRepaint(); }   // Y2b (F8)
+    }).then(function (run) {
+      var kept, text;
+      // Y2b: Result OK, and only then, is kept. red-team N1: a throw here must still end the read (busy, the tick,
+      // the screen lock), so it is caught and reported as not kept.
+      try { kept = deepReadKeep(run); } catch (x) { kept = { ok: false, line: 'Not kept: ' + ((x && x.message) || 'the keep failed') + '.' }; }
+      run.keptLine = kept.line;
+      try { text = deepReadResultText(run, null); } catch (x2) { text = 'Result: OK\n' + kept.line; }
+      end(text, 'Done in ' + ((run.ms || 0) / 1000).toFixed(1) + ' s. ' + kept.line);
     }, function (err) {
       var e = err || {};
       var why = deepReadRefusalLine(e);
-      end(deepReadResultText(e.run || null, e), why || ('Error: ' + (e.code || e.message || 'unknown') + (e.step ? ' at step ' + e.step : '')));
+      if (e.run) { e.run.keptLine = 'Not kept: the read did not finish.'; }
+      end(deepReadResultText(e.run || null, e), why || ('Error: ' + (e.code || e.message || 'unknown') + (e.step ? ' at step ' + e.step : '') + '. Nothing was kept.'));
     });
   });
   acts.appendChild(showBtn); acts.appendChild(runBtn); acts.appendChild(copyBtn);
   wrap.appendChild(status);
+  // Y2b (F8): a paused read says why in plain words and offers its two answers; nothing is sent without a tap
+  if (P.gone && P.gone.gone && P.gone.gone.length) {
+    var gone = el('p', 'book-review-sub deepread-gone', deepReadGoneLine(P.gone));
+    gone.setAttribute('role', 'alert');
+    var gActs = el('div', 'shelf-bulk-editor-actions');
+    var again = el('button', 'review-confirm deepread-again', 'Run step ' + P.gone.gone[0].step + ' again'); again.type = 'button';
+    var endBtn = el('button', 'review-mark-all deepread-end', 'End the read'); endBtn.type = 'button';
+    again.addEventListener('click', function () { var r = P.gone; if (!r) { return; } P.gone = null; deepReadLockOn(false); r.again(); deepReadRepaint(); });
+    endBtn.addEventListener('click', function () { var r = P.gone; if (!r) { return; } P.gone = null; r.endGone(true); deepReadRepaint(); });
+    gActs.appendChild(again); gActs.appendChild(endBtn);
+    wrap.appendChild(gone);
+    wrap.appendChild(gActs);
+  }
   wrap.appendChild(acts);
   wrap.appendChild(prev);
   wrap.appendChild(out);
+  // Y2b: the last kept reading, after a reload too, for the reader signed in only
+  var keptText = cu ? deepReadKeptText(cu.uid) : '';
+  var kept = el('textarea', 'shelf-bulk-editor-textarea diag-out deepread-kept');
+  kept.setAttribute('readonly', 'readonly'); kept.setAttribute('rows', '14'); kept.value = keptText;
+  var keptHead = el('div', 'book-review-eyebrow deepread-kept-head', 'Kept readings');
+  if (!keptText) { keptHead.style.display = 'none'; kept.style.display = 'none'; }
+  wrap.appendChild(keptHead);
+  wrap.appendChild(kept);
   host.appendChild(wrap);
+}
+
+// Y2b: draw the page again, if it is on screen (a pause, the end of a read)
+function deepReadRepaint() {
+  if (!document.querySelector('.deepread-run')) { return; }
+  renderDeepReadPage();
 }

@@ -2866,7 +2866,28 @@ function lensOffersDoc(uid) {
   if (!d.offers || typeof d.offers !== 'object') { d.offers = {}; }
   if (typeof d.lastReadAt !== 'number') { d.lastReadAt = 0; }
   if (typeof d.lastReadBookCount !== 'number') { d.lastReadBookCount = 0; }
+  if (!Array.isArray(d.readings)) { d.readings = []; }   // Y2b: the kept deep readings (deep-read.js deepReadKeep)
   return d;
+}
+
+// Y2b (ruled F2, 15 Dec 2026): the kept deep readings are the newest LENS_READINGS_KEEP, oldest
+// first, by ranAt then id; one copy of each id (the first one seen is kept). Used by the keep and
+// by the sign-in merge, so two devices settle on the same five.
+var LENS_READINGS_KEEP = 5;
+function lensReadingsKeep(list) {
+  var by = {}, out = [], i, r;
+  for (i = 0; i < list.length; i++) {
+    r = list[i];
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || by.hasOwnProperty('r:' + r.id)) { continue; }
+    by['r:' + r.id] = true;
+    out.push(r);
+  }
+  out.sort(function (a, b) {
+    var x = (typeof a.ranAt === 'number') ? a.ranAt : 0, y = (typeof b.ranAt === 'number') ? b.ranAt : 0;
+    if (x !== y) { return x - y; }
+    return (a.id < b.id) ? -1 : ((a.id > b.id) ? 1 : 0);
+  });
+  return (out.length > LENS_READINGS_KEEP) ? out.slice(out.length - LENS_READINGS_KEEP) : out;
 }
 
 // Offers in the given state(s), oldest first.

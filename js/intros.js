@@ -339,7 +339,7 @@ var Intros = (function () {
     if (!currentUid()) { return; }
     var realReg = (mockReg === 'j') ? 'journal' : 'marginalia';
     var activeKey = picked.bookId ? picked.bookId : 'inbox';
-    captureNote(realReg, body, activeKey, []);
+    captureNote(realReg, body, activeKey, [], false, 'typed');   // Y2b: the first note is typed
   }
   /* Consent — the flipConsent pattern (views.js ~14596). */
   function doConsent(on) {

@@ -2732,6 +2732,7 @@ function applyLensOffersLoad(uid, loResult) {
   var loDoc = lensOffersDoc(uid), loKeptLocal = 0;
   if (loResult.status === 'absent') {
     for (var la in loDoc.offers) { if (loDoc.offers.hasOwnProperty(la)) { loKeptLocal++; } }   // seeded locally before the cloud doc existed
+    loKeptLocal += loDoc.readings.length;   // Y2b: readings kept before the cloud doc existed
   }
   if (loResult.status === 'found') {
     var loData = loResult.data || {};
@@ -2768,6 +2769,12 @@ function applyLensOffersLoad(uid, loResult) {
     if (loDropped.length) { clearPendingSync('lensOffers', uid, loDropped); }
     clearPendingDelete('lensOffers', uid, loConfirmed);
     loDoc.offers = loMerged;
+    // Y2b: the kept deep readings: one list of both copies (the cloud's first), the newest five. A reading
+    // this device holds that the cloud lacks is sent back: an older app's save drops the field (ruled F1).
+    var loRemR = Array.isArray(loData.readings) ? loData.readings : [], loInR = {}, lr;
+    for (lr = 0; lr < loRemR.length; lr++) { if (loRemR[lr] && typeof loRemR[lr].id === 'string') { loInR['r:' + loRemR[lr].id] = true; } }
+    loDoc.readings = lensReadingsKeep(loRemR.concat(loDoc.readings));
+    for (lr = 0; lr < loDoc.readings.length; lr++) { if (!loInR['r:' + loDoc.readings[lr].id]) { loKeptLocal++; } }
     if (typeof loData.lastReadAt === 'number' && loData.lastReadAt > loDoc.lastReadAt) {
       loDoc.lastReadAt = loData.lastReadAt;
       loDoc.lastReadBookCount = (typeof loData.lastReadBookCount === 'number') ? loData.lastReadBookCount : 0;
@@ -2793,6 +2800,7 @@ function buildUserLensOffersDoc(uid) {
     offers:            d ? d.offers : {},
     lastReadAt:        d ? d.lastReadAt : 0,
     lastReadBookCount: d ? d.lastReadBookCount : 0,
+    readings:          (d && Array.isArray(d.readings)) ? d.readings : [],   // Y2b: the kept deep readings
     updatedAt:         firebase.firestore.FieldValue.serverTimestamp()
   };
 }

@@ -4019,12 +4019,14 @@ function nbDraftKey(uid, activeKey) {
   return 'praxis_nb_draft_' + uid + '_' + activeKey;
 }
 
-function nbDraftSave(uid, body, register, activeKey) {
+function nbDraftSave(uid, body, register, activeKey, how) {
   var k = nbDraftKey(uid, activeKey);
   if (!k) { return; }
   var t = (typeof body === 'string') ? body.replace(/^\s+|\s+$/g, '') : '';
   if (t === '') { sv(k, null); return; }
-  sv(k, { body: body, register: register });
+  var d = { body: body, register: register };
+  if (how === 'typed' || how === 'spoken' || how === 'photo' || how === 'shared') { d.how = how; }   // Y2b: a draft keeps its way
+  sv(k, d);
 }
 
 function nbDraftLoad(uid, activeKey) {
@@ -5265,7 +5267,9 @@ function buildNotebookInboxEmpty() {
 // R-CAPTURE: noNav (optional, default falsy) suppresses the renderNotebook()
 // re-render so the global capture door — summonable over ANY route — never
 // hijacks #app. Existing 4-arg callers are unchanged (noNav === undefined).
-function captureNote(register, body, activeKey, images, noNav) {
+// Y2b: how = the way the note's words first arrived ('typed' | 'spoken' | 'photo' | 'shared'), written
+// as the note's "how" only when it is one of those four; anything else leaves the note unmarked.
+function captureNote(register, body, activeKey, images, noNav, how) {
   var user = getCurrentUser();
   if (!user) { return; }
   var now = Date.now();
@@ -5292,6 +5296,7 @@ function captureNote(register, body, activeKey, images, noNav) {
     createdAt: now,
     updatedAt: now
   };
+  if (how === 'typed' || how === 'spoken' || how === 'photo' || how === 'shared') { state.notebookEntries[id].how = how; }   // Y2b
   if (typeof markPendingSync === 'function') { markPendingSync('notebook', user.uid, id); }   // FB-1a (FX-1b): kept through the sign-in merge until its save is confirmed
   markNotebookDirty();
   saveState();
@@ -5631,7 +5636,8 @@ function openJournalEditor() {
         images:     [],
         filed:      true,
         createdAt:  now,
-        updatedAt:  now
+        updatedAt:  now,
+        how:        'typed'   // Y2b
       };
       state.notebookEntries[id] = entry;
       if (typeof markPendingSync === 'function') { markPendingSync('notebook', user.uid, id); }   // FB-1a (FX-1b): kept through the sign-in merge until its save is confirmed
@@ -21559,7 +21565,8 @@ function openMarginaliaEditor(bookId, editEntryId) {
           images:     [],
           filed:      true,
           createdAt:  now,
-          updatedAt:  now
+          updatedAt:  now,
+          how:        'typed'   // Y2b
         };
         if (typeof markPendingSync === 'function') { markPendingSync('notebook', user.uid, id); }   // FB-1a (FX-1b): kept through the sign-in merge until its save is confirmed
         entryId = id;
@@ -28392,6 +28399,7 @@ var capDraftTimer = null;
 var capOwnerUid = null;
 var capMicSession = null; // Lane 2: the active dictation session (null = idle)
 var capMicSeq = 0;        // BLOCK 2: bumps on stop/mode-change/close so a late transcribe callback drops itself
+var capHow = null;        // Y2b: the way the field's words first arrived (typed/spoken/shared); null = empty field, '' = not known
 // CD-6 (photo migrated from the retired notebook writeline): staged images live here
 // until commit (mirrors the writeline's stagedImages). Reset on open / close / mode-
 // change / auth-switch / commit. capCommitBusy + gen guard the async IndexedDB commit
@@ -28718,6 +28726,7 @@ function capLoadDraft() {
   var d = nbDraftLoad(capOwnerUid, CAP_DRAFT_KEY);
   if (d && typeof d.body === 'string') {
     capEl('capField').value = d.body;
+    capHow = (typeof d.how === 'string') ? d.how : '';   // Y2b: a restored draft keeps its way ('' = a draft from before Y2b: not known)
     if (d.register) { capSetRegister(d.register); }
   }
 }
@@ -28729,7 +28738,7 @@ function capSaveDraftNow() {
   // (the prior owner's already-debounced draft stays safe in their own bucket).
   var u = getCurrentUser();
   if (!u || !capOwnerUid || u.uid !== capOwnerUid) { return; }
-  nbDraftSave(u.uid, capEl('capField').value, capRegister, CAP_DRAFT_KEY);
+  nbDraftSave(u.uid, capEl('capField').value, capRegister, CAP_DRAFT_KEY, capHow);   // Y2b: capHow
 }
 function capScheduleDraftSave() {
   if (capDraftTimer) { window.clearTimeout(capDraftTimer); }
@@ -28986,13 +28995,14 @@ function capNotebookHasOpenInline() {
 
 // The shared after-file step for both the text and the image commit branches:
 // caught-list + undo record + field reset + save pulse + leaf refresh + toast.
-function capFinishCommit(prevBody, prevRegister, tgt, body) {
+function capFinishCommit(prevBody, prevRegister, tgt, body, prevHow) {
   var filedId = nbJustSavedId;
   capCaught.unshift({ localId: filedId, id: filedId, register: prevRegister, body: body, target: tgt });
-  capLastFiled = { localId: filedId, id: filedId, prevBody: prevBody, prevRegister: prevRegister };
+  capLastFiled = { localId: filedId, id: filedId, prevBody: prevBody, prevRegister: prevRegister, prevHow: prevHow };   // Y2b: prevHow
   capRenderCaught();
   var f = capEl('capField');
   f.value = '';
+  capHow = null;   // Y2b
   capAutogrow();
   var wrap = f.parentNode; // .capdoor-field-wrap
   if (wrap && !capPrefersReduced()) { wrap.classList.remove('mo-savepulse'); void wrap.offsetWidth; wrap.classList.add('mo-savepulse'); }
@@ -29034,7 +29044,7 @@ function capCommit() {
   // Reset to the current owner and start fresh rather than commit contaminated content.
   if (capOwnerUid !== null && u.uid !== capOwnerUid) {
     capOwnerUid = u.uid;
-    f.value = ''; capAutogrow(); capClearStaged(); capLoadDraft();
+    f.value = ''; capHow = null; capAutogrow(); capClearStaged(); capLoadDraft();   // Y2b: capHow
     capShowToast('Signed in as a different account — starting fresh', null);
     return;
   }
@@ -29044,13 +29054,13 @@ function capCommit() {
   if (capTarget && capTarget.type === 'book' && !(state.books && state.books[capTarget.key])) {
     capTarget = capFindTarget('inbox'); capSetChip();
   }
-  var prevBody = f.value, prevRegister = capRegister, tgt = capTarget;
+  var prevBody = f.value, prevRegister = capRegister, tgt = capTarget, prevHow = capHow;   // Y2b: prevHow
   // Text-only path (synchronous). captureNote clears the field immediately below, so a
   // stray double-fire sees an empty field and no-ops — no busy gate needed here.
   if (capStagedImages.length === 0) {
-    captureNote(capRegister, body, tgt.key, [], true); // noNav: never leave the route
+    captureNote(capRegister, body, tgt.key, [], true, prevHow); // noNav: never leave the route; Y2b: the way
     nbDraftClear(u.uid, CAP_DRAFT_KEY);
-    capFinishCommit(prevBody, prevRegister, tgt, body);
+    capFinishCommit(prevBody, prevRegister, tgt, body, prevHow);
     return;
   }
   // Image path (migrated from the writeline commit). Persist each staged blob to
@@ -29078,12 +29088,12 @@ function capCommit() {
     if (!cu || cu.uid !== commitOwner) { revokeImgs(); return; }
     var clean = [], j;
     for (j = 0; j < refs.length; j++) { if (refs[j]) { clean.push(refs[j]); } }
-    captureNote(capRegister, body, tgt.key, clean, true); // noNav
+    captureNote(capRegister, body, tgt.key, clean, true, 'photo'); // noNav; Y2b: the Photo way
     nbDraftClear(cu.uid, CAP_DRAFT_KEY);
     revokeImgs();
     var host = capEl('capShots');
     if (host) { host.innerHTML = ''; }
-    capFinishCommit(prevBody, prevRegister, tgt, body);
+    capFinishCommit(prevBody, prevRegister, tgt, body, prevHow);
   }
   capCommitGen = capCommitGen + 1;
   myGen = capCommitGen;
@@ -29121,6 +29131,7 @@ function capUndo() {
   capRenderCaught();
   var f = capEl('capField');
   f.value = lf.prevBody;
+  capHow = (lf.prevHow === undefined) ? null : lf.prevHow;   // Y2b: the undone note's words keep their way
   capSetRegister(lf.prevRegister);
   capAutogrow();
   f.focus();
@@ -29196,7 +29207,7 @@ function capOfferSplit(noteId) {
       kids.push({ text: segs[i].text, register: ImportCapture.registerFor(segs[i]), targetKey: bid ? bid : 'inbox', bookGuess: segs[i].bookGuess || null });
     }
     capSplitState.children = kids;
-    capSplitState.snap = { register: parent.register, body: parent.body, targetKey: capEntryTargetKey(parent) };
+    capSplitState.snap = { register: parent.register, body: parent.body, targetKey: capEntryTargetKey(parent), how: parent.how };   // Y2b: how
     capSplitState.phase = 'review';
     capRenderSplitReview();
   }, function (err) {
@@ -29337,7 +29348,7 @@ function capAcceptSplit() {
   for (i = 0; i < st.children.length; i++) {
     var body = capTrim(st.children[i].text);
     if (!body) { continue; }
-    captureNote(st.children[i].register, body, st.children[i].targetKey, [], true); // noNav; sole writer
+    captureNote(st.children[i].register, body, st.children[i].targetKey, [], true, st.snap.how); // noNav; sole writer; Y2b: the original's way
     var newId = nbJustSavedId;
     if (newId && state.notebookEntries[newId]) { childIds.push(newId); }
     else { okAll = false; break; }
@@ -29373,7 +29384,7 @@ function capUndoSplit() {
   capSplitUndo = null;                                  // consume once (no re-entry)
   var parentId = null;
   if (us.snap) {
-    captureNote(us.snap.register, us.snap.body, us.snap.targetKey, [], true); // sole writer, new id
+    captureNote(us.snap.register, us.snap.body, us.snap.targetKey, [], true, us.snap.how); // sole writer, new id; Y2b: its way
     parentId = nbJustSavedId;
     if (!(parentId && state.notebookEntries[parentId])) { capShowToast('Couldn’t undo the split', null); return; }
   }
@@ -29547,7 +29558,7 @@ function initCaptureDoor() {
         if (capMicSession) { try { capMicSession.stop(); } catch (e) {} capMicSession = null; capMicSeq = capMicSeq + 1; }
         capClearStaged(); // CD-6: drop the prior owner's staged photos. Do NOT release capCommitBusy here — an in-flight image commit's own gen-gated finalize/backstop releases it; force-releasing mid-put would let the new owner's commit start while the prior put is still outstanding (the double-write race the gen-token guards).
         var ff = capEl('capField'), sh = capEl('capSheet');
-        if (ff) { ff.value = ''; capAutogrow(); }
+        if (ff) { ff.value = ''; capHow = null; capAutogrow(); }   // Y2b: capHow
         if (sh && sh.classList.contains('is-open')) {
           capEl('capScrim').classList.remove('is-open'); sh.classList.remove('is-open');
           var navX = document.querySelector('.cap-nav-entry'); if (navX) { navX.setAttribute('aria-current', 'false'); }
@@ -29574,7 +29585,7 @@ function initCaptureDoor() {
   window.addEventListener('hashchange', capUpdateCreateDoorPos);
 
   var field = capEl('capField');
-  field.addEventListener('input', function () { capAutogrow(); capScheduleDraftSave(); });
+  field.addEventListener('input', function () { if (!capTrim(field.value)) { capHow = null; } else if (capHow === null) { capHow = 'typed'; } capAutogrow(); capScheduleDraftSave(); });   // Y2b: capHow
   field.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); capCommit(); }
   });
@@ -29688,7 +29699,7 @@ function initCaptureDoor() {
         if (mySeq !== capMicSeq) { return; } // stale: the recording was abandoned (mode-change/close/superseded) — drop the transcript
         capMicSession = null;
         var t = capTrim(text || '');
-        if (t) { field.value = field.value ? (field.value + (/\s$/.test(field.value) ? '' : ' ') + t) : t; capAutogrow(); capScheduleDraftSave(); }
+        if (t) { if (!capTrim(field.value)) { capHow = 'spoken'; } field.value = field.value ? (field.value + (/\s$/.test(field.value) ? '' : ' ') + t) : t; capAutogrow(); capScheduleDraftSave(); }   // Y2b: capHow
         listenState.textContent = ''; micLabel.textContent = 'Review below, or tap to talk again';
         field.focus();
       },
@@ -29755,6 +29766,7 @@ function capHandleShareTarget() {
   if (!CAP_MOUNTED) { initCaptureDoor(); }
   capOpen({ mode: 'note', type: true });
   var f = capEl('capField');
+  if (!capTrim(f.value)) { capHow = 'shared'; }   // Y2b
   f.value = f.value ? (f.value + '\n' + body) : body;
   capAutogrow();
   capScheduleDraftSave();
