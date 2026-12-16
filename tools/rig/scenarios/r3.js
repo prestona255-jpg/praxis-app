@@ -35,9 +35,17 @@ rigSuite(async function () {
   const cloudMoved = (b) => { const r = rig.cloud.book(U, b); return r ? r.movedMe === true : null; };
   const offers = (d) => d.ev("(function(){ var l = document.querySelectorAll('#app .bk4 .bk4-btn2'), i, out = []; for (i = 0; i < l.length; i++) { out.push(l[i].textContent); } return out; })()");
 
-  await stage('setup', 'a reader with three books; one carries an artifact with words');
+  // LIB (15 Dec 2026): the reader's shelf is the standard test library (tools/rig/fixtures/library/library.js), 150
+  // made-up books; Books S, E and W are three of them (until LIB, three books added by T.addBook). No earlier check changed; one added (the library, by its hash).
+  await stage('setup', 'a reader with the standard test library; three of its books, two carrying an artifact with words');
+  (0, eval)(await (await fetch('/__rig/fixtures/library/library.js', { cache: 'no-store' })).text());   // PraxisLibrary, here
   const P = await (await rig.device('phone').open()).sign_in(U);
-  const bS = await P.ev("T.addBook('Book S')"), bE = await P.ev("T.addBook('Book E')"), bW = await P.ev("T.addBook('Book W')");
+  await P.waitFor(LATCHES_OPEN, 40000);
+  const lib = await P.ev(PraxisLibrary.LOAD);
+  print('  library hash ' + lib.hash + ' on ' + lib.uid);
+  for (let i = 0; i < 300 && rig.cloud.books(U).length < 150; i++) { await sleep(100); }
+  check('setup the library is written, by its hash, and its 150 books reach the cloud', [lib.hash, rig.cloud.books(U).length], [lib.want, 150]);
+  const bS = PraxisLibrary.bookId(110), bE = PraxisLibrary.bookId(111), bW = PraxisLibrary.bookId(112);
   const kS = await P.ev('T.artifact(' + J(bS) + ", 'the first words of artifact S')");
   const kE = await P.ev('T.artifact(' + J(bE) + ", 'the words of artifact E')");
   await P.wait(1000);

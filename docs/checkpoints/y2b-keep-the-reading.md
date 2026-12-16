@@ -284,3 +284,13 @@ These never write the field's value: `capClose` (it keeps the text and saves it 
 only), `capKindClose`, `capFold`, `capOfferSplit`, `capAcceptSplit`, `capCancelSplit`, `capUndoSplit` and
 `nbDraftClear` (the stored draft, not the field). No place leaves capHow holding an old way over a field emptied by
 code. Nothing changed in the code; no new check was needed.
+
+## The push (15 Dec 2026) — recorded after the commit; rides the next build
+- "commit" (Preston): ec449e3 on build/y2b-keep-the-reading, praxis-v3.357, 12 files, +1,440 / -50, subject em-dash
+  intact, committed blobs CR=0.
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/y2b-keep-the-reading`, unedited: branch run **#38**
+  (id 49604685768) green, `CHECKS: 52 of 52 passed, 0 failed` (commit ec449e3, praxis-v3.357, sw.js LF); main moved
+  6c4c3c6 -> ec449e3, never forced: `PROMOTE: DONE -- main is ec449e3… (run #38 green)`.
+  `git ls-remote`: main = build/y2b-keep-the-reading = ec449e3.
+- Live check from this machine: the origin is unreachable (`curl` -> 000, exit 56, praxisreader.com). Discharged by
+  Preston on device: the click-path in "What no rig shows" above.

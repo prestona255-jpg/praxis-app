@@ -25,6 +25,7 @@ suite is one file. `docs/checkpoints/fb-1a-shots/` stays as the record of what p
 | `driver.html` | the driver page; it loads `core.js` |
 | `core.js` | everything that is not a scenario: the shared cloud, the devices, `check()`, `stage()`, `fail_user_reads()`, the log, the runner |
 | `scenarios/<name>.js` | one suite per file (`fb-1a`, `fb-1a-extras`, `_template`) |
+| `fixtures/library/library.js` | the standard test library, made up (LIB): see The standard test library below |
 | `bridge.js` | put into each device's `index.html`: carries the fake's calls, `ev()` and page errors to the driver |
 | `fake-firebase.js` | answers the app's request for Firebase: auth, Firestore reads and writes, all routed to the driver's cloud |
 | `helpers.js` | `T.*`, loaded into each device after it opens: the app's own write sites, statement for statement (`T.addBook`, `T.note`, `T.editArc`, `T.latches`, `T.pending`, `T.del`, ...) |
@@ -165,6 +166,31 @@ How long the real Firebase library takes to give up on a read, and that a write 
 the connection returns; the keyboard; Safari's toolbars; the installed app. Those stay with the live check
 after a push and with Preston's phone.
 
+## The standard test library
+
+`fixtures/library/library.js` (LIB, 15 Dec 2026; `docs/gate-design-note.md` section D) is one made-up reader's library
+that any suite can load: 150 books (17 categories with one of 26, Uncategorized and blank; the five stored statuses; a
+120-character title, a title two books share, a book with no author, titles in six other scripts; covers as data:
+images at 2:3, 3:4, 1:1, 3:2 and 1:2, 15 with none and 15 that answer 404, no outside host), 6 lenses (40 books; an
+85-character name; one book; two books no longer on the shelf; a why line; a say-back), 30 notes (margins on 20 books,
+5 on one; two questions, a journal note, the inbox, an overlong note, a private margin; each way a note arrives, and
+unmarked) and an empty account (`PraxisLibrary.emptyUid`) that nothing writes. All of it is made up (Preston's ruling of
+15 Dec 2026): nothing is copied from Preston's account or any reader's.
+
+It is written through the app's own writers, never by setting state directly, and it is the same every run: fixed book
+ids, every date from one constant, and the app's own id makers fed a pinned clock and a fixed random sequence only while
+it writes. It hashes what it wrote, the pending sets included (the account's id written as `<uid>`, so every account gives the same hash) and the
+suite checks that hash against the one kept in the file. A build that changes what the app's writers write ON PURPOSE
+moves the hash: it puts the new one in the file and says so.
+
+    (0, eval)(await (await fetch('/__rig/fixtures/library/library.js', { cache: 'no-store' })).text());   // PraxisLibrary
+    const lib = await P.ev(PraxisLibrary.LOAD);   // P signed in, its load latches open, its shelf empty
+    check('the library, by its hash', lib.hash, lib.want);
+    check('the library holds what section D lists', lib.counts, lib.wantCounts);
+
+`_template` loads it (and checks the empty account); `r3` reads its book page on it. Every other suite keeps its own
+fixtures.
+
 ## The suites today
 
 | suite | what it proves | reads at RIG-1 (HEAD `aaaa875`, v3.340) |
@@ -172,9 +198,9 @@ after a push and with Preston's phone.
 | `fb-1a` | FB-1a: S0 to S24, the build chat's scenarios (S24 runs after S21) | 99 / 99; on `3ce6a7b` (before FB-1a) 22 / 46 then STOPPED in [S11] |
 | `fb-1a-extras` | FB-1a: X0 to X7, Claude Code's own (the composers, Undo, the timer steps, the real sort and lens render) | 20 / 20 |
 | `d1a` | D1a (v3.341): a to h, the brief's (offline edits kept across a close, the rulings on which edit wins, the switch, the merge's artifact site, the size meter); i, j, k, Preston's additions (an edit before the sign-in event, one collection's read failing, a save sent but never acknowledged); l to o, Preston's ruling at the commit gate (an artifact whose book is gone, and a sub-theory whose arc is gone, stay deleted; a note is kept; D1a's memory cleared on an account switch and a wipe). Imitates behaviours 2, 3, 4, 5 and 6 | 82 / 82; on `0b0a730` (before D1a) 43 / 82 |
-| `r3` | R3 (v3.343), the book page and its artifact, driven through the rendered pages: s, the artifact's words edited on its page and "This moved me" turned on, both with no signal, kept across a close and on a second device; r, an Edit that clears every word (or leaves spaces) is refused; a to d, Preston's R-4 rulings of 26 Nov (an artifact with a title and no words offers "Open it", its words go in by Edit and are kept; "Write your artifact" refuses a title and no words; Write with words still saves on the new page, with the switch off and on the earlier page). Imitates behaviour 5 | 32 / 32; with the R-4 fix taken out 21 / 32 |
+| `r3` | R3 (v3.343), the book page and its artifact, driven through the rendered pages: s, the artifact's words edited on its page and "This moved me" turned on, both with no signal, kept across a close and on a second device; r, an Edit that clears every word (or leaves spaces) is refused; a to d, Preston's R-4 rulings of 26 Nov (an artifact with a title and no words offers "Open it", its words go in by Edit and are kept; "Write your artifact" refuses a title and no words; Write with words still saves on the new page, with the switch off and on the earlier page). Imitates behaviour 5. From LIB (15 Dec 2026) on the standard test library: Books S, E and W are three of its books, one check added (the library, by its hash) | 32 / 32; with the R-4 fix taken out 21 / 32; on the library 33 / 33 |
 | `motion-switch` | TOOLING (1 Dec 2026): the shared reduced-motion switch, M0 to M6 (on, off, back to the machine's own; the app's own reads; a sheet added later: its rules rewritten) | 12 / 12 here, and 12 / 12 with `-MachineReducedMotion`; with ON, OFF or restore broken on purpose, M1, M2 or M3 and M4 FAIL |
-| `_template` | nothing: the smallest suite that works | 1 / 1 |
+| `_template` | the smallest suite that works; from LIB (15 Dec 2026) on the standard test library: T0 the empty account is empty before its first run, T1 the library by its hash and its counts and in the cloud, T2 a book added beside it, T9 no page errors | 1 / 1; from LIB 7 / 7; copies of the library each missing one writer call (an assignBookToTheme, markBookPending, markBooksDirty) 5, 5 and 6 / 7 |
 
 D1a changed one fb-1a check, as the record: S13 used to record the known limit "the EDIT reverted to the
 cloud copy (BR-03, next build)"; from D1a it records the edit kept, on the device and in the cloud. And S22: it recorded the artifact of a
