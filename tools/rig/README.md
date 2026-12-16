@@ -26,6 +26,7 @@ suite is one file. `docs/checkpoints/fb-1a-shots/` stays as the record of what p
 | `core.js` | everything that is not a scenario: the shared cloud, the devices, `check()`, `stage()`, `fail_user_reads()`, the log, the runner |
 | `scenarios/<name>.js` | one suite per file (`fb-1a`, `fb-1a-extras`, `_template`) |
 | `fixtures/library/library.js` | the standard test library, made up (LIB): see The standard test library below |
+| `phone-gate/page.js`, `phone-gate/known.json` | the phone gate's page side (the notch switch, the console.error catch, the probes) and its old-fault list (PG): see The phone gate below |
 | `bridge.js` | put into each device's `index.html`: carries the fake's calls, `ev()` and page errors to the driver |
 | `fake-firebase.js` | answers the app's request for Firebase: auth, Firestore reads and writes, all routed to the driver's cloud |
 | `helpers.js` | `T.*`, loaded into each device after it opens: the app's own write sites, statement for statement (`T.addBook`, `T.note`, `T.editArc`, `T.latches`, `T.pending`, `T.del`, ...) |
@@ -191,6 +192,34 @@ moves the hash: it puts the new one in the file and says so.
 `_template` loads it (and checks the empty account); `r3` reads its book page on it. Every other suite keeps its own
 fixtures.
 
+## The phone gate
+
+`scenarios/phone-gate.js` (PG, 16 Dec 2026; `docs/gate-design-note.md` sections A, B, C, E, G) is one suite like the others,
+so `tools/checks.ps1` runs it on every build-branch push, and alone with `tools/checks.ps1 -Only phone-gate`. On the
+standard test library and its empty account it opens every beta room (Home, Shelf, a category, a book with a short and with
+the 120-character title, Search, Notebook, a note, Lenses, a lens, You, What Yumi sees, About, #deepread), with each sheet
+open (Yumi's panel, Capture in each of its ways, Find a book, Manage, the Details card, the Remove ask, the lens sheet), at
+390 x 844 and 320 x 568, in every mood the app's Mood row offers (read at each run; each switch proved by html[data-mood]),
+and measures seven checks: a field under 16 px, a fixed or sticky layer, a target under 44 px, sideways scroll (also at 360,
+430, 760, 900, 1024 and 1360), Yumi's flower over a control the reader cannot scroll out from under, a page error (the
+bridge's and every console.error), and Back losing its place (the Shelf, the Notebook, a category and a lens).
+
+- It runs with reduced motion forced on (`motion('on')`, so every sheet is settled when measured, on every machine), with
+  the notch switch on (`__pg.notch(true)`: every `env(safe-area-inset-*)` in the app's sheets and inline styles read as
+  47 px top, 34 px bottom), and with no outside host (the lookups answer at once with nothing; any other request is
+  refused and fails the run). It gives the library's reader the yes to Yumi (the flower and her panel need it).
+- Today's faults are in `phone-gate/known.json`, one line per check, room, state and thing (tag and class, never pixels);
+  width and mood are not part of a line. A fault on the list passes. A fault not on it fails, one line each:
+  `FAIL phone-gate <check> <room> <width> <mood> <element> <measurement>`. A line on the list whose fault no longer
+  appears prints as `GONE phone-gate ...` and still passes: the build that fixed it removes the line. **Any build may
+  remove a line; adding one needs Preston's ruling, named in its report.** With the list empty the run also prints every
+  fault it saw in the list's own form (`SEEN-LIST`), for the baseline only.
+- A state, a Capture way or a Back row the gate could not open fails the run (a state not opened proves nothing).
+- What it cannot see stays with Preston's phone walk (note section F): the keyboard, Safari's toolbars, the installed
+  app, real sync, a dropped connection, a finger, WebKit's drawing. Two rig limits: the headless Chrome draws a 15 px
+  scrollbar (at 390 the page is 375 wide), and a console.error the app makes while it loads, before the suite puts its
+  catch in, is not caught (uncaught errors at load still are, by the bridge).
+
 ## The suites today
 
 | suite | what it proves | reads at RIG-1 (HEAD `aaaa875`, v3.340) |
@@ -201,6 +230,7 @@ fixtures.
 | `r3` | R3 (v3.343), the book page and its artifact, driven through the rendered pages: s, the artifact's words edited on its page and "This moved me" turned on, both with no signal, kept across a close and on a second device; r, an Edit that clears every word (or leaves spaces) is refused; a to d, Preston's R-4 rulings of 26 Nov (an artifact with a title and no words offers "Open it", its words go in by Edit and are kept; "Write your artifact" refuses a title and no words; Write with words still saves on the new page, with the switch off and on the earlier page). Imitates behaviour 5. From LIB (15 Dec 2026) on the standard test library: Books S, E and W are three of its books, one check added (the library, by its hash) | 32 / 32; with the R-4 fix taken out 21 / 32; on the library 33 / 33 |
 | `motion-switch` | TOOLING (1 Dec 2026): the shared reduced-motion switch, M0 to M6 (on, off, back to the machine's own; the app's own reads; a sheet added later: its rules rewritten) | 12 / 12 here, and 12 / 12 with `-MachineReducedMotion`; with ON, OFF or restore broken on purpose, M1, M2 or M3 and M4 FAIL |
 | `_template` | the smallest suite that works; from LIB (15 Dec 2026) on the standard test library: T0 the empty account is empty before its first run, T1 the library by its hash and its counts and in the cloud, T2 a book added beside it, T9 no page errors | 1 / 1; from LIB 7 / 7; copies of the library each missing one writer call (an assignBookToTheme, markBookPending, markBooksDirty) 5, 5 and 6 / 7 |
+| `phone-gate` | PG (16 Dec 2026), the phone gate: PG0 the list, the library, the switches, the moods and Capture's ways read from the app; `M <mood>` every room and state at 390 and 320, sideways at six more widths, Back on four rooms; `E` the empty account before its first run; PG9 nothing left the machine, every state opened, the notch switch in force, every check measured something, the library unchanged; PG1 to PG7 no new fault per check. 312 visits, 205 to 294 s here | with `known.json` empty 389 new faults (0 field, 249 layer, 120 target, 16 sideways, 1 flower, 0 error, 3 back); with it written 35 / 35, three runs and one with `-MachineReducedMotion` alike (0 new, 0 gone); seven scratch trees, one planted fault each, each 34 / 35 by one FAIL line of its own check; one known fault fixed: GONE printed, 35 / 35 |
 
 D1a changed one fb-1a check, as the record: S13 used to record the known limit "the EDIT reverted to the
 cloud copy (BR-03, next build)"; from D1a it records the edit kept, on the device and in the cloud. And S22: it recorded the artifact of a

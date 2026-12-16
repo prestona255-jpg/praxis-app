@@ -179,3 +179,13 @@ y2a and y2b; it is not counted.)
   suite that needs one adds it after the load, as r3 adds its artifacts.
 - BETA.md has no row for LIB or PG (the design note's disagreement 4) and stands at 150 lines, its stated limit; a row
   needs Preston's ruling on where, so this build leaves BETA.md untouched.
+
+## The push (16 Dec 2026) — recorded after the commit; rides the next build
+- "commit" (Preston): b9978fd on build/lib-test-library, 6 files, +554 / -10, subject em-dash intact, committed blobs CR=0.
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/lib-test-library`, unedited: branch run **#42**
+  (id 49834168368) green, `CHECKS: 52 of 52 passed, 0 failed` (commit b9978fd, praxis-v3.357, sw.js LF); main moved
+  fb62a20 -> b9978fd, never forced: `PROMOTE: DONE -- main is b9978fd… (run #42 green)`.
+  `git ls-remote`: main = build/lib-test-library = b9978fd.
+- The library's hash held on GitHub's machine: `_template` and r3 check it against the file's, and both are among the 52
+  passed. This answers the red-team's open note (determinism proven on this machine only until the first GitHub run).
+- No served file changed, so there is nothing to check live: the site stays praxis-v3.357.
