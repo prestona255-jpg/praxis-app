@@ -2,7 +2,7 @@
 // Driven through the rendered Shelf, as a reader taps it, at 320, 360, 390, 430, 760 and 1360 px, in Night and Day.
 //   P1  under 760, on #books the app's bar is not displayed and takes no height; no Search pill
 //   P2  under 760, the status strip is the Shelf's ground, and nothing between the top and the title paints another colour
-//   P3  the title: "Shelf", 34 px, the serif, 600; under 760 its top at or below the safe-area inset + 8
+//   P3  the title: "Shelf", 34 px, the serif, 600 (LOOK-1a, 17 Dec, changed this record: 32 px under 760, 700, DM Sans); under 760 its top at or below the safe-area inset + 8
 //   P4  the title row: two round 44 px buttons; three dots open Manage (same rows, same order); the gold plus
 //       (class sh3-add, named "Add a book", no words) opens Find a book
 //   P5  one search field in the head, open with no tap; no search button there; clear by its button, and by Escape
@@ -168,8 +168,8 @@ rigSuite(async function () {
         check('P1 ' + tag + ': the app bar not displayed, no height; no Search pill', { nav: L.navDisplay, h: L.navH, pill: L.pill }, { nav: 'none', h: 0, pill: false });
         check('P2 ' + tag + ': the status strip is the Shelf\'s ground; nothing above the title paints another colour', { strip: L.scrimIsGround, other: L.bad }, { strip: true, other: [] });
       }
-      check('P3 ' + tag + ': "Shelf", 34 px, the serif, 600' + (phone ? ', its top at or below the inset + 8' : ''),
-        { title: L.title, size: L.size, serif: L.serif, weight: L.weight, clears: phone ? L.top >= L.inset + 8 : true }, { title: 'Shelf', size: '34px', serif: true, weight: '600', clears: true });
+      check('P3 ' + tag + ': "Shelf", ' + (phone ? '32 px' : '34 px') + ', the display face, 700 (LOOK-1a, 17 Dec: was 34 px and 600)' + (phone ? ', its top at or below the inset + 8' : ''),
+        { title: L.title, size: L.size, serif: L.serif, weight: L.weight, clears: phone ? L.top >= L.inset + 8 : true }, { title: 'Shelf', size: phone ? '32px' : '34px', serif: true, weight: '700', clears: true });
       check('P4 ' + tag + ': the title row holds two buttons, each 44 px or more and round', L.btns, [{ big: true, round: true }, { big: true, round: true }]);
       check('P7 ' + tag + ': the menu 44 px or taller' + (phone ? ', 16 px or more' : ''), { h: L.selH >= 44, font: phone ? L.selFont >= 16 : true }, { h: true, font: true });
       // the page's own width, for the record: at 760 the app bar's link list (out of B2's reach, R1) is wider than the

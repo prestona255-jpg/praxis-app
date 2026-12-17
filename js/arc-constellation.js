@@ -2,7 +2,7 @@
 // books arranged in deterministic scatter (constellation mode, books.length
 // > 5) or wider triangular layout (spare focal mode, books.length <= 5);
 // threads behind books; marginalia dots in front; Yumi cluster upper-right;
-// question rendered as gravity glow + italic serif at center; conditional
+// question rendered as gravity glow + plain sans (LOOK-1a) at center; conditional
 // legend at bottom listing only visual elements actually present.
 //
 // Public entry:  renderArcConstellation(arc, parentSvgElement)
@@ -189,7 +189,7 @@ function _arcMoreEngagedId(a, b, aId, bId) {
 // Renderers.
 // ---------------------------------------------------------------------------
 
-// Question -- amber gravity glow + italic serif text at visual center.
+// Question -- amber gravity glow + plain sans (LOOK-1a) text at visual center.
 // Behind books in z-order (books are unlikely to land at center given the
 // layout's min radius from cx,cy).
 function _arcRenderQuestion(question, width, height, isSpareFocal) {
@@ -200,7 +200,7 @@ function _arcRenderQuestion(question, width, height, isSpareFocal) {
   var glowR = Math.min(width, height) * 0.35;
   out = out + '<circle cx="' + _arcR(cx) + '" cy="' + _arcR(cy) + '" r="' + _arcR(glowR) + '" fill="var(--arc-question-glow)" opacity="0.08"/>';
   var fs = isSpareFocal ? 20 : 14;
-  out = out + '<text data-question="1" x="' + _arcR(cx) + '" y="' + _arcR(cy) + '" text-anchor="middle" dominant-baseline="middle" font-family="\'Cormorant Garamond\', Georgia, serif" font-style="italic" font-size="' + fs + '" fill="var(--ink-2)" opacity="0.78">' + _arcEscapeXml(question) + '</text>';
+  out = out + '<text data-question="1" x="' + _arcR(cx) + '" y="' + _arcR(cy) + '" text-anchor="middle" dominant-baseline="middle" font-family="\'DM Sans\', -apple-system, sans-serif" font-size="' + fs + '" fill="var(--ink-2)" opacity="0.78">' + _arcEscapeXml(question) + '</text>';
   return out;
 }
 
@@ -326,7 +326,7 @@ function _arcRenderMarginalia(positions) {
   return out;
 }
 
-// Yumi cluster -- dashed circle + italic serif label, upper-right.
+// Yumi cluster -- dashed circle + plain sans (LOOK-1a) label, upper-right.
 function _arcRenderYumiCluster(yx, yy) {
   var out = '<g data-yumi-cluster="1">';
   out = out
@@ -335,8 +335,8 @@ function _arcRenderYumiCluster(yx, yy) {
     + ' stroke-dasharray="3 3" opacity="0.7"/>';
   out = out
     + '<text x="' + _arcR(yx) + '" y="' + _arcR(yy + 28)
-    + '" text-anchor="middle" font-family="\'Cormorant Garamond\', Georgia, serif"'
-    + ' font-style="italic" font-size="11" fill="var(--ink-2, #633806)">Yumi</text>';
+    + '" text-anchor="middle" font-family="\'DM Sans\', -apple-system, sans-serif"'
+    + ' font-size="11" fill="var(--ink-2, #633806)">Yumi</text>';
   out = out + '</g>';
   return out;
 }
@@ -389,8 +389,8 @@ function _arcRenderLegend(arc, positions, width, height) {
   for (i = 0; i < lines.length; i = i + 1) {
     out = out
       + '<text x="16" y="' + _arcR(baseY + i * lineHeight)
-      + '" font-family="\'Cormorant Garamond\', Georgia, serif"'
-      + ' font-style="italic" font-size="11"'
+      + '" font-family="\'DM Sans\', -apple-system, sans-serif"'
+      + ' font-size="11"'
       + ' fill="var(--ink-2, #633806)" opacity="0.8">'
       + _arcEscapeXml(lines[i]) + '</text>';
   }
@@ -1013,7 +1013,7 @@ function _stComposedLayout(subs, width, targetH) {
   return positions;
 }
 
-// Question -- amber gravity glow + italic serif text at center. Sibling of
+// Question -- amber gravity glow + plain sans (LOOK-1a) text at center. Sibling of
 // _arcRenderQuestion (not reused, so the sub-theory view stays self-
 // contained and independently tunable). data-st-question tags it for the
 // Stage 3 interaction layer.
@@ -1027,10 +1027,10 @@ function _stRenderQuestion(question, width, height) {
   var cy = height * 0.52;
   var qhr = Math.min(width, height) * 0.42;
   // Hybrid Stage A: the heavy center disc/glow is dropped -- the arc's
-  // question now floats as the quiet italic serif label over a soft halo.
+  // question now floats as the quiet plain sans (LOOK-1a) label over a soft halo.
   var out = '';
   out = out + '<ellipse data-st-qhalo="1" cx="' + _arcR(cx) + '" cy="' + _arcR(cy) + '" rx="' + _arcR(qhr) + '" ry="' + _arcR(qhr) + '" fill="url(#tfa-qhalo)" pointer-events="none"/>';
-  out = out + '<text data-st-question="1" x="' + _arcR(cx) + '" y="' + _arcR(cy) + '" text-anchor="middle" dominant-baseline="middle" font-family="\'Cormorant Garamond\', Georgia, serif" font-style="italic" font-size="18" fill="var(--ink-2)" opacity="0.82">' + _arcEscapeXml(question) + '</text>';
+  out = out + '<text data-st-question="1" x="' + _arcR(cx) + '" y="' + _arcR(cy) + '" text-anchor="middle" dominant-baseline="middle" font-family="\'DM Sans\', -apple-system, sans-serif" font-size="18" fill="var(--ink-2)" opacity="0.82">' + _arcEscapeXml(question) + '</text>';
   return out;
 }
 
@@ -1039,7 +1039,7 @@ function _stRenderQuestion(question, width, height) {
 function _stRenderEmpty(width, height) {
   var cx = width / 2;
   var cy = height / 2;
-  return '<text data-st-empty="1" x="' + _arcR(cx) + '" y="' + _arcR(cy + 34) + '" text-anchor="middle" font-family="\'Cormorant Garamond\', Georgia, serif" font-style="italic" font-size="13" fill="var(--ink-2, #633806)" opacity="0.7">Begin a sub-theory to map this question.</text>';
+  return '<text data-st-empty="1" x="' + _arcR(cx) + '" y="' + _arcR(cy + 34) + '" text-anchor="middle" font-family="\'DM Sans\', -apple-system, sans-serif" font-size="13" fill="var(--ink-2, #633806)" opacity="0.7">Begin a sub-theory to map this question.</text>';
 }
 
 // 9b-ii: the frozen sixteen marks -- body path + inner-design paths, copied
@@ -1336,13 +1336,13 @@ function _stRenderEdges(edges, posById, showFaint) {
   return out;
 }
 
-// Yumi noticing entity -- dashed circle + italic serif label, upper-right.
+// Yumi noticing entity -- dashed circle + plain sans (LOOK-1a) label, upper-right.
 // The "Quiet today" copy surfaces in the Stage 3 tooltip when yumiNoticing
 // is empty (mirrors the book renderer's Yumi tooltip).
 function _stRenderYumi(yx, yy) {
   var out = '<g data-st-yumi="1">';
   out = out + '<circle cx="' + _arcR(yx) + '" cy="' + _arcR(yy) + '" r="14" fill="none" stroke="var(--ink, #412402)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>';
-  out = out + '<text x="' + _arcR(yx) + '" y="' + _arcR(yy + 28) + '" text-anchor="middle" font-family="\'Cormorant Garamond\', Georgia, serif" font-style="italic" font-size="11" fill="var(--ink-2, #633806)">Yumi</text>';
+  out = out + '<text x="' + _arcR(yx) + '" y="' + _arcR(yy + 28) + '" text-anchor="middle" font-family="\'DM Sans\', -apple-system, sans-serif" font-size="11" fill="var(--ink-2, #633806)">Yumi</text>';
   out = out + '</g>';
   return out;
 }
@@ -1354,14 +1354,14 @@ function _stRenderYumi(yx, yy) {
 // present, mirroring the book legend's "only what's on screen" principle.
 function _stRenderLegend(arc, positions, width, height) {
   // Hybrid Stage C: the full reading grammar. Five keyed entries -- each a
-  // small token-colored sample swatch + an italic label -- then a quieter
+  // small token-colored sample swatch + a plain label -- then a quieter
   // interaction hint. Always shown (it teaches the vocabulary); Yumi stays
   // labeled inline at its own node, not here. Swatch colors reuse the SAME
   // tokens as the live elements (--thread-color for resonance/faint,
   // --marginalia-color for gathered/incorporated, --sunk for book) so the
   // key reads true. The var(--token, #fallback) form matches this file's
   // existing pattern -- no NEW hardcoded color enters.
-  var serif = '\'Cormorant Garamond\', Georgia, serif';
+  var serif = '\'DM Sans\', -apple-system, sans-serif';
   var rowY = height - 30;
   var hintY = height - 12;
   var ink = 'var(--ink-2, #633806)';
@@ -1373,34 +1373,34 @@ function _stRenderLegend(arc, positions, width, height) {
 
   // resonance -- solid line
   out = out + '<line x1="' + _arcR(x) + '" y1="' + _arcR(sy) + '" x2="' + _arcR(x + 18) + '" y2="' + _arcR(sy) + '" stroke="' + thread + '" stroke-width="2" stroke-linecap="round"/>';
-  out = out + '<text x="' + _arcR(x + 24) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-style="italic" font-size="11" fill="' + ink + '" opacity="0.85">resonance</text>';
+  out = out + '<text x="' + _arcR(x + 24) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-size="11" fill="' + ink + '" opacity="0.85">resonance</text>';
   x = x + 86;
 
   // faint -- dashed line
   out = out + '<line x1="' + _arcR(x) + '" y1="' + _arcR(sy) + '" x2="' + _arcR(x + 18) + '" y2="' + _arcR(sy) + '" stroke="' + thread + '" stroke-width="1" stroke-dasharray="4 4" opacity="0.6" stroke-linecap="round"/>';
-  out = out + '<text x="' + _arcR(x + 24) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-style="italic" font-size="11" fill="' + ink + '" opacity="0.85">faint</text>';
+  out = out + '<text x="' + _arcR(x + 24) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-size="11" fill="' + ink + '" opacity="0.85">faint</text>';
   x = x + 64;
 
   // gathered -- hollow dot
   out = out + '<circle cx="' + _arcR(x + 5) + '" cy="' + _arcR(sy) + '" r="4" fill="none" stroke="' + marg + '" stroke-width="1.2"/>';
-  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-style="italic" font-size="11" fill="' + ink + '" opacity="0.85">gathered</text>';
+  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-size="11" fill="' + ink + '" opacity="0.85">gathered</text>';
   x = x + 74;
 
   // incorporated -- filled dot
   out = out + '<circle cx="' + _arcR(x + 5) + '" cy="' + _arcR(sy) + '" r="4" fill="' + marg + '"/>';
-  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-style="italic" font-size="11" fill="' + ink + '" opacity="0.85">incorporated</text>';
+  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-size="11" fill="' + ink + '" opacity="0.85">incorporated</text>';
   x = x + 96;
 
   // book -- neutral square
   out = out + '<rect x="' + _arcR(x) + '" y="' + _arcR(rowY - 11) + '" width="10" height="10" rx="2" fill="var(--sunk)" stroke="var(--ink-4)" stroke-width="1"/>';
-  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-style="italic" font-size="11" fill="' + ink + '" opacity="0.85">book</text>';
+  out = out + '<text x="' + _arcR(x + 16) + '" y="' + _arcR(rowY) + '" font-family="' + serif + '" font-size="11" fill="' + ink + '" opacity="0.85">book</text>';
 
   // interaction hint
   // F3 (copy-is-a-contract): "hover for a card" is retired — the hover ghost is
   // gone; a mark is reached by TAP now (the approach). This legend is
   // showLegend:false on the arc field so it never renders there, but the copy is
   // corrected so it can never promise a hover affordance that no longer exists.
-  out = out + '<text x="16" y="' + _arcR(hintY) + '" font-family="' + serif + '" font-style="italic" font-size="10.5" fill="var(--ink-3, #7a5c34)" opacity="0.72">drag to arrange · connect two sub-theories · tap a mark to approach</text>';
+  out = out + '<text x="16" y="' + _arcR(hintY) + '" font-family="' + serif + '" font-size="10.5" fill="var(--ink-3, #7a5c34)" opacity="0.72">drag to arrange · connect two sub-theories · tap a mark to approach</text>';
 
   out = out + '</g>';
   return out;

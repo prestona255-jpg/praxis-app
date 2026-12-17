@@ -25,7 +25,7 @@
   --space-md:16px; --space-lg:24px; --space-xl:32px; --space-2xl:48px; --space-3xl:64px;
   /* per-tier grid: columns + reading measure per composition tier (XL-1) */
   --grid-cols:4; --measure:66ch; --gutter:var(--space-lg);
-  /* ---- TY-1 · THE TYPE RAMP (5 roles; Cormorant floored >=24px; DM Mono = true meta) */
+  /* ---- TY-1 · THE TYPE RAMP (5 roles; one typeface since LOOK-1a: every role is DM Sans) */
   /* ---- MO-1 · MOTION CANON (two durations, two easings, six named moments) ---- */
 }
 @media (min-width:760px){ :root{ --grid-cols:8; --measure:70ch; } }

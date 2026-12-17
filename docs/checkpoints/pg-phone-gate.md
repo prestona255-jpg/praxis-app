@@ -258,3 +258,15 @@ and lines 4 and 5 (two history sentences) joined into one line so the page stays
   Mood row (now said in What was built).
 
 PG BUILT 16 Dec 2026 14:20 CST, about 3 hours 30 minutes from the start (10:48). Not committed: awaiting "commit".
+
+## The push (16 Dec 2026) — recorded after the commit; rides the next build
+- "commit" (Preston): 12f9ab4 on build/pg-phone-gate, 7 files, +1429 / -2, subject em-dash intact, committed blobs CR=0.
+- "push" (Preston) ran `tools/promote.ps1 -Branch build/pg-phone-gate`, unedited: branch run **#44**
+  (id 49896853595) green, `CHECKS: 53 of 53 passed, 0 failed` (commit 12f9ab4, praxis-v3.357, sw.js LF); main moved
+  b9978fd -> 12f9ab4, never forced: `PROMOTE: DONE -- main is 12f9ab4… (run #44 green)`. One GitHub read answered 504
+  and the script retried inside its limit. `git ls-remote`: main = build/pg-phone-gate = 12f9ab4.
+- The gate on GitHub's machine: the job's "Run every check" step took 35 min 35 s (20:26:48 -> 21:02:23 UTC), against
+  32 min 15 s on run #42 (LIB, the run before, without the gate): about 3 min 20 s added there (the note estimated 10
+  to 14). The per-suite time on GitHub is in the job's step summary, which needs a signed-in account; not read.
+- The gate passed on GitHub's machine (reduced motion on there): its 389-line list held, 0 new, as here.
+- No served file changed, so there is nothing to check live: the site stays praxis-v3.357.

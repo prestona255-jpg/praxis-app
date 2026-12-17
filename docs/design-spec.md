@@ -41,17 +41,80 @@ Provenance tags used below:
 
 ---
 
+## Lettering and shapes (LOOK-1a, ruled by Preston 4 Dec 2026; limits of 17 Dec) — governs
+
+These rules lead every type, italic and corner line below them: where a line in Part A, B or C names
+Fraunces, Cormorant, DM Mono, a serif, an italic or an older radius, this section wins. Every room build
+from LOOK-1a on follows them. The values live in `assets/theme.css` (the roles, `--type-scale`, `--lk-*`,
+`--r-*`, `--earth-*`) and the LOOK-1a block in `assets/components.css` (after the B3 block; the R2 block keeps the file's end). The sky's
+and the sheets' corners are set in their own rules.
+
+- **L1 One typeface.** The display, serif and mono roles (`--font-display`, `--font-serif`, `--font-mono`)
+  all resolve to `"DM Sans", -apple-system, sans-serif`. No rule names another face. The Fraunces and DM
+  Mono files and their `@font-face` lines stay in the repo, unused.
+- **L2 The real bold.** DM Sans ships at 400, 500, 600 and 700 (latin, normal, self-hosted, OFL, precached
+  by `sw.js`). A 700 is the real face, never synthesised.
+- **L3 Italics mean Yumi is speaking, and nothing else is italic** (ruled 17 Dec, widening L3's one
+  exception). Italic stays only on Yumi's own words: her line on Home (`.home-ydock-text em`), her
+  whisper (`.lum-yumi p`), the arc whisper (`.arcfield-whisper-text`), her replies in her panel
+  (`.yumi-msg-yumi`), her first-run lines (`.ij-yumi-line`, `.ij-dock-words`), Home's lines in her voice
+  (`.home-yumi-text`), her question on a lens (`.lx-yq em`, `.ol-q em`), her clause for a book in a lens
+  (`.lx-clause p`, `.ol-spoken .ol-c`), her lines on the Lenses band (`.lx-ystate p`) and the arc voice's
+  fallback line. A label about her, a status line and a placeholder are upright.
+  **Widened again 17 Dec (the fix round): italics mean Yumi is speaking, or the reader's own emphasis in their
+  own writing; nothing else is italic.** An `em` or `i` the reader made, inside their own text, is italic where
+  that text is drawn: a note's body on its page (`.note-body`), in the Notebook's list
+  (`.notebook.lum-amber-deep .notebook-entry-body em, i`) and the writing canvas (`.wc-input em`; an `i`
+  there keeps the browser's italic). The reader's words themselves are upright; app copy around them stays
+  upright. The Capture field is a plain text box and draws no emphasis.
+  Italics are removed where they are set, never by one blanket rule. The locked `lumen-amber.css` keeps its
+  bytes: its `.lum-h-em` and `.lum-quote` are set upright in `components.css`.
+- **L4 The size ladder (phone, under 760 px).** The Home greeting 36px, 700, -.025em, line-height 1.06.
+  Page titles (an `h1`, the Notebook title, the Search and category names) 32px, 700, -.022em. The book
+  page's title 25px, 700, -.02em, line-height 1.12, the 120-character title too. Section titles and shelf
+  names 20px, 600, -.012em. Small labels (eyebrows, leaf tags) 11px, 600, .07em. The Home date 13px, 500,
+  .02em. Lens names on the sky 13px, 600, each in a box as wide as its words need up to 200px (the side names 104px), and
+  **cut at two lines, ending in an ellipsis** (ruled 17 Dec, the fix round): a name that fits in two lines shows whole; the cut
+  is visual only (the words stay in the page and name the lens's button; the lens's own page shows the name in full), at every
+  width and mood. On a phone (390, 320) no lens name on Home meets the greeting; at 1360 one two-line name can still touch
+  it by 3px at a few angles of the sky's turn (reported, not ruled). Tab bar labels 600. The wordmark 700, -.02em. At the computer
+  width the weights and the face change; every size there keeps its value (ruled 17 Dec).
+- **L5 Corners.** `--r-card` 14px, `--r-sky` 20px, `--r-sheet` 18px, `--r-field` 12px. `--r-chip` (12px)
+  goes on the things the ruling names: chips, pills that are buttons or filters, the Notebook tabs, the
+  search fields and the small text buttons on Shelf, Book and Home. Round things stay round (ruled 17 Dec):
+  switches and their knobs, dots, avatars, Yumi's flower, round icon buttons (the three dots, the gold
+  plus) and progress tracks. `--radius-pill` and `--lum-r-pill` keep their values app-wide. The sky's rounded corners
+  (Home's on a phone, You's, a lens's band) take `--r-sky`; every sheet (the kit card and its floating panel from
+  760, Capture, the lens sheet) takes `--r-sheet` (the kit card was 28px from B3, 30 Nov).
+- **L6 Home.** Yumi's row and "Where you left off" sit on `--page-2` with a 1px `--line` outline and
+  `--ink` lettering, in both moods, with the card corner. No dark or tan block.
+- **L7 Shelf.** The ledge under each row of books is a 3px line in that shelf's colour, its earth tone by
+  shelf order (L8's five, repeating), with no shadow.
+- **L8 Stand-in covers only** (a book with no cover image): five earth tones by shelf order, repeating,
+  `--earth-1` to `--earth-5` (#C98B5E, #A9A66E, #C7A27A, #8FA98A, #B98A84), lettering `--on-gold`
+  (#2B1B10), in both moods. A real cover is never tinted.
+- **L9 Notebook.** The instruction paragraph and the "Structurally private" label above the tabs are not
+  shown (ruled 4 Dec).
+- **L10 You.** The name shows in full and may wrap. "preview as visitor" and the tap hint are not shown
+  for the beta (ruled 4 Dec). The stats line is `--ink` at 14px.
+- **L12 Ready to scale.** Every L4 size, and the base reading size (`body`, the browser's 16px), is written
+  through ONE scale value, `--type-scale` (1, set nowhere else): `--lk-greet`, `--lk-title`, `--lk-book`,
+  `--lk-section`, `--lk-label`, `--lk-date`, `--lk-lens`, `--lk-base`. At 1 each is its L4 figure. A later
+  build (the text-size switch) changes that one value. Text fields stay at 16px or more at 1.
+
+---
+
 # Part A — Design Tokens
 
 ## A.1 Fonts `[mockup]`
 
 | Token | Stack | Used for |
 |---|---|---|
-| `--serif` (live: `--font-display`, aliased by `--font-serif`) | `"Fraunces", Georgia, serif` — Cormorant retired at L1.1 (2026-10-28, canon 1.4 §1) | page titles, book titles, prose, "the question", quotes, Yumi-voice italics |
+| `--serif` (live: `--font-display`, aliased by `--font-serif`) | `"DM Sans", -apple-system, sans-serif` since LOOK-1a (L1); was Fraunces (L1.1), Cormorant before | page titles, book titles, prose, "the question", quotes; italic only for Yumi's own words (L3) |
 | `--ui` | `'DM Sans', system-ui, sans-serif` | body, nav, buttons, hero H1, inputs |
-| `--mono` | `'DM Mono', monospace` | eyebrows, labels, meta, kbd hints, status, register tags |
+| `--mono` (live: `--font-mono`) | `"DM Sans", -apple-system, sans-serif` since LOOK-1a (L1); was DM Mono | eyebrows, labels, meta, kbd hints, status, register tags |
 
-Loaded faces (L1.1, self-hosted in `assets/fonts`, OFL, precached): Fraunces variable roman + italic (opsz, wght 100–900); DM Sans 400 / 500 / 600; DM Mono 500 (also serves 400). No 700 face: bold requests are 600 (canon 1.4 §3; no synthesised bold).
+Loaded faces (self-hosted in `assets/fonts`, OFL, precached): DM Sans 400 / 500 / 600 / 700 (the 700 added by LOOK-1a, L2: a real bold, never synthesised). The Fraunces roman and italic and DM Mono 500 files and their `@font-face` lines stay (L1.1), unused since LOOK-1a.
 
 **Note the trap:** the hero H1 is **DM Sans 700**, *not* serif. Serif is for the
 quieter editorial layer; the hero shouts in sans.
@@ -122,7 +185,7 @@ Marginalia/Yumi green: `--teal #1d8f68`. Resonance thread (from live): tan
 | `--r` | `10px` (buttons, inputs, small cards, mark legend swatches) |
 | `--r-lg` | `16px` (glass cards, canvas, book-detail cover) |
 | `--r-xl` | `22px` (home preview canvas) |
-| pill radius | `999px` (nav, segmented toggles, register toggle, avatar) |
+| pill radius | `999px` (round things: switches, dots, avatars, round icon buttons). Since LOOK-1a (L5) chips, button and filter pills, the Notebook tabs, the search fields and the small text buttons take `--r-chip` 12px; cards `--r-card` 14px, sheets `--r-sheet` 18px, fields `--r-field` 12px, the sky `--r-sky` 20px |
 
 **Blur invariant** `[mockup]` — `backdrop-filter:blur()` appears on exactly these
 surfaces, nowhere else: nav `blur(8px)`, spotlight panel `blur(14px)`, constellation
@@ -191,7 +254,7 @@ Fill `--panel`, `1px --line`, `border-radius:16px`, the two-part shadow from A.5
 - Grid `.books`: `repeat(5,1fr)`, `gap:24px 18px`.
 - Card `.bk`: cover `.cov` aspect `2/3`, radius 10px, `1px --line`, cover shadow;
   a 3px `--reg` (sub-theory hue) spine `.sp` down the left edge. Cover-pending fallback
-  `.cov.fb` = `linear-gradient(160deg,#ecdcae,#cfb06a)` + serif-italic title + mono
+  `.cov.fb` = `linear-gradient(160deg,#ecdcae,#cfb06a)` + title (upright DM Sans since LOOK-1a) + small label
   "cover pending". Title `.tt` serif 500 16px `--ink-1` lh 1.12; author `.au` 11.5px
   `--ink-3`; status `.st` = 5×5 `--gold` square + mono 9px uppercase label.
 
@@ -201,10 +264,10 @@ Two-column `.cols.two` = `300px 1fr`, `gap:22px`.
   then a button row `Add to arc` (`.bg`, flex-1) + `Cite` (`.gl`). `[reconcile]` live
   cover floats unless it holds `grid-row:1/span 6`; q-pull + Cite currently absent live.
 - Right col: `.reg-tag` (mono 10px `.1em` uppercase `--river`, `1px rgba(39,86,106,.45)`,
-  radius 6px, `padding:3px 9px`) → title serif **500 42px** lh 1.02 → subtitle serif
-  *italic* 20px `--ink-2` → meta row (mono 11px `.1em` uppercase `--ink-3`:
+  radius 6px, `padding:3px 9px`) → title serif **500 42px** lh 1.02 → subtitle (upright since LOOK-1a)
+  20px `--ink-2` → meta row (mono 11px `.1em` uppercase `--ink-3`:
   `Reading · in 2 arcs · 4 marginalia`) → `Your Book Artifact` glass card → `.q-pull`
-  (serif *italic* 22px `--ink-2` lh 1.4, 2px `--gold` left border, `padding-left:16px`).
+  (upright since LOOK-1a, 22px `--ink-2` lh 1.4, 2px `--gold` left border, `padding-left:16px`).
   `[reconcile]` reg-tag on Yearning reads "Critical theory" in mockup, "MEMOIR" live
   (data fix, Stage C).
 
@@ -220,17 +283,17 @@ Two-column `.cols.two` = `300px 1fr`, `gap:22px`.
   `--s14` for Journal. Head `.eh` = register tag `.tagk` (mono 9px `.12em` uppercase;
   `.m` teal-bordered, `.j` line-bordered) + timestamp `.ts` (mono 10px `--ink-4`) +
   visibility `.vis` right-aligned (mono 9.5px; `.on` teal + filled dot, `.off`
-  `--ink-4` + `--line-2` dot). Source `.src` serif italic 15px; body `.body` serif 16px;
+  `--ink-4` + `--line-2` dot). Source `.src` 15px; body `.body` 16px (upright DM Sans since LOOK-1a);
   actions `.acts` 12px `#8a5e15` links.
 
 ## B.8 Sub-theory (writing surface)
 Two-column `.cols.twoB` = `1fr 300px`.
 - Left: eyebrow `A Pedagogy of Desire · sub-theory` → title serif **500 34px** lh 1.05
   → register toggle `.regtoggle` (pill, mono 10px `.08em` uppercase; `.on` →
-  `rgba(58,40,16,.1)` + `--ink-1`) → prose `.read` (serif 18px lh 1.6 `--ink-1`,
-  italic `<em>` for emphasis) → "Yumi is noticing" card `.noticing` (`1px
+  `rgba(58,40,16,.1)` + `--ink-1`) → prose `.read` (18px lh 1.6 `--ink-1`;
+  `<em>` upright since LOOK-1a) → "Yumi is noticing" card `.noticing` (`1px
   rgba(29,143,104,.35)`, radius 10px, fill `rgba(29,143,104,.08)`; `.yh` mono 9.5px
-  `.14em` uppercase teal; body serif italic 15px `--ink-2`).
+  `.14em` uppercase teal; body 15px `--ink-2`; italic if the words are Yumi's own, L3).
 - Right (Evidence rail): eyebrow "Evidence" → `.rail-it` rows (14×14 2px-teal hollow
   ring + serif 15px title, bottom hairline) → `+ Attach a book` (`.gl`, full width).
 
@@ -246,7 +309,7 @@ chip), `b` bold `--ink-1` 500, type `.ty` mono 10px `--ink-4` right-aligned; act
 ## B.10 Settings / Account
 Settings cards = `.glass.pad` with `.fl` label + `.tog` switch (pill; `.on` → teal fill
 `#06241a` text) + 12.5px `--ink-3` helper. Account = `.h-pg` title, mono signed-in line,
-`.field` blocks (mono uppercase label, serif-italic hint, 15px input on
+`.field` blocks (uppercase label, upright hint since LOOK-1a, 15px input on
 `rgba(58,40,16,.06)`), button rows, and a dashed `.dz` danger zone
 (`1px dashed rgba(150,50,24,.4)`, `#9c3f1c` accents).
 
@@ -321,7 +384,7 @@ radial from A.3, shadow `0 30px 70px -42px rgba(58,40,16,.55)`.
 5. **Exactly ONE thin resonance thread** `.ed`: `left:30% top:42%`, `width:230px`,
    `rotate(-10deg)`, height **1.5px**, `linear-gradient(90deg, transparent,
    rgba(150,110,40,.7), transparent)` — a hairline that fades at both ends.
-6. **"the question" floats off-center** `.qtt`: serif *italic* 24px `#7a4f10`, behind a
+6. **"the question" floats off-center** `.qtt`: 24px (upright DM Sans since LOOK-1a) `#7a4f10`, behind a
    soft halo `.qh` (here 300×300, `radial-gradient(circle, rgba(133,79,11,.2),
    transparent 62%)`, `blur(6px)`). It is a *label in the field*, not a centered title.
 7. **No legend, no hint, no control bar, no Yumi ring** on the home embed. It is the
@@ -379,11 +442,11 @@ card`.
 
 ### Yumi presence `[mockup]`
 `.yum` upper-right (`right:6% top:14%`): a 54×54 circle with a **1.5px dashed**
-`rgba(29,143,104,.7)` ring, label `.nm` serif italic 15px `--teal` "Yumi" beneath. A
+`rgba(29,143,104,.7)` ring, label `.nm` 15px `--teal` "Yumi" beneath (upright since LOOK-1a: her name, not her words). A
 present, noticing entity — dashed (provisional), not a hard node.
 
 ### "the question" `[mockup]` `[reconcile]`
-Center-ish label `.qtt` serif italic 24px `#7a4f10`, over the soft `.qh` halo
+Center-ish label `.qtt` 24px (upright since LOOK-1a) `#7a4f10`, over the soft `.qh` halo
 (`radial-gradient(circle, rgba(133,79,11,.2), transparent 62%)`, `blur(6px)`).
 **⚠ drift:** live prints the **arc title** at center (18px, opacity .82); the mockup
 wants the literal words **"the question"**. Fix the center label.

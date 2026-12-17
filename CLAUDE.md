@@ -465,12 +465,13 @@ literals matched live CSS; the R0 recon carries the verified resolved snapshot. 
 semantic → `[data-ground="dark"]`** layer, so no single literal can capture a token: wire the
 token by NAME and read its value from `theme.css` (or the recon report's Stage-1 snapshot).
 
-- **Fonts (3, self-hosted since L1.1 — `assets/fonts`, OFL, precached):** `--font-display` = `"Fraunces", Georgia, serif`
-  (titles, the reader's words, Yumi's lines in italic; `--font-serif` is now an alias of it — Cormorant is retired);
-  `--font-body` = `"DM Sans", -apple-system, …, sans-serif` (body, nav, buttons, hero H1);
-  `--font-mono` = `"DM Mono", ui-monospace, Menlo, monospace`
-  (eyebrows, labels, meta, desktop nav links per §4-B). (These three stacks match the L1 `:root` in live
-  `theme.css`.)
+- **Fonts (ONE typeface since LOOK-1a, 17 Dec 2026 — `assets/fonts`, OFL, precached):** every role is DM Sans.
+  `--font-display` (and its alias `--font-serif`) = `"DM Sans", -apple-system, sans-serif` (titles, the reader's words);
+  `--font-body` = `"DM Sans", -apple-system, …, sans-serif` (body, nav, buttons);
+  `--font-mono` = `"DM Sans", -apple-system, sans-serif` (eyebrows, labels, meta). DM Sans ships 400/500/600/700
+  (the 700 is real, never synthesised). **No italics** except Yumi's own words and the reader's own emphasis in their own writing.
+  Fraunces and DM Mono files stay, unused. The size ladder, `--type-scale` and the corners: `docs/design-spec.md`
+  "Lettering and shapes (LOOK-1a)". (These stacks match the live `:root` in `theme.css`.)
 - **Surfaces:** `--surface` (card fill) · `--surface-2` (lighter card) · `--color-surface`
   (page fill / mobile panels) · `--bg` · `--bg-2` · `--sunk` · `--glass` / `--glass-2` /
   `--glass-spotlight` (translucent chrome fills).

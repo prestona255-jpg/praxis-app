@@ -47,8 +47,9 @@ A surface passes when it meets every applicable line.
 - **Color:** live tokens only (`var(…)`). Zero raw hex, with the single exception of
   a documented `rgba()`-of-token wash, each one flagged in a comment.
 - **Cyan is Yumi's voice — nowhere else.**
-- **Type:** the Cormorant serif for display/reading; body + mono faces per
-  `theme.css` *(confirm exact faces against theme.css)*.
+- **Type:** one typeface, DM Sans, for every role (LOOK-1a, 17 Dec 2026), with a real 700; no italics
+  except Yumi's own words and the reader's own emphasis in their own writing. The size ladder, the one scale value and the corners: `docs/design-spec.md`
+  "Lettering and shapes (LOOK-1a)".
 - **Bright card on a dark ground:** keep its own `:root` token (e.g. `--panel-yumi`)
   and **scope-repin** its inherited `--ink` tokens back to dark anchors, mirroring
   `.about .orientation` — scoped tightly so it can't bleed into shared surfaces.

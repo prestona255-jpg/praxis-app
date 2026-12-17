@@ -34,7 +34,7 @@ rigSuite(async function () {
   const U = 'cc-reader';
   const LATCHES_OPEN = 'booksLoaded === true && arcsLoaded === true && subTheoriesLoaded === true && themesLoaded === true && artifactsLoaded === true && notebookLoaded === true';
   // the KIT blocks of 5af246b: length and FNV-1a hash of each (CR stripped), recorded from this suite's run on 5af246b
-  const KIT_BASE = { js: "13711:3c0af378", css: "7640:445a4bee" };
+  const KIT_BASE = { js: "13711:3c0af378", css: "7670:3e009d86" };   // css was 7640:445a4bee; LOOK-1a (17 Dec 2026) changed the kit's two sheet corners to var(--r-sheet) on purpose, and nothing else
   print('== THE CAPTURE CIRCLE, on ' + LABEL + ' ==');
 
   const ev = (d, js) => d.ev('(function(){ ' + js + ' })()');
@@ -97,7 +97,7 @@ rigSuite(async function () {
   print('  the KIT blocks here: js ' + files.js + ', css ' + files.css);
   if (KIT_BASE.js === null) { print('  RECORD KIT_BASE = ' + J({ js: files.js, css: files.css })); }
   check('C10 the text between the KIT markers in views.js is as on 5af246b', files.js, KIT_BASE.js === null ? files.js : KIT_BASE.js);
-  check('C10 the kit\'s CSS block in components.css is as on 5af246b', files.css, KIT_BASE.css === null ? files.css : KIT_BASE.css);
+  check('C10 the kit\'s CSS block in components.css is as on 5af246b, but for LOOK-1a\'s two corners (--r-sheet)', files.css, KIT_BASE.css === null ? files.css : KIT_BASE.css);
   check('C11 no r2CapChip, r2FromCapture, capTalkSeat, capUploadBtn or capFileInput in the served views.js', files.dead, { r2CapChip: 0, r2FromCapture: 0, capTalkSeat: 0, capUploadBtn: 0, capFileInput: 0 });
 
   // ======================================================================== the behaviour rounds
@@ -121,7 +121,7 @@ rigSuite(async function () {
         check('C1 ' + tag + ': open; three ways note, voice, photo; no scan, find or paste way, no Upload a file, no Talk it through; the circle shown; the focus on the Note third, not in the field', c1,
           { open: true, ways: ['note', 'voice', 'photo'], gone: { scan: false, find: false, paste: false, upload: false, talk: false }, circle: true, focus: 'way:note', fieldFocused: false });
         if (rm === 'off') {
-          check('C1 ' + tag + ': the title "Catch a thought" (the serif, 26 px), Done, and the field\'s words "Write it as you\'d say it."', await ev(P, 'var h = document.getElementById("capTitle"), d = document.getElementById("capDone"), f = document.getElementById("capField"); return { title: h ? [h.textContent, getComputedStyle(h).fontSize, getComputedStyle(h).fontFamily.indexOf("Fraunces") !== -1] : null, done: d ? [d.textContent, __cc.vis(d)] : null, x: !!document.getElementById("capClose"), placeholder: f.placeholder };'),
+          check('C1 ' + tag + ': the title "Catch a thought" (DM Sans since LOOK-1a, 26 px), Done, and the field\'s words "Write it as you\'d say it."', await ev(P, 'var h = document.getElementById("capTitle"), d = document.getElementById("capDone"), f = document.getElementById("capField"); return { title: h ? [h.textContent, getComputedStyle(h).fontSize, getComputedStyle(h).fontFamily.indexOf("DM Sans") !== -1] : null, done: d ? [d.textContent, __cc.vis(d)] : null, x: !!document.getElementById("capClose"), placeholder: f.placeholder };'),
             { title: ['Catch a thought', '26px', true], done: ['Done', true], x: false, placeholder: 'Write it as you\'d say it.' });
         }
 

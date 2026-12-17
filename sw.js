@@ -9,7 +9,7 @@
 // in APP_SHELL (same-origin), no longer loaded from third-party CDNs.
 // =====================================================================
 
-var CACHE_VERSION = 'praxis-v3.357';
+var CACHE_VERSION = 'praxis-v3.358';
 
 var APP_SHELL = [
   '/',
@@ -30,6 +30,7 @@ var APP_SHELL = [
   '/assets/fonts/dm-sans-latin-400-normal.woff2',
   '/assets/fonts/dm-sans-latin-500-normal.woff2',
   '/assets/fonts/dm-sans-latin-600-normal.woff2',
+  '/assets/fonts/dm-sans-latin-700-normal.woff2',
   '/assets/fonts/dm-mono-latin-500-normal.woff2',
   '/vendor/firebase/10.12.5/firebase-app-compat.js',
   '/vendor/firebase/10.12.5/firebase-auth-compat.js',

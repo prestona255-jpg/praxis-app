@@ -16,6 +16,7 @@
 @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/dm-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/dm-sans-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("/assets/fonts/dm-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("/assets/fonts/dm-sans-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
 
 /* §1 + §2 — the core, NIGHT column (night is the default; r39, 25 Oct). */
@@ -84,9 +85,11 @@
   --shadow-cover: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(42,30,16,.18);
   --scrim:        rgba(15,9,4,.7);
   /* type faces */
-  --font-display: "Fraunces", Georgia, serif;
+  /* LOOK-1a (ruled 4 Dec 2026, L1): ONE typeface. The display, serif and mono roles all resolve to DM Sans; the
+     Fraunces and DM Mono files and their @font-face lines stay, unused. */
+  --font-display: "DM Sans", -apple-system, sans-serif;
   --font-body:    "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono:    "DM Mono", ui-monospace, Menlo, monospace;
+  --font-mono:    "DM Sans", -apple-system, sans-serif;
   /* §3 type scale — phone (desktop >=1200 below). Floors: 11px any text, 15px running text. */
   --fs-greeting: 46px; --lh-greeting: 1.04;
   --fs-h1:       38px; --lh-h1:       1.06;
@@ -111,11 +114,33 @@
   --ts-body:    15px;
   --ts-note:    13px;
   --ts-label:   11px;
+  /* LOOK-1a (L4, L12): the phone size ladder, every size through ONE scale value. --type-scale is 1 here and
+     nothing in the app sets it; a later build (the text-size switch) changes that one value. At 1 each size is
+     exactly its L4 figure. The computer width keeps its own sizes (ruled 17 Dec). */
+  --type-scale: 1;
+  --lk-greet:   calc(36px * var(--type-scale));
+  --lk-title:   calc(32px * var(--type-scale));
+  --lk-book:    calc(25px * var(--type-scale));
+  --lk-section: calc(20px * var(--type-scale));
+  --lk-label:   calc(11px * var(--type-scale));
+  --lk-date:    calc(13px * var(--type-scale));
+  --lk-lens:    calc(13px * var(--type-scale));
+  --lk-base:    calc(16px * var(--type-scale));
   /* §4 shape and motion */
-  --r-card:  20px;
-  --r-sky:   28px;
-  --r-sheet: 24px;
-  --r-field: 16px;
+  /* LOOK-1a (L5): tighter corners; --r-chip is the 12px for the chips, the button and filter pills, the Notebook
+     tabs, the search fields and the small text buttons it names. Round things stay round (ruled 17 Dec). */
+  --r-card:  14px;
+  --r-sky:   20px;
+  --r-sheet: 18px;
+  --r-field: 12px;
+  --r-chip:  12px;
+  /* LOOK-1a (L7, L8): the five earth tones, by shelf order, repeating; the same in both moods. The stand-in
+     covers' lettering is --on-gold (#2B1B10 in every mood). */
+  --earth-1: #C98B5E;
+  --earth-2: #A9A66E;
+  --earth-3: #C7A27A;
+  --earth-4: #8FA98A;
+  --earth-5: #B98A84;
   --r-pill:  999px;
   --r-spine: 6px;
   --r-glyph: 50%;
@@ -214,7 +239,7 @@
   --field-8-deep: var(--gold-ink);
   --field-9: var(--gold);
   --field-9-deep: var(--gold-ink);
-  --font-script: "Fraunces", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Sans CJK JP", "Songti SC", "MS PMincho", serif;
+  --font-script: "DM Sans", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Sans CJK JP", "Songti SC", "MS PMincho", serif;
   --font-serif: var(--font-display);
   --fs-display: var(--fs-h1);
   --fs-meta: var(--fs-kicker);
@@ -786,10 +811,11 @@ body {
   background: transparent;
   color: var(--ink);
   font-family: var(--font-body);
+  font-size: var(--lk-base);   /* LOOK-1a L12: the base reading size (the browser's 16px) through the one scale value */
 }
 /* §3 (L1.1) — no button or field falls to the UA or system face (F4: `font:inherit` itself is Stage 2). */
 button, input, textarea, select { font-family: inherit; }
-/* §3 — the faces carry 400 / 500 / 600 only; a UA bold (700) would be synthesised. */
+/* §3 — headings default to 600. LOOK-1a (L2): DM Sans now ships 400 / 500 / 600 / 700, so a 700 is the real bold, never synthesised. */
 b, strong, h1, h2, h3, h4, h5, h6, th { font-weight: 600; }
 
 /* =====================================================================
