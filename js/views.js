@@ -26054,20 +26054,22 @@ function _pfThreadsSection(uid) {
 function _pfSetRow(act, on, title, sub) {
   return '<div class="pf-toggle pf-setrow' + (on ? '' : ' off') + '" data-act="' + act + '" tabindex="0" role="switch" aria-checked="' + (on ? 'true' : 'false') + '"><span class="tk"></span><span class="pf-setrow-text"><span class="pf-setrow-title">' + title + '</span><small class="pf-setrow-sub">' + sub + '</small></span></div>';
 }
-// L1 (F1, ruled 27 Oct): Night · Day. Night is no attribute (:root holds the night column); Day is
-// html[data-mood="day"]. theme-color follows the mood; the choice persists and index.html reads it
-// back before first paint. L5 adds the third option, "Match my phone".
+// L1 (F1, ruled 27 Oct): two moods. LOOK-1b (ruled 4 Dec 2026, E2 and E7): Evening replaced Night. Evening is no
+// attribute (the first mood, as Night was) and the stored value stays 'night'; Day is html[data-mood="day"]. :root
+// holds the Day values and Evening overrides its own short list (theme.css). theme-color follows the colour at the
+// top of the screen, the sky's: Day #1D5AA6, Evening #0A1730. The choice persists and index.html reads it back
+// before first paint. The switch stays manual: nothing reads the phone's setting or the time.
 function praxisSetMood(mood) {
   var root = document.documentElement, tc = document.querySelector('meta[name="theme-color"]');
   if (mood === 'day') { root.setAttribute('data-mood', 'day'); } else { root.removeAttribute('data-mood'); }
-  if (tc) { tc.setAttribute('content', mood === 'day' ? '#FBF8F1' : '#1F140C'); }
+  if (tc) { tc.setAttribute('content', mood === 'day' ? '#1D5AA6' : '#0A1730'); }
   sv('praxis_mood', mood === 'day' ? 'day' : 'night');
 }
 function _pfMoodRow() {
   var day = document.documentElement.getAttribute('data-mood') === 'day';
   return '<div class="pf-set-row pf-mood-row"><span class="pf-setrow-title">Mood</span>'
     + '<span class="pf-seg" role="radiogroup" aria-label="Mood">'
-    + '<button type="button" class="' + (day ? '' : 'on') + '" data-act="mood-night" role="radio" aria-checked="' + (day ? 'false' : 'true') + '">Night</button>'
+    + '<button type="button" class="' + (day ? '' : 'on') + '" data-act="mood-night" role="radio" aria-checked="' + (day ? 'false' : 'true') + '">Evening</button>'
     + '<button type="button" class="' + (day ? 'on' : '') + '" data-act="mood-day" role="radio" aria-checked="' + (day ? 'true' : 'false') + '">Day</button>'
     + '</span></div>';
 }
@@ -26515,7 +26517,7 @@ function _pfWire(wrap, uid, vis) {
     var a = cl(t, '[data-act]');
     if (a) {
       var act = a.getAttribute('data-act');
-      if (act === 'mood-night' || act === 'mood-day') {   // L1 (F1): the Night · Day row
+      if (act === 'mood-night' || act === 'mood-day') {   // L1 (F1): the Evening · Day row
         praxisSetMood(act === 'mood-day' ? 'day' : 'night');
         var mbs = a.parentNode ? a.parentNode.querySelectorAll('[data-act^="mood-"]') : [], mi;
         for (mi = 0; mi < mbs.length; mi++) {

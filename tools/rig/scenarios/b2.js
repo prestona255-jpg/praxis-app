@@ -1,7 +1,8 @@
 // Praxis rig -- suite b2: the Shelf head (B2, v3.348; the design kit of 27 Nov 2026, frame 1; docs/checkpoints/b2-shelf-head.md).
 // Driven through the rendered Shelf, as a reader taps it, at 320, 360, 390, 430, 760 and 1360 px, in Night and Day.
 //   P1  under 760, on #books the app's bar is not displayed and takes no height; no Search pill
-//   P2  under 760, the status strip is the Shelf's ground, and nothing between the top and the title paints another colour
+//   P2  under 760, the status strip is the sky's colour (LOOK-1b E4; it was the Shelf's ground), and nothing between the top
+//       and the title paints another colour
 //   P3  the title: "Shelf", 34 px, the serif, 600 (LOOK-1a, 17 Dec, changed this record: 32 px under 760, 700, DM Sans); under 760 its top at or below the safe-area inset + 8
 //   P4  the title row: two round 44 px buttons; three dots open Manage (same rows, same order); the gold plus
 //       (class sh3-add, named "Add a book", no words) opens Find a book
@@ -158,7 +159,7 @@ rigSuite(async function () {
       ' function near(a, b) { return Math.abs(a - b) < 1; }' +
       ' var sel = sh.querySelector(".sh3-top select"), sr = sel ? sel.getBoundingClientRect() : null;' +
       ' return { navDisplay: getComputedStyle(nav).display, navH: Math.round(nav.getBoundingClientRect().height), pill: !!(pill && pill.getClientRects().length && getComputedStyle(pill).display !== "none"),' +
-      '   scrimIsGround: scrim === ground, bad: Object.keys(bad), title: h1.textContent, size: cs.fontSize, weight: cs.fontWeight, serif: cs.fontFamily.replace(/["\\s]/g, "") === fam,' +
+      '   scrimIsGround: scrim === ground, scrimIsSky: scrim === (function () { var p = document.createElement("i"); p.style.color = "var(--sky-blue)"; document.body.appendChild(p); var c = B.px(getComputedStyle(p).color); p.parentNode.removeChild(p); return c; })(), bad: Object.keys(bad), title: h1.textContent, size: cs.fontSize, weight: cs.fontWeight, serif: cs.fontFamily.replace(/["\\s]/g, "") === fam,' +
       '   top: h1.getBoundingClientRect().top, inset: B.inset(), btns: btns, selH: sr ? Math.round(sr.height) : 0, selFont: sel ? parseFloat(getComputedStyle(sel).fontSize) : 0,' +
       '   wide: (function () { var o = [], all = document.body.querySelectorAll("*"), k, e2, r2, a, fixed, clip, ar; for (k = 0; k < all.length && o.length < 6; k++) { e2 = all[k]; if (e2.closest(".app-nav")) { continue; } r2 = e2.getBoundingClientRect(); if (!(r2.width > 0 && r2.right > innerWidth + 0.5)) { continue; }' +
       '     fixed = false; clip = false; a = e2; while (a && a !== document.body) { var cs2 = getComputedStyle(a); if (cs2.position === "fixed") { fixed = true; break; } if (a !== e2 && cs2.overflowX !== "visible") { ar = a.getBoundingClientRect(); if (ar.right <= innerWidth + 0.5) { clip = true; break; } } a = a.parentElement; }' +
@@ -166,7 +167,11 @@ rigSuite(async function () {
       '   pageW: document.documentElement.scrollWidth };');
       if (phone) {
         check('P1 ' + tag + ': the app bar not displayed, no height; no Search pill', { nav: L.navDisplay, h: L.navH, pill: L.pill }, { nav: 'none', h: 0, pill: false });
-        check('P2 ' + tag + ': the status strip is the Shelf\'s ground; nothing above the title paints another colour', { strip: L.scrimIsGround, other: L.bad }, { strip: true, other: [] });
+        // LOOK-1b (19 Dec 2026, E4): the record changed on purpose. The sky band now runs to the very top of the screen over
+        // the Shelf's title, so the status strip is the sky's colour (it was the Shelf's ground, B2). The band is a still
+        // picture drawn under the page (a pseudo-element), which elementFromPoint does not return, so "other" still reads
+        // what the page's own elements paint above the title: nothing.
+        check('P2 ' + tag + ': the status strip is the sky\'s colour (LOOK-1b E4; was the Shelf\'s ground); nothing else above the title paints another colour', { strip: L.scrimIsSky, other: L.bad }, { strip: true, other: [] });
       }
       check('P3 ' + tag + ': "Shelf", ' + (phone ? '32 px' : '34 px') + ', the display face, 700 (LOOK-1a, 17 Dec: was 34 px and 600)' + (phone ? ', its top at or below the inset + 8' : ''),
         { title: L.title, size: L.size, serif: L.serif, weight: L.weight, clears: phone ? L.top >= L.inset + 8 : true }, { title: 'Shelf', size: phone ? '32px' : '34px', serif: true, weight: '700', clears: true });

@@ -60,7 +60,8 @@ and the sheets' corners are set in their own rules.
   (`.yumi-msg-yumi`), her first-run lines (`.ij-yumi-line`, `.ij-dock-words`), Home's lines in her voice
   (`.home-yumi-text`), her question on a lens (`.lx-yq em`, `.ol-q em`), her clause for a book in a lens
   (`.lx-clause p`, `.ol-spoken .ol-c`), her lines on the Lenses band (`.lx-ystate p`) and the arc voice's
-  fallback line. A label about her, a status line and a placeholder are upright.
+  fallback line. A label about her, a status line and a placeholder are upright. Her long reading on a lens page
+  ("Her reading", `.ol-passage`) stays upright (LOOK-1b, E8, ruled 19 Dec).
   **Widened again 17 Dec (the fix round): italics mean Yumi is speaking, or the reader's own emphasis in their
   own writing; nothing else is italic.** An `em` or `i` the reader made, inside their own text, is italic where
   that text is drawn: a note's body on its page (`.note-body`), in the Notebook's list
@@ -88,6 +89,9 @@ and the sheets' corners are set in their own rules.
   760, Capture, the lens sheet) takes `--r-sheet` (the kit card was 28px from B3, 30 Nov).
 - **L6 Home.** Yumi's row and "Where you left off" sit on `--page-2` with a 1px `--line` outline and
   `--ink` lettering, in both moods, with the card corner. No dark or tan block.
+  **Corrected by LOOK-1b (19 Dec, W4):** on the phone's Home the live L6 element is `.r1-feat` ("Where you left
+  off"). `.home-ydock` is not on Home. The row "Yumi has an offer for you · Lenses" is the sky's own `.door` row,
+  part of the sky, and L6 does not govern it.
 - **L7 Shelf.** The ledge under each row of books is a 3px line in that shelf's colour, its earth tone by
   shelf order (L8's five, repeating), with no shadow.
 - **L8 Stand-in covers only** (a book with no cover image): five earth tones by shelf order, repeating,
@@ -100,7 +104,60 @@ and the sheets' corners are set in their own rules.
 - **L12 Ready to scale.** Every L4 size, and the base reading size (`body`, the browser's 16px), is written
   through ONE scale value, `--type-scale` (1, set nowhere else): `--lk-greet`, `--lk-title`, `--lk-book`,
   `--lk-section`, `--lk-label`, `--lk-date`, `--lk-lens`, `--lk-base`. At 1 each is its L4 figure. A later
-  build (the text-size switch) changes that one value. Text fields stay at 16px or more at 1.
+  build (the text-size switch) changes that one value. Text fields stay at 16px or more at 1. The text-size build
+  comes after Y4 (ruled 19 Dec 2026); it is not LOOK-1b's.
+
+## Evening and the sky (LOOK-1b, ruled by Preston 4 Dec 2026; amended 19 Dec) — governs
+
+These rules lead every colour, mood and sky line below them. Where a line names Night, a brown foot or a sky
+that ends in blue, this section wins. The values live in `assets/theme.css` (§1 `:root`, §2 Evening) and the
+LOOK-1b block in `assets/components.css` (after the LOOK-1a block; the R2 block keeps the file's end).
+
+- **E1 Day.** Day's colours do not change, except the foot (E3).
+- **E2 Evening replaces Night.** Evening is every Day value except its own list: `--page` #FAEEE8, `--page-2`
+  #FFFBF8, `--page-3` #F0DDD5, the sky's own colour (`--sky-blue`) #0A1730, the foot (E3) and the band's fade
+  (E4). It is built by inheritance: `:root` holds Day's values and `html:not([data-mood="day"])` overrides only that
+  list. There is no second set of colours. `.arcs` and `.arcfield` keep Day's page colours in both moods.
+- **E3 The foot of the sky on Home and You** (amended 20 Dec). Day: the sky is solid to its last 56px, then fades into
+  the page colour, no brown, so Home's counts and hint and You's hint sit on solid sky. The sky's door row ("Yumi has an
+  offer for you") has its own ground made from the sky's colour (`--sky-door`), in both moods.
+  Evening: a rose glow, `linear-gradient(0deg, rgba(206,92,124,.92) 0, rgba(176,74,132,.62) 70px,
+  rgba(120,60,132,.26) 140px, rgba(0,0,0,0) 205px)`. The rounded bottom corners stay.
+- **E4 The band: the title sits on solid sky** (amended 19 Dec: lettering never sits on a fade). On a phone, in the
+  rooms it reaches, the sky is solid from the very top of the screen (the status strip included) to 12px below the
+  room's title block (the title and what belongs to it on the sky: its count line, its back arrow, its round
+  buttons), then fades to the page colour over 64px. Day: the Day sky colour fading evenly to nothing. Evening:
+  #0A1730 at 0, #2C2560 20%, #7A3F88 40%, #CF6B8E 62%, #F3A99E 82%, the page colour at 100%. The sky's height differs
+  by room. Streaks sit in the solid part only and thin out before its lower edge. A still gradient: no canvas, no
+  sky engine, no layout change; it scrolls away with the page. It is drawn from the room's own lowest title element,
+  so a notch never moves the title off it. Lettering may sit in the fade only with its own ground (a field, a chip, a
+  card) or, in its own colour, at 4.5 to 1 or better over its whole box in both moods (amended 20 Dec). A room whose
+  title is far down (About) has solid sky behind the top bar only. The top bar is see-through over it. Pop-up sheets
+  and Yumi's panel get none. From 760 px there is no band and today's top bar (the desktop sky is LOOK-2). Built for:
+  the Shelf, Search, Lenses, the Notebook, About. The Book page (ruled in 20 Dec) is held out until Preston rules again:
+  its title is centred beside the cover and rises with its length, so a title of two lines (Evening) or three or more
+  (both moods) would sit on the fade or the solid sky. The open lens keeps its head as it is; on a phone its top bar and status strip take
+  the sky's colour, the bar's words white, so bar and head read as one (no fade). **Waiting for their own room builds,
+  where their layout can make room (ruled 20 Dec):** a note (with R4), What Yumi sees (with R5), a category (its
+  room's next build). #deepread stays out. The artifact page is not in LOOK-1b.
+- **E5 You.** The sky runs to the very top of the screen, behind the top bar and the name row, with page styles
+  alone. No dark block, at any width: on a phone the name row is on the sky in its white; where no sky is behind it
+  (760 px and wider, `?sky=brown`, the sky switched off) it is on the page in `--ink`. The stats line is on the page in
+  `--ink`.
+- **E6 On the sky, white.** Lettering and controls on the sky or the band are the sky's white (`--on-night`, as on
+  Home's sky) and 4.5 to 1 or better; where one cannot be, it is not moved and the band is not changed: it is
+  reported.
+- **E7 The mood's name is Evening.** The switch stays manual and where it is; nothing reads the phone's colour
+  setting or the time. The stored value stays `night`. A reader with no stored mood opens in Evening. The browser's
+  theme colour is the colour at the top of the screen: Day #1D5AA6, Evening #0A1730.
+- **E8 Upright reading** (beside L3). On a lens page "Her reading" (`.ol-passage`, Yumi's long reading, which the
+  reader can edit) stays upright. Italics mean Yumi's short lines (her line on Home, her whispers, her question on a
+  lens) and the reader's own emphasis in their own writing.
+- **W1 You's stats line** sits on the page, `--ink`, 4.5 to 1 or better in both moods.
+- **W2 The Notebook tabs** are 12px (`--r-chip`), set at the rule that styles them (`.notebook.lum-amber-deep
+  .nb-tab`). Round things stay round.
+- **W3 An exception to L4: the open lens title** (`.ol-band h2`) stays 26px, weight 500. Lens names run long: the
+  85-character name already takes 4 lines at that size.
 
 ---
 

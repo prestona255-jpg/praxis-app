@@ -234,3 +234,21 @@ Not checked in this round: a real phone; VoiceOver reading the cut name aloud (t
 not heard); the sky's other hosts (You, a lens band) beyond the K and phone-gate passes they already have.
 
 LOOK-1a fix round DONE 17 Dec 2026 13:56 CST. Not committed: staged by name, awaiting "commit".
+
+## The push (17 and 18 Dec 2026) — recorded after the commit; rides LOOK-1b
+Figures from git and GitHub's public API (read 19 Dec), and the push session's own printed lines.
+- "commit" (Preston): 7038b9c on build/look-1a, 17 Dec 14:00:40 CST, 19 files, +1089 / -322, subject em-dash intact.
+- First "push", 17 Dec: `tools/promote.ps1 -Branch build/look-1a`, unedited, pushed the branch (branch run **#46**, id
+  50146030718, started 20:06:38 UTC). The script then stopped on one unreadable GitHub reply: `PROMOTE: REFUSED -- run
+  id  no longer reads as a push run of 7038b9c` (the run id read back blank), `PROMOTE: main untouched.` Main stayed
+  12f9ab4. Run #46 went on and finished green: its checks job ran 20:06:46 -> 20:43:59 UTC (37 min 13 s),
+  `CHECKS: 54 of 54 passed, 0 failed` (notice: commit 7038b9c, praxis-v3.358, sw.js LF).
+- Second "push", 18 Dec, the same command unedited: `PROMOTE: run #46 (id 50146030718, build/look-1a, push) completed,
+  conclusion success`, `PROMOTE: green -- run #46 ran every check and passed`, main moved 12f9ab4 -> 7038b9c, never
+  forced: `PROMOTE: DONE -- main is 7038b9cc5d1eadc76ea139b5a1a7baff60f8b7ab (run #46 green)`.
+- Main's own run **#47** (id 50326319544, 18 Dec 15:25:45 UTC): its already-green job found run #46 and the 25-minute
+  checks job was skipped, as PROTOCOL.md 9 says.
+- The build plan's Issues tab, #72 (Preston's build plan sheet, not a GitHub issue; corrected 20 Dec, the first wording
+  looked it up on GitHub).
+- Live: the site serves praxis-v3.358 from main; not checked from this machine (curl answers 000 here). Preston walked
+  it on his phone on 19 Dec (the walk that gave LOOK-1b's W1 to W4).

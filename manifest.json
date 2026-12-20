@@ -3,8 +3,8 @@
   "short_name": "Praxis",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1F140C",
-  "theme_color": "#1F140C",
+  "background_color": "#FAEEE8",
+  "theme_color": "#0A1730",
   "icons": [
     {
       "src": "/assets/icon.svg",

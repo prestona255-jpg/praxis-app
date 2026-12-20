@@ -19,20 +19,21 @@
 @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("/assets/fonts/dm-sans-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
 
-/* §1 + §2 — the core, NIGHT column (night is the default; r39, 25 Oct). */
+/* §1 + §2 — the core. Since LOOK-1b (ruled 4 Dec 2026, E1 and E2) this is the DAY column, and Evening (§2 below, the
+   first mood, as Night was) inherits it and overrides only its own list. Night is gone; its stored name stays. */
 :root {
   /* paper */
-  --page:   #1F140C;
-  --page-2: #33241A;
-  --page-3: #46321F;
-  --ink:    #FBF4E6;
-  --ink-2:  #CDBBA5;
-  --ink-3:  #BFAB94;
-  --line:   rgba(255,255,255,.14);
+  --page:   #FBF8F1;
+  --page-2: #FFFFFF;
+  --page-3: #EFE9DC;
+  --ink:    #2B1B10;
+  --ink-2:  #6A5646;
+  --ink-3:  #6A5646;
+  --line:   rgba(43,27,16,.14);
   --line-field: var(--ink-3);
   /* gold (the petal) */
   --gold:      #F2B72E;
-  --gold-ink:  #E3B88A;
+  --gold-ink:  #7A4520;
   --gold-star: #F2B72E;
   --on-gold:   #2B1B10;
   /* THE CAPTURE CIRCLE (v3.353, ruled 3 Dec 2026): the three ways' colours, one value in Night and Day; read
@@ -41,7 +42,7 @@
   --way-voice: #EE7A5E;
   --way-photo: #6FA8EE;
   /* sky (the seed head) */
-  --sky:        #1C120A;
+  --sky:        #2B1E12;
   --umber:      #33241A;
   --umber-2:    #46321F;
   --on-night:   #FBF4E6;
@@ -50,40 +51,49 @@
   --line-night: rgba(255,255,255,.14);
   /* Yumi and the stem */
   --yumi:     #C8552E;
-  --stem:     #8DB08A;
+  --stem:     #3D6446;
   --stem-sky: #8DB08A;
   /* light — one gradient per property (token rule 23) */
-  --lamp:      none;
+  --lamp:      radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
   --lamp-foot: radial-gradient(80% 40% at 50% 100%, rgba(232,178,58,.10), rgba(232,178,58,0) 70%);
   --pool:      radial-gradient(82% 46% at 50% 56%, rgba(92,59,33,.58), rgba(92,59,33,0) 72%);
-  --sky-a:     var(--pool);
-  --sky-b:     none;
-  /* LC2 (r88-r89): the lens sky is blue with a sunset burst behind the flower and warm ground at its foot.
-     Read only inside the sky's own hosts (components.css, LC2 SKY); --sky itself stays the night brown everywhere else. */
-  --sky-blue:   #0F2F5E;
-  --sky-burst:  rgba(252,176,96,.82) 0%, rgba(232,104,86,.68) 18%, rgba(196,66,104,.54) 40%, rgba(132,62,134,.28) 62%, rgba(0,0,0,0) 80%;
-  --sky-ground: linear-gradient(0deg, rgba(110,62,28,.96) 0, rgba(110,62,28,0) 140px);
+  --sky-a:     var(--lamp-foot);
+  --sky-b:     var(--lamp);
+  /* LC2 (r88-r89): the lens sky is blue with a sunset burst behind the flower. Read only inside the sky's own hosts
+     (components.css, LC2 SKY); --sky itself stays the dark brown everywhere else (Yumi's panel, covers, sunk fields).
+     LOOK-1b (E3, amended 20 Dec): no brown foot. Day's foot fades into the page colour over its last 56px (the sky is
+     solid above, so the counts and the hint sit on solid sky); Evening's is a rose glow (§2). --sky-door is the ground of
+     the sky's door row (the offer row) in the foot, made from the sky's own colour, in both moods.
+     LOOK-1b (E4): --band-fade is the 64px fade under the solid sky behind a room's title on a phone (components.css,
+     LOOK-1b block). Day: the Day sky colour fading evenly to nothing; Evening's stops are in §2. */
+  --sky-blue:   #1D5AA6;
+  --sky-burst:  rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
+  --sky-ground: linear-gradient(0deg, var(--page) 0, color-mix(in srgb, var(--page) 0%, transparent) 56px);
+  --sky-door:   color-mix(in srgb, color-mix(in srgb, var(--sky-blue) 80%, black) 85%, transparent);
+  --band-fade:  color-mix(in srgb, var(--sky-blue) 0%, transparent) 0, var(--sky-blue) 64px;
+  --band-streak: color-mix(in srgb, var(--sky-blue) 95%, white);
+  --band:       linear-gradient(0deg, var(--band-fade), var(--sky-blue) 90px, var(--band-streak) 93px, var(--sky-blue) 96px, var(--sky-blue) 116px, var(--band-streak) 120px, var(--sky-blue) 124px, var(--sky-blue) 147px, var(--band-streak) 152px, var(--sky-blue) 157px, var(--sky-blue) 186px, var(--band-streak) 192px, var(--sky-blue) 198px, var(--sky-blue) 232px, var(--band-streak) 239px, var(--sky-blue) 246px);
   --sky-edge:   0 1px 2px rgba(18,12,28,.82), 0 0 9px rgba(18,12,28,.6);
-  --on-sky-2:   #DCE6F5;
-  --on-sky-3:   #C9D8EE;
-  --spill:     linear-gradient(180deg, rgba(232,178,58,.10), rgba(232,178,58,0) 140px);
+  --on-sky-2:   #E3ECF8;
+  --on-sky-3:   #D6E3F5;
+  --spill:     linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
   --star-glow: drop-shadow(0 0 5px rgba(232,178,58,.85));
-  --hi:        rgba(255,255,255,.07);
-  --card-hi:   inset 0 1px 0 rgba(255,255,255,.07);
-  --grain-op:    .22;
-  --grain-blend: screen;
+  --hi:        rgba(255,255,255,.55);
+  --card-hi:   inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
+  --grain-op:    .08;
+  --grain-blend: multiply;
   /* the Bloom on paper */
-  --bl-core:    #FDFAF3;
-  --bl-gold:    #C79A3A;
-  --bl-light:   #DFB759;
-  --bl-wisdom:  #F8E078;
-  --bl-theory:  #F0A88A;
-  --bl-emp:     #F8C8AA;
-  --bl-edge:    rgba(255,241,210,0);
+  --bl-core:    #FFF8E6;
+  --bl-gold:    #B06F12;
+  --bl-light:   #E0A030;
+  --bl-wisdom:  #F8DF86;
+  --bl-theory:  #E8845E;
+  --bl-emp:     #F0B48C;
+  --bl-edge:    rgba(42,30,16,.56);
   /* shadow — only what floats */
-  --shadow-float: 0 10px 30px rgba(0,0,0,.5);
+  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
   --shadow-cover: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(42,30,16,.18);
-  --scrim:        rgba(15,9,4,.7);
+  --scrim:        rgba(15,9,4,.6);
   /* type faces */
   /* LOOK-1a (ruled 4 Dec 2026, L1): ONE typeface. The display, serif and mono roles all resolve to DM Sans; the
      Fraunces and DM Mono files and their @font-face lines stay, unused. */
@@ -148,7 +158,7 @@
   --dur:      280ms;
   --dur-half: 140ms;
   /* §8 — the UA draws its own controls (scrollbars, form defaults) in the mood, not the OS (red-team W4). */
-  color-scheme: dark;
+  color-scheme: light;
 }
 @media (min-width: 1200px) {
   :root { --fs-greeting: 66px; --fs-h1: 52px; --fs-title: 32px; --fs-sub: 26px; --fs-body: 16px; }
@@ -417,85 +427,27 @@
   --wordmark: var(--ink);
 }
 
-/* §2 — DAY. Declared twice from one source (tools: docs/checkpoints/l1-tools/build-theme.pl); the two
-   bodies are byte-identical and diffed by the build (P3).
-   L1.2 M9: the Arcs list and the arc interior keep a light literal ground in both moods, so they take the
-   day values here in both moods (and re-declare the §6 aliases above) — corrections.md M9. */
-html[data-mood="day"],
+/* §2 — EVENING (LOOK-1b, ruled 4 Dec 2026, E2; inheritance ruled 19 Dec). Evening is the mood with no data-mood
+   attribute (the stored value stays 'night'); it is also the first mood of a reader with no stored mood. It INHERITS
+   every Day value from :root above and overrides only this list: the three page colours, the sky's own colour, the
+   foot of the sky (E3) and the sky band's fade (E4). There is no second set of colours. Nothing here reads the
+   phone's colour setting: the old "auto" copy of the Day set (it read prefers-color-scheme for a value nothing ever
+   set) went with LOOK-1b. */
+html:not([data-mood="day"]) {
+  --page:   #FAEEE8;
+  --page-2: #FFFBF8;
+  --page-3: #F0DDD5;
+  --sky-blue:   #0A1730;
+  --sky-ground: linear-gradient(0deg, rgba(206,92,124,.92) 0, rgba(176,74,132,.62) 70px, rgba(120,60,132,.26) 140px, rgba(0,0,0,0) 205px);
+  --band-fade:  var(--page) 0, #F3A99E 11.52px, #CF6B8E 24.32px, #7A3F88 38.4px, #2C2560 51.2px, #0A1730 64px;
+}
+/* L1.2 M9: the Arcs list and the arc interior keep the Day page colours in both moods (the rest is :root's, which
+   is Day's since LOOK-1b); the aliases re-declared for them in the list above resolve against these. */
 .arcs.lum-amber-deep,
 .arcfield {
   --page:   #FBF8F1;
   --page-2: #FFFFFF;
   --page-3: #EFE9DC;
-  --ink:    #2B1B10;
-  --ink-2:  #6A5646;
-  --ink-3:  #6A5646;
-  --line:   rgba(43,27,16,.14);
-  --gold:     #F2B72E;
-  --gold-ink: #7A4520;
-  --on-gold:  #2B1B10;
-  --sky:      #2B1E12;
-  --stem:     #3D6446;
-  --lamp:     radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
-  --sky-a:    var(--lamp-foot);
-  --sky-b:    var(--lamp);
-  --sky-blue:  #1D5AA6;
-  --sky-burst: rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
-  --on-sky-2:  #E3ECF8;
-  --on-sky-3:  #D6E3F5;
-  --spill:    linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
-  --hi:       rgba(255,255,255,.55);
-  --card-hi:  inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
-  --grain-op:    .08;
-  --grain-blend: multiply;
-  --bl-core:   #FFF8E6;
-  --bl-gold:   #B06F12;
-  --bl-light:  #E0A030;
-  --bl-wisdom: #F8DF86;
-  --bl-theory: #E8845E;
-  --bl-emp:    #F0B48C;
-  --bl-edge:   rgba(42,30,16,.56);
-  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
-  --scrim:        rgba(15,9,4,.6);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: light) {
-html[data-mood="auto"] {
-  --page:   #FBF8F1;
-  --page-2: #FFFFFF;
-  --page-3: #EFE9DC;
-  --ink:    #2B1B10;
-  --ink-2:  #6A5646;
-  --ink-3:  #6A5646;
-  --line:   rgba(43,27,16,.14);
-  --gold:     #F2B72E;
-  --gold-ink: #7A4520;
-  --on-gold:  #2B1B10;
-  --sky:      #2B1E12;
-  --stem:     #3D6446;
-  --lamp:     radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
-  --sky-a:    var(--lamp-foot);
-  --sky-b:    var(--lamp);
-  --sky-blue:  #1D5AA6;
-  --sky-burst: rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
-  --on-sky-2:  #E3ECF8;
-  --on-sky-3:  #D6E3F5;
-  --spill:    linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
-  --hi:       rgba(255,255,255,.55);
-  --card-hi:  inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
-  --grain-op:    .08;
-  --grain-blend: multiply;
-  --bl-core:   #FFF8E6;
-  --bl-gold:   #B06F12;
-  --bl-light:  #E0A030;
-  --bl-wisdom: #F8DF86;
-  --bl-theory: #E8845E;
-  --bl-emp:    #F0B48C;
-  --bl-edge:   rgba(42,30,16,.56);
-  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
-  --scrim:        rgba(15,9,4,.6);
-  color-scheme: light;
-}
 }
 
 /* The theory layer (behind the switch; re-pointed when arcs return) and the not-a-look tokens — untouched at L1. */

@@ -12054,7 +12054,7 @@ body.wc-focus .app-nav { opacity:.26; }
 
 /* tabs */
 .notebook.lum-amber-deep .nb-tabs{ display:flex; gap:7px; flex-wrap:wrap; margin:0 auto 14px; }
-.notebook.lum-amber-deep .nb-tab{ font-family:var(--lum-sans); font-size:12.5px; color:var(--ink); background:var(--hi); border:1px solid var(--lum-glass-bd-2); border-radius:var(--lum-r-pill,999px); padding:7px 14px; cursor:pointer; transition:border-color var(--dur-half), background var(--dur-half); display:inline-flex; align-items:center; gap:7px; }
+.notebook.lum-amber-deep .nb-tab{ font-family:var(--lum-sans); font-size:12.5px; color:var(--ink); background:var(--hi); border:1px solid var(--lum-glass-bd-2); border-radius:var(--r-chip); padding:7px 14px; cursor:pointer; transition:border-color var(--dur-half), background var(--dur-half); display:inline-flex; align-items:center; gap:7px; }
 .notebook.lum-amber-deep .nb-tab:hover{ border-color:var(--line); }
 .notebook.lum-amber-deep .nb-tab.is-on{ color:var(--page); background:var(--ink); border-color:transparent; font-weight:600; }
 .notebook.lum-amber-deep .nb-tab .c{ font-family:var(--lum-mono); font-size:10px; opacity:.8; }
@@ -18186,7 +18186,6 @@ body.l3-gated .cap-create-door{ display:none !important; }
 .lx.ol.r1-home .r1-feat + .r1-side{margin-top:26px}
 .lx.ol.r1-home .r1-feat{box-sizing:border-box;background:var(--card-2);border-radius:22px;padding:20px 18px;margin:0 -4px}
 html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(--gold) 20%,var(--card-2))}
-@media (prefers-color-scheme: light){html[data-mood="auto"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(--gold) 20%,var(--card-2))}}
 .lx.ol.r1-home .r1-left{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:end}
 .lx.ol.r1-home .r1-tx{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .lx.ol.r1-home .r1-t{font:500 var(--ts-heading)/1.12 var(--font-serif);letter-spacing:-.015em;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
@@ -18380,8 +18379,9 @@ html[data-mood="day"] .lx.ol.r1-home .r1-feat{background:color-mix(in srgb,var(-
 /* === L4b-3b THE BOOK PAGE AND ITS ARTIFACT -- end === */
 /* === LC2 THE BLUE SKY -- begin ===
    LC2 (rulings r88-r89, 14 Nov 2026; built 26 Nov): the lens sky is blue with a sunset burst behind the flower and
-   warm ground at its foot, in both moods; the Open Lens band is the same blue under its lens's glow (r90). The blue
-   is scoped to the sky's own hosts: --sky stays the night brown everywhere else (Yumi's panel, covers, sunk fields).
+   its foot (LOOK-1b, E3: in Day it fades into the page colour over its last 56px, no brown; in Evening a rose glow), in both
+   moods; the Open Lens band is the same blue under its lens's glow (r90). The blue is scoped to the sky's own hosts:
+   --sky stays the dark brown everywhere else (Yumi's panel, covers, sunk fields).
    The burst is one still background layer; hand.js places it on the flower (--sky-fx/-fy/-rx/-ry) and colours the
    current to match. Lens names and the hint carry a soft dark edge so they read on the burst as on the blue.
    The way back: <html data-sky="brown"> (views.js, LC2_BLUE_SKY) and every rule here stops applying. Tokens only. */
@@ -18697,6 +18697,104 @@ html .about .fd i{font-style:normal}
 html .home-page.lum-amber-deep .home-welcome-accent,html .intro-journey .ij-lede i,html .ground-source,html .ground-source em,html .ground-chip,html .subtheory-readonly-body em,
 html .arcfield .af-book-a,html .account .portrait-galaxy-readout em,html .lx .lx-fold .row em{font-style:normal}
 /* === LOOK-1a -- end === */
+
+/* === LOOK-1b -- begin ===
+   LOOK-1b THE NEW LOOK, PART 2: Evening and the sky (ruled by Preston 4 Dec 2026, E1 to E9; amended 19 Dec: E4 "the title
+   sits on solid sky", the first mood, and the chat's items 3 to 9). Evening replaces Night and inherits every Day value
+   (theme.css §2); this block draws the sky band, You's sky to the top and the two phone-walk fixes (W1, W2). Phones
+   only (under 760px): from 760 there is no band and today's top bar stays (the desktop sky is LOOK-2). Tokens only.
+   E4 THE BAND, on a phone. In each room it reaches, the sky is SOLID from the very top of the screen (the status strip
+   included) down to 12px below the room's title block, then fades to the page colour over 64px (--band, theme.css).
+   It is a still gradient: no canvas, no call to the sky engine (hand.js). It is drawn by the room's own lowest title
+   element (its ::before), so it follows that element wherever the room puts it, a notch included: the solid part
+   ends 12px under the element's own box, never at a fixed height. The picture is a border-image with outsets (600px
+   up, the full width either side), which paints without making the page any wider or taller (ink overflow, never
+   scrollable). It sits under the room's words (z-index -1 in the room's own layer) and scrolls away with the page.
+   Lettering and controls on the solid part are the sky's white (--on-night, as on Home's sky); below the fade the
+   room is on its page in its normal ink. Lettering may sit in the fade only with its own ground (a field, a chip, a
+   card) or, in its own colour, at 4.5 to 1 or better over its whole box in both moods (amended 20 Dec). Rooms it
+   reaches: the Shelf, Search, Lenses, the Notebook and About (About: the sky behind the top bar only). The open lens
+   keeps its head; only its top bar and status strip take the sky (below). Waiting for their own room builds, where
+   their layout can make room (ruled 20 Dec): a note (R4), What Yumi sees (R5), a category; #deepread stays out. The
+   Book page was ruled in on 20 Dec and is held out: its title is centred beside the cover, so a title of more than one
+   line rises into the band (the report has the measure); the ruling's premise needs Preston's word. Home and You keep the live sky. Pop-up sheets and Yumi's panel get no band. */
+@media (max-width: 759px){
+  html .shelf.sh3 .sh3-count,
+  html .lx.ol.r1-search .r1-name,
+  html .lx.lx-page .lx-phd .lx-back,
+  html .notebook.lum-amber-deep .notebook-head{position:relative}
+  html .shelf.sh3 .sh3-count::before,
+  html .lx.ol.r1-search .r1-name::before,
+  html .lx.lx-page .lx-phd .lx-back::before,
+  html .notebook.lum-amber-deep .notebook-head::before,
+  html .about::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-76px;z-index:-1;pointer-events:none;
+    border:0 solid transparent;border-image:var(--band) 0 fill / 0 / 600px 100vw 0 100vw}
+  /* About: no title near the top. The sky is solid behind the top bar, 12px under it, then the fade. */
+  html .about{position:relative}
+  html .about::before{bottom:auto;height:76px}
+  /* the room's own ground lets the sky through: the Lenses and Search pages paint the page colour the html already
+     paints (no change), and the Notebook's sheet takes the sky inside its own layer, over its own ground */
+  html .lx.lx-page:has(> .lx-pcol > .lx-phd),html .lx.ol.r1-search{background:transparent}
+  html .notebook.lum-amber-deep{isolation:isolate}
+  /* the top bar is see-through over the sky, its words in the sky's white (as LC2-b does on Home); the status strip
+     is the sky's colour */
+  html body:has(.lx.ol.r1-search,.lx.lx-page .lx-phd,.notebook.lum-amber-deep,.about) .app-nav{background:transparent;border-bottom-color:transparent}
+  html body:has(.lx.ol.r1-search,.lx.lx-page .lx-phd,.notebook.lum-amber-deep,.about) .app-nav-wordmark,
+  html body:has(.lx.ol.r1-search,.lx.lx-page .lx-phd,.notebook.lum-amber-deep,.about) .app-nav-searchpill{color:var(--on-night);text-shadow:var(--sky-edge)}
+  html body:has(.shelf.sh3,.lx.ol.r1-search,.lx.lx-page .lx-phd,.notebook.lum-amber-deep,.about) #statusbar-scrim{background:var(--sky-blue)}
+  /* E6: the lettering and controls on the solid part */
+  html .shelf.sh3 .sh3-trow h1,html .shelf.sh3 .sh3-count,
+  html .lx.ol.r1-search .r1-head .r1-name,html .lx.ol.r1-search .r1-head .ol-back,
+  html .lx.lx-page .lx-phd h1,html .lx.lx-page .lx-phd .lx-back{color:var(--on-night);text-shadow:var(--sky-edge)}
+  html .notebook.lum-amber-deep .notebook-head .notebook-title{background:none;color:var(--on-night);-webkit-text-fill-color:var(--on-night);text-shadow:var(--sky-edge)}
+  html .lx.lx-page .lx-phd .lx-back:focus-visible,
+  html .lx.ol.r1-search .r1-head .ol-back:focus-visible{outline-color:var(--gold-star)}
+  /* the open lens (ruled 20 Dec): its head stays exactly as it is (height, glow, title, bottom edge; no fade). The top
+     bar and the status strip above it take the sky's colour and the bar's words the sky's white, so bar and head read
+     as one. */
+  html body:has(.lx.ol .ol-band) .app-nav{background:var(--sky-blue);border-bottom-color:transparent}
+  html body:has(.lx.ol .ol-band) .app-nav-wordmark,
+  html body:has(.lx.ol .ol-band) .app-nav-searchpill{color:var(--on-night);text-shadow:var(--sky-edge)}
+  html body:has(.lx.ol .ol-band) #statusbar-scrim{background:var(--sky-blue)}
+}
+/* E3 as amended 20 Dec: the sky's door row ("Yumi has an offer for you", in the foot of Home's sky) has its own ground
+   made from the sky's colour (--sky-door, theme.css), in both moods and at every width, so its words and its arrow read
+   over the whole row. Its box, place and corners are unchanged. An empty row (You's sky, Home with no offer: the row stays laid
+   out, as before) paints no ground. */
+html .sky.lx-sky .door:not([hidden]):not(:empty){background-color:var(--sky-door)}
+
+/* E5 You, on a phone: the sky runs to the very top of the screen, behind the top bar and the name row, with page
+   styles alone (the way LC2-b brings Home's sky up; hand.js untouched, the sky's own height unchanged). The dark
+   block (.pf-hero's --br-deep) is gone in both moods: above the sky the name row sits on the sky's colour in its
+   white; under the sky the value chips and the stats line (W1) sit on the page in --ink. */
+html .pf-hero{background:transparent}
+@media (max-width: 759px){
+  html:not([data-sky="brown"]) .pf-hero:has(.lx-you-host){margin-top:calc(-1 * var(--sky-top))}
+  html:not([data-sky="brown"]) .pf-hero:has(.lx-you-host) .pf-hero-head{padding-top:calc(var(--sky-top) + 18px);background:var(--sky-blue)}
+  html:not([data-sky="brown"]) body:has(.pf-hero .lx-you-host) .app-nav{background:transparent;border-bottom-color:transparent}
+  html:not([data-sky="brown"]) body:has(.pf-hero .lx-you-host) .app-nav-wordmark,
+  html:not([data-sky="brown"]) body:has(.pf-hero .lx-you-host) .app-nav-searchpill{color:var(--on-night);text-shadow:var(--sky-edge)}
+  html:not([data-sky="brown"]) body:has(.pf-hero .lx-you-host) #statusbar-scrim{background:var(--sky-blue)}
+}
+/* the name row with no sky behind it (760 and wider, where the desktop sky is LOOK-2; a phone with ?sky=brown; the sky
+   switched off) sits on the page: --ink, the tagline and byline --ink-2 at full strength. On a phone with the blue sky,
+   it sits on the sky's colour in the sky's white. (Review of 19 Dec: the white was first set at every width.) */
+html .pf-hero .pf-hero-head .pf-name{color:var(--ink)}
+html .pf-hero .pf-hero-head .pf-tag,html .pf-hero .pf-hero-head .pf-byline{color:var(--ink-2);opacity:1}
+@media (max-width: 759px){
+  html:not([data-sky="brown"]) .pf-hero:has(.lx-you-host) .pf-hero-head :is(.pf-name,.pf-tag,.pf-byline){color:var(--on-night)}
+}
+/* W1: the stats line on the page, --ink at 14px (L10); its dotted links in the page's own line colour */
+html .pf-counts .cx{border-bottom-color:var(--line)}
+/* the value chips and the strip's overflow fade sit on the page too (they were drawn for the old dark block; review of
+   19 Dec): a chip is --ink on --page-2 with its --line outline, the fade ends in the page colour. The chosen chip
+   (.on) and a dimmed one (.dim) keep their own rules. */
+html .pf-vchip{color:var(--ink);background:var(--page-2)}
+html .pf-strip-wrap.overflow::after{background:linear-gradient(90deg,transparent,var(--page) 88%)}
+
+/* W2: the Notebook tabs take --r-chip (12px) at the rule that wins (the .notebook.lum-amber-deep .nb-tab rule above,
+   edited in place). Round things stay round. */
+/* === LOOK-1b -- end === */
 
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's

@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1F140C">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A1730">
+<meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Praxis">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- L1 (F1): the mood is read before first paint. Night = no attribute (:root); Day = html[data-mood="day"]
-     and the day theme-color. Same storage shape as ls()/sv() (JSON), which load later with state.js. -->
+<!-- L1 (F1): the mood is read before first paint. LOOK-1b: Evening (it replaced Night; stored as 'night', and the
+     first mood) = no attribute; Day = html[data-mood="day"] and the Day theme-color, the sky's colour at the top. Same storage shape as ls()/sv() (JSON), which load later with state.js. -->
 <script>
 (function () {
   try {
     if (JSON.parse(localStorage.getItem('praxis_mood')) === 'day') {
       document.documentElement.setAttribute('data-mood', 'day');
       var tc = document.querySelector('meta[name="theme-color"]');
-      if (tc) { tc.setAttribute('content', '#FBF8F1'); }
+      if (tc) { tc.setAttribute('content', '#1D5AA6'); }
     }
   } catch (e) {}
 })();

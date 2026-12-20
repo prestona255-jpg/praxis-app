@@ -472,6 +472,11 @@ token by NAME and read its value from `theme.css` (or the recon report's Stage-1
   (the 700 is real, never synthesised). **No italics** except Yumi's own words and the reader's own emphasis in their own writing.
   Fraunces and DM Mono files stay, unused. The size ladder, `--type-scale` and the corners: `docs/design-spec.md`
   "Lettering and shapes (LOOK-1a)". (These stacks match the live `:root` in `theme.css`.)
+- **Moods (LOOK-1b, 19 Dec 2026): Day and Evening.** Evening replaced Night and is the first mood (stored as `night`).
+  `:root` holds Day's values; `html:not([data-mood="day"])` overrides only Evening's list (the page colours, the sky's
+  colour, the foot, the band's fade). Never add a second set of colours, never read `prefers-color-scheme`. On a phone
+  the sky band sits behind each room's title: solid to 12px under the title block, then a 64px fade; no lettering on the
+  fade. `docs/design-spec.md` "Evening and the sky (LOOK-1b)".
 - **Surfaces:** `--surface` (card fill) · `--surface-2` (lighter card) · `--color-surface`
   (page fill / mobile panels) · `--bg` · `--bg-2` · `--sunk` · `--glass` / `--glass-2` /
   `--glass-spotlight` (translucent chrome fills).
