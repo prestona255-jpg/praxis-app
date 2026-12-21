@@ -4,7 +4,10 @@
 //   W  the Mood row shows "Evening" and "Day", no reader-facing "Night" for the mood in any room; theme-color per mood
 //   V  E2: Evening's own values (the page colours, the sky's colour); with exactly those put back to Day's, every
 //      element in every room computes the same colours, backgrounds and borders as in Day (Evening inherits Day: no
-//      second set); nothing reads prefers-color-scheme
+//      second set); nothing reads prefers-color-scheme. Both passes are read once the room has finished drawing (no
+//      image loading, the same element count over two reads; every sky held at its first frame, as the machine's reduced
+//      motion would hold it) and matched element to element by key; an element in one
+//      pass and not the other fails and is named (the push of 20 Dec, run #48)
 //   B  E4 as amended 19 and 20 Dec (the Book page joins; lettering may sit in the fade if, in its own colour, it reads 4.5
 //      to 1 or better over its whole box; the open lens's top bar and status strip take the sky, its head as on
 //      origin/main), each room the band reaches, at 390: the sky is solid from the top of the screen to 12px
@@ -55,6 +58,38 @@ rigSuite(async function () {
     await ev(d, 'if (location.hash === ' + J(h) + ') { renderRoute(); } else { location.hash = ' + J(h) + '; } return 1;');
     await settle(d); await ev(d, 'window.scrollTo(0, 0); return 1;'); await settle(d); await d.wait(250);
   };
+  // V's wait (PUSH OF 20 DEC, RUN #48): the room has finished drawing when no image is still loading (every lazy one asked
+  // for: __lb.drawStep) and the element count is the same over two reads, a settle apart. Not a fixed sleep. Past
+  // DRAWN_MAX it gives up and says so, and check V fails on that line.
+  const DRAWN_MAX = 20000;
+  const drawn = async (d) => {
+    const t0 = Date.now(); let prev = -1, s = null, reads = 0;
+    for (;;) {
+      s = await d.ev('__lb.drawStep()'); reads++;
+      if (s.p === 0 && s.n === prev) { return { ok: true, ms: Date.now() - t0, n: s.n, p: 0, reads: reads }; }
+      prev = s.p === 0 ? s.n : -1;
+      if (Date.now() - t0 > DRAWN_MAX) { return { ok: false, ms: Date.now() - t0, n: s.n, p: s.p, reads: reads }; }
+      await settle(d);
+    }
+  };
+  // V's comparison: two __lb.snap() reads matched by key. An element in one read and not the other fails and is named;
+  // so does any colour that differs on an element in both (canvases' own colours aside, as before).
+  const SNAPCOL = ['color', 'background-color', 'background-image', 'border-top-color', 'border-bottom-color', '-webkit-text-fill-color', 'fill', 'stroke', 'box-shadow', 'outline-color'];
+  const vCompare = (day, back) => {
+    const tail = (k) => k.split('>').slice(-4).join('>');
+    const DB = new Map(day.map((r) => [r[0], r])), BB = new Map(back.map((r) => [r[0], r]));
+    const only1 = day.filter((r) => !BB.has(r[0])), only2 = back.filter((r) => !DB.has(r[0])), styled = [];
+    for (const r of day) {
+      const q = BB.get(r[0]); if (!q || /^canvas/.test(r[1])) { continue; }
+      for (let k = 2; k < r.length; k++) { if (r[k] !== q[k]) { styled.push(r[1] + ' (' + tail(r[0]) + ') ' + SNAPCOL[k - 2] + ' day ' + String(r[k]).slice(0, 60) + ' / evening-as-day ' + String(q[k]).slice(0, 60)); break; } }
+    }
+    const lines = [];
+    if (only1.length || only2.length || styled.length) { lines.push(day.length + ' elements in Day, ' + back.length + ' in Evening-as-Day: ' + only1.length + ' only in Day, ' + only2.length + ' only in Evening-as-Day, ' + styled.length + ' draw differently'); }
+    only1.slice(0, 4).forEach((r) => lines.push('only in Day: ' + r[1] + ' (' + tail(r[0]) + ')'));
+    only2.slice(0, 4).forEach((r) => lines.push('only in Evening-as-Day: ' + r[1] + ' (' + tail(r[0]) + ')'));
+    styled.slice(0, 6).forEach((s) => lines.push(s));
+    return { lines: lines, only1: only1.length, only2: only2.length, styled: styled.length };
+  };
 
   // ------------------------------------------------------------------ the page side: one object, __lb
   const LB = '(function () { if (window.__lb) { return "in"; } var B = window.__lb = {};' +
@@ -79,8 +114,21 @@ rigSuite(async function () {
     ' B.ground = function (e) { var a = e; while (a && a.nodeType === 1) { var s = getComputedStyle(a); if (s.backgroundImage !== "none" && !/^url\\(/.test(s.backgroundImage) && a !== e) { return { el: __pg.name(a), img: true }; } var c = rgb(s.backgroundColor); if (c && c.a > 0.95) { return { el: __pg.name(a), c: c, self: a === e }; } a = a.parentElement; } return { el: "html", c: rgb(getComputedStyle(document.documentElement).backgroundColor), self: false }; };' +
     ' B.opaqueOwn = function (e, stop) { var a = e; while (a && a !== stop && a.nodeType === 1) { var c = rgb(getComputedStyle(a).backgroundColor); if (c && c.a > 0.95) { return __pg.name(a); } if (getComputedStyle(a).backgroundImage !== "none") { return __pg.name(a); } a = a.parentElement; } return ""; };' +
     ' B.textColor = function (e) { var s = getComputedStyle(e), f = s.webkitTextFillColor && rgb(s.webkitTextFillColor); return (f && f.a > 0) ? f : rgb(s.color); };' +
-    // a snapshot of every element: colours, grounds, borders, images
-    ' B.snap = function () { var all = document.body.querySelectorAll("*"), o = [], i; for (i = 0; i < all.length; i++) { var e = all[i]; if (e.closest(".pf-mood-row")) { continue; } var s = getComputedStyle(e); o.push([__pg.name(e), s.color, s.backgroundColor, s.backgroundImage.slice(0, 400).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), s.borderTopColor, s.borderBottomColor, s.webkitTextFillColor, String(s.fill).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), String(s.stroke).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), s.boxShadow.slice(0, 200), s.outlineColor]); } return o; };' +
+    // a snapshot of every element: colours, grounds, borders, images. Each row starts with the element's KEY, its path
+    // from body by tag, class and place among like siblings (tag and class the same), so two passes are matched element
+    // to element by key, never by index (PUSH OF 20 DEC, RUN #48: one late cover shifted every index after it); then its
+    // name; then the colours. Ids stay out of the key: the sky's gradients take a new id each time a room draws.
+    ' B.snap = function () { var o = []; function walk(p, path) { var e = p.firstElementChild, seen = {}; while (e) { if (!(e.classList && e.classList.contains("pf-mood-row"))) { var cl = (e.getAttribute("class") || "").trim().split(/\\s+/).filter(Boolean).join("."), t = e.tagName.toLowerCase() + (cl ? "." + cl : ""), key = path + ">" + t + ":" + (seen[t] = (seen[t] || 0) + 1), s = getComputedStyle(e); o.push([key, __pg.name(e), s.color, s.backgroundColor, s.backgroundImage.slice(0, 400).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), s.borderTopColor, s.borderBottomColor, s.webkitTextFillColor, String(s.fill).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), String(s.stroke).replace(/url\\(\"#[^\"]*\"\\)/g, "url(#)"), s.boxShadow.slice(0, 200), s.outlineColor]); walk(e, key); } e = e.nextElementSibling; } } walk(document.body, "body"); return o; };' +
+    // V's still skies: on a machine that does not reduce motion the sky engine (js/hand.js) turns every sky a little each
+    // frame (S.tick -> S.place), re-ordering its marks, so two reads a moment apart never hold the same sky. While on,
+    // every sky holds where it is (its tick does nothing, as hand.js's own reduced motion makes it): the skies that
+    // exist (Home's and You's are kept from visit to visit, js/views.js lxSkyHost) and every sky born afterwards, so V
+    // compares every mark by key in both passes. Off gives each sky its own tick back. Answers how many skies it holds.
+    ' B.stillSkies = function (on) { var K = window.PraxisHand && PraxisHand.skies, i, n = 0; if (!K) { return -1; } function hold(S) { if (!S.__lbTick) { S.__lbTick = S.tick; S.tick = function () {}; } } if (on) { for (i = 0; i < K.length; i++) { hold(K[i]); } K.push = function () { var j; for (j = 0; j < arguments.length; j++) { hold(arguments[j]); } return Array.prototype.push.apply(this, arguments); }; } else { delete K.push; } for (i = 0; i < K.length; i++) { if (K[i].__lbTick) { n++; if (!on) { K[i].tick = K[i].__lbTick; delete K[i].__lbTick; } } } return n; };' +
+    // one read of "has the room finished drawing": every lazy image in the page asked for now (a cover below the fold
+    // otherwise loads, or fails into its stand-in title, only when the browser's own timing reaches it), how many images
+    // are still loading, and how many elements there are
+    ' B.drawStep = function () { var l = document.querySelectorAll("img"), p = 0, i; for (i = 0; i < l.length; i++) { if (l[i].getAttribute("loading") === "lazy") { l[i].setAttribute("loading", "eager"); } if (!l[i].complete) { p++; } } return { n: document.body.querySelectorAll("*").length, p: p }; };' +
     ' B.colorScheme = function () { var hits = [], ss = document.styleSheets, i; function walk(rs) { var j; for (j = 0; j < rs.length; j++) { var r = rs[j]; if (r.media && /prefers-color-scheme/.test(r.media.mediaText)) { hits.push(r.media.mediaText); } if (r.cssRules) { walk(r.cssRules); } } } for (i = 0; i < ss.length; i++) { try { walk(ss[i].cssRules); } catch (x) {} } return hits; };' +
     // the band's colour at height y for a band whose solid part ends at "solid" (Day: the sky fading evenly to the page
     // over 64px; Evening: its five stops, then the page); streaks left out (they only lighten the solid part)
@@ -184,34 +232,60 @@ rigSuite(async function () {
         // W: no reader-facing "Night" (an element whose own words are the mood's old name, or a label naming it)
         const night = await ev(P, 'var t = __lb.things(document.body), o = [], i; for (i = 0; i < t.length; i++) { var e = t[i], own = ""; var n = e.firstChild; while (n) { if (n.nodeType === 3) { own += n.nodeValue; } n = n.nextSibling; } if (/^\\s*Night\\s*$/.test(own) || /\\bNight\\b.*\\bDay\\b|\\bDay\\b.*\\bNight\\b/.test(own) || /mood/i.test((e.getAttribute("aria-label") || "") + own) && /\\bNight\\b/.test((e.getAttribute("aria-label") || "") + own)) { o.push(__pg.name(e)); } } return o;');
         check('W ' + tag + ': the word Night for the mood appears 0 times', night, []);
-        if (!SNAP[name + w]) { SNAP[name + w] = {}; }
-        SNAP[name + w][m] = await ev(P, 'return __lb.snap();');
+        // Evening as this room visit draws it, for V's report line only (V reads its own Day, drawn, below)
+        if (m === 'night') { SNAP[name + w] = await ev(P, 'return __lb.snap();'); }
         if (w === 390) { await phoneRoom(name, m, tag); } else { await wideRoom(name, m, tag); }
       }
     }
-    // V: Evening with exactly E2's list put back to Day's values computes Day everywhere
+    // V: Evening with exactly E2's list put back to Day's values computes Day everywhere. Both passes are read here,
+    // back to back, each only once its room has finished drawing (drawn(), below), and matched element to element by key.
+    // (PUSH OF 20 DEC, RUN #48: the Day pass was the room visit's own read above, taken the moment __pg.settle went quiet;
+    // on GitHub's machine one Shelf cover below the fold, a 404, had failed into its stand-in title in one pass and not yet
+    // in the other: +2 elements, and every element after it compared with its neighbour.)
     if (m === 'night') {
       await stage('V', 'Evening with its own list put back to Day\'s: every room computes Day');
       const PUT = '--page:' + '#FBF8F1;--page-2:#FFFFFF;--page-3:#EFE9DC;--sky-blue:#1D5AA6;--sky-ground:linear-gradient(0deg, var(--page) 0, color-mix(in srgb, var(--page) 0%, transparent) 56px);--band-fade:color-mix(in srgb, var(--sky-blue) 0%, transparent) 0, var(--sky-blue) 64px';
-      for (const [w, h] of [[390, 844], [1360, 900]]) {
+      const WIDTHS = [[390, 844], [1360, 900]], DAYSNAP = {}, DRAWN = {};
+      const machineStill = await ev(P, 'return !!(window.PraxisHand && PraxisHand.reduced);');
+      const heldAtStart = await ev(P, 'return __lb.stillSkies(true);');
+      check('V the sky engine is in the page and its skies are held still for V\'s reads', heldAtStart >= 1, true);
+      await size(P, 390, 844);   // the Mood row is tapped at 390, as above (at 1360 the capture door's wedge can cover it)
+      const vd = await setMood('day');
+      check('V the fresh Day reads: Day set from the Mood row', [vd.tap, vd.attr], ['ok', 'day']);
+      for (const [w, h] of WIDTHS) {
+        await size(P, w, h);
+        for (const [name, hash] of ROOMS) {
+          await go(P, hash);
+          DRAWN[name + w] = await drawn(P);
+          DAYSNAP[name + w] = await ev(P, 'return __lb.snap();');
+        }
+      }
+      await size(P, 390, 844);
+      const vn = await setMood('night');
+      check('V the Evening-as-Day reads: Evening set from the Mood row', [vn.tap, vn.attr], ['ok', null]);
+      for (const [w, h] of WIDTHS) {
         await size(P, w, h);
         for (const [name, hash] of ROOMS) {
           await ev(P, 'document.documentElement.style.cssText = ' + J(PUT) + '; return 1;');
           await go(P, hash);
+          const dr = await drawn(P);
           const back = await ev(P, 'return __lb.snap();');
           await ev(P, 'document.documentElement.style.cssText = ""; return 1;');
-          const day = SNAP[name + w].day, diffs = [];
-          if (day.length !== back.length) { diffs.push('element count ' + day.length + ' vs ' + back.length); }
-          for (let i = 0; i < Math.min(day.length, back.length) && diffs.length < 6; i++) {
-            for (let k = 1; k < day[i].length; k++) { if (day[i][k] !== back[i][k] && !/^canvas/.test(day[i][0])) { diffs.push(day[i][0] + ' #' + k + ' day ' + String(day[i][k]).slice(0, 60) + ' / evening-as-day ' + String(back[i][k]).slice(0, 60)); break; } }
+          const day = DAYSNAP[name + w], diffs = [];
+          for (const [pass, d] of [['Day', DRAWN[name + w]], ['Evening-as-Day', dr]]) {
+            if (!d.ok) { diffs.push(pass + ' did not finish drawing in ' + DRAWN_MAX / 1000 + ' s: ' + d.p + ' images still loading, ' + d.n + ' elements'); }
           }
-          check('V ' + name + ' ' + w + ': Evening with E2\'s list set to Day\'s values computes exactly Day (no second set)', diffs, []);
-          // and Evening itself differs from Day only where its list does
-          const eve = SNAP[name + w].night; let nd = 0;
-          for (let i = 0; i < Math.min(day.length, eve.length); i++) { for (let k = 1; k < day[i].length; k++) { if (day[i][k] !== eve[i][k]) { nd++; break; } } }
-          print('  ' + name + ' ' + w + ': ' + nd + ' elements draw differently in Evening than in Day (all through E2\'s list, above)');
+          const cmp = vCompare(day, back);
+          check('V ' + name + ' ' + w + ': Evening with E2\'s list set to Day\'s values computes exactly Day (no second set)', diffs.concat(cmp.lines), []);
+          print('  ' + name + ' ' + w + ': ' + day.length + ' elements matched by key (Day drawn in ' + DRAWN[name + w].ms + ' ms, Evening-as-Day in ' + dr.ms + ' ms)');
+          // and Evening itself differs from Day only where its list does (report only: the room visit's Evening read,
+          // which did not wait for every cover, against the drawn Day; elements in both, by key)
+          const ce = vCompare(day, SNAP[name + w]);
+          print('  ' + name + ' ' + w + ': ' + ce.styled + ' elements draw differently in Evening than in Day (all through E2\'s list, above)' + (ce.only1 + ce.only2 ? '; ' + (ce.only1 + ce.only2) + ' elements in only one of the two reads, left out of this count' : ''));
         }
       }
+      const stilled = await ev(P, 'return __lb.stillSkies(false);');
+      print('  V: the machine ' + (machineStill ? 'reduces motion (the skies were still on their own)' : 'does not reduce motion') + '; skies held still for V\'s reads: ' + heldAtStart + ' at the start, ' + stilled + ' at the end (the rest born during it); each has its own tick back from here');
     }
   }
 

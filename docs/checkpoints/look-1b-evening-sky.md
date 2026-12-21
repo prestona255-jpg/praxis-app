@@ -8,6 +8,80 @@ Lane LIGHT: nothing saved, synced or exported changed; the library's hash held. 
 recommendation (his to overturn here). The target picture was not in Downloads. Staged diff:
 `C:\Users\pallen\Downloads\look-1b-staged-diff.txt`.
 
+## PUSH OF 20 DEC, RUN #48 — the suite's fault, fixed in the suite (tests only)
+
+The push of 6cc8383 was refused: Checks run #48 (id 50693432211) went red on GitHub's machine, `CHECKS: 54 of 55 passed,
+1 failed -- failed: rig look-1b`, on one line: `FAIL V Shelf 390: Evening with E2's list set to Day's values computes
+exactly Day (no second set)`, got `element count 1195 vs 1197`, then `span.sh3-face #2 day rgb(239, 233, 220) /
+evening-as-day rgb(143, 169, 138)` and four more pairs. origin/main stayed 7038b9c. The app is not at fault, and no app
+file changes here: nothing under assets/ or js/, and not index.html, manifest.json or sw.js. The version stays praxis-v3.359.
+
+**Reproduced?** No. Five runs of look-1b with `-MachineReducedMotion` on this machine (as GitHub's runs), all 395 / 395
+(122 to 143 s each, wall clock with the launcher). The cause was found from GitHub's lines and a scratch probe suite (deleted, never staged).
+
+**The cause.** V compared the Shelf's elements one by one in page order, and its Day pass was the room visit's own read,
+taken the moment `__pg.settle` had gone quiet for 150 ms. The Shelf's covers are `loading="lazy"` (js/views.js:7596), and
+the library has 15 covers that answer 404 from the rig's own server (tools/rig/serve.ps1). At 390 x 844 two of them sit
+just below the fold (`book_lib_110`, `book_lib_106`, top 1336 px): at the read both were still deferred, `complete`
+false for the 4 s the probe watched. When the browser does fetch one and it fails, `buildSelfHealingCover`
+(js/views.js:9879) swaps the `img.sh3-img` for the stand-in title `span.sh3-tt > b + small`: one element becomes three.
+**The two extra elements are that stand-in's `b` (the title) and `small` (the author)**, in place of the cover's
+`img.sh3-img`, inside one `span.sh3-face` on the Shelf's ledge, below the fold. On GitHub the **Evening-as-Day pass had
+them** (1197): one of those two covers had failed into its stand-in there and not yet in the Day pass (1195). Every
+element after it was compared with its neighbour. That gives exactly GitHub's pairs, and the probe reproduced them in
+the same order by comparing two Day passes with no mood change at all. rgb(143, 169, 138) is a stand-in's earth tone,
+rgb(239, 233, 220) is Day's --page-3. Timing, not Day against Evening: with the wait below, four Day reads in a row
+each settle at 1199 elements, 0 images loading, 8 stand-ins (6 coverless books and both 404s), in about 350 ms.
+
+**The fix** (tools/rig/scenarios/look-1b.js, check V, every room it covers, at 390 and 1360):
+- V reads its own Day pass, back to back with the Evening-as-Day pass: the Day mood is set from the Mood row, then every
+  room is read; then Evening, then every room with E2's list put back. The room visit's Evening read stays, for the
+  report line only.
+- **The wait** (`drawn`, `__lb.drawStep`): before each read, every lazy image in the page is asked for (its `loading`
+  set to eager, rig-side, in the page); the room counts as drawn when no image is still loading and the element count
+  is the same over two reads, one `__pg.settle` apart. It is not a fixed sleep. After 20 s it gives up and V fails on
+  that line ("did not finish drawing").
+- **Matched by key** (`__lb.snap`, `vCompare`): each element's key is its path from body by tag, class and place among
+  like siblings. Ids are left out because the sky's gradients take a new id each time a room draws. An element in one
+  pass and not the other fails and is named (`only in Day: …` / `only in Evening-as-Day: …`); so does any colour that
+  differs on an element in both, named with its property. Canvases' own colours are skipped, as before.
+- **Two things the keyed match brought out, each fixed in the suite:**
+  1. At 1360 the capture door's wedge (`path.capdoor-wedge`) covers the Mood row's Evening button. V's own new check
+     caught it: the tap missed and the mood stayed Day, so the Evening-as-Day pass would have run in Day and passed
+     trivially. V now taps the Mood row at 390 x 844, as the mood loop always did. Each switch is a check: 2 new checks.
+  2. On a machine that does not reduce motion, js/hand.js turns every sky each frame (`S.tick` → `S.place`), which
+     re-orders its marks. Home 390 failed with 139 marks only in one pass or the other, and 44 drawing differently.
+     Index matching had hidden that. For V's reads the suite holds every sky where it is (`__lb.stillSkies`): the two
+     that exist (Home's and You's, kept between visits by `lxSkyHost`) and any sky born during V. Each one's `tick`
+     does nothing while held, which is what hand.js's own reduced motion does (line 530). Afterwards each sky gets its
+     own `tick` back. Every mark is still compared, by key. 1 new check: the sky engine is in the page and its skies are held.
+  So the suite has 3 new checks, 395 → 398. None was deleted or loosened. known.json, hand.js and every locked file are untouched.
+
+**Totals** (this machine, 20 Dec, on the final suite):
+- look-1b with `-MachineReducedMotion`, 5 runs in a row: 398 / 398, 398 / 398, 398 / 398, 398 / 398, 398 / 398 (154–157 s each, wall clock with the launcher).
+- look-1b without it: 398 / 398 (it says "the machine does not reduce motion; skies held … 2 at the start, 2 at the end").
+- On origin/main (7038b9c, a `git archive` copy as `-Tree`, reduced motion): 303 / 398, 95 failed, 30 of them
+  the per-room V checks. It still fails there.
+- The plant: `--ink:#C00000` added to Evening, in the suite only, outside E2's list: 368 / 398. All 30 per-room V checks
+  failed and named their elements, e.g. `div#statusbar-scrim (body>div:1) color day rgb(43, 27, 16) / evening-as-day
+  rgb(192, 0, 0)`. Then removed: the suite's md5 is 318861fc17b51c50e966aa5756c205e3 before and after. The missing-element
+  path failed by name on a real run, before the skies were held (`only in Day: g.tn (g:1>g:1>g:1>g.tn:1)` …).
+- The full checks once, on the final bytes (md5 318861fc…), 20 Dec: `CHECKS: 54 of 55 passed, 1 failed`, `FAILED: rig d1a`. look-1b in it: 398 / 398 (150.4 s), with motion on. d1a, which this change does not touch, went 78 / 82: `d1 Book D's switch is off on the phone and in the cloud` got [true,true], and three d3 lines on the switch turning on. Run alone right after, twice, d1a went 82 / 82 and 82 / 82; it passed on GitHub's run #48 and in LOOK-1b's own full run (55 of 55). It is an intermittent d1a fault, not fixed here: its own task. The full run was not repeated.
+- tools/checks.ps1 has no `-MachineReducedMotion` switch: it takes only `-Only`, and its rig runs use the machine's own
+  setting, which is motion on here and reduced on GitHub. So the full run here is the run without reduced motion, and
+  the five look-1b runs above are the reduced-motion proof.
+
+**Gates.** fix-red-team: no BLOCK. Its notes: the held-skies check (`heldAtStart >= 1`) proves the skies were wrapped,
+not that they stayed still; the proof that they stayed still is behavioural (Home 390 failed without the hold, on the
+second run without reduced motion, and passed with it). Because the key carries the class string, a state class that
+toggled between the two passes would fail as "only in …". That is stricter than before, and could flake; it did not
+appear in 9 runs. praxis-reviewer: PASS. Its nits were the run times (the logs' own clock is shorter than the wall
+clock quoted above) and that the passing run without reduced motion came before the final five. No byte changed
+between them, but they were not hashed; the full checks below run on the final bytes with motion on.
+
+Files: tools/rig/scenarios/look-1b.js, tools/rig/README.md (the look-1b row: V's wait and key, the totals; its old
+totals, 266 / 350, were stale already), this section. Staged diff: `C:\Users\pallen\Downloads\look-1b-suite-fix-staged-diff.txt`.
+
 ## THE FIX ROUND (20 Dec 2026, Preston's rulings 1 and 4–6, the chat's 2, 3, 7–9) — read this first
 
 **OPEN for Preston: the Book page (ruling 4) is held out of the band.** The ruling's premise is that the title stays in
