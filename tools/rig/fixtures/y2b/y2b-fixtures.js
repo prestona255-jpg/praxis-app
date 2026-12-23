@@ -51,7 +51,9 @@
     const b = []; for (let i = 0; i < 14; i++) { b.push(((k * 11 + i * 7) % 140) + 1); }
     const uniq = b.filter((x, j) => b.indexOf(x) === j);
     return Object.assign({ name: 'Fixture lens number ' + k + ' of nine', source: (k === 5) ? 'books' : 'said', said: (k === 5) ? [] : ['a1.1', 'a3.2'], notes: [],
-      books: uniq, ideas: [], thin: [], tie: pad('What the books of lens ' + k + ' do with what the reader said', 159), q: pad('What would lens ' + k + ' ask of a reader who opened it', 108).replace(/\.$/, '?') }, over || {});
+      books: uniq, ideas: [], thin: [], tie: pad('What the books of lens ' + k + ' do with what the reader said', 159),
+      x: pad('The books of lens ' + k + ' start from one question', 198) + ' ' + pad('They answer it from different rooms', 198) + ' ' + pad('Together they keep it open', 198),   // Y3: x, 599 characters
+      q: pad('What would lens ' + k + ' ask of a reader who opened it', 108).replace(/\.$/, '?') }, over || {});
   };
   Y.step3 = function (user) {
     const linked = FX.linked(user), ids = Object.keys(linked);

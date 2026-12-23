@@ -19,7 +19,7 @@
 //       server: 413 before any count or call; on the client: before any network)
 //   Y6  the client's deepReadSendStep end to end through the real proxy and background function: the reply, its usage;
 //       nothing written to the device's storage or the rig's cloud
-//   Y7  the three instruction texts in js/deep-read.js equal the file's STEP 1, 2 and 3 (2,701 / 2,386 / 5,560)
+//   Y7  the three instruction texts in js/deep-read.js equal the file's STEP 1, 2 and 3 (2,701 / 2,386 / 5,940; 5,560 until Y3's x)
 //   Y8  the hidden #deepread page (Y1b: the test page replaced the timing page; its full proof is suite y1b): no link to
 //       it in any room; Run on screen; Show what would be sent makes no call; a shelf under five makes no call; an
 //       unlisted account is told so
@@ -224,7 +224,7 @@ rigSuite(async function () {
     "return [1, 2, 3].map((n) => [cut(n) && cut(n).length, have(n) && have(n).length, cut(n) !== null && cut(n) === have(n)]);");
   check('Y7 STEP 1: 2,701 characters, equal to the file', texts[0], [2701, 2701, true]);
   check('Y7 STEP 2: 2,386 characters, equal to the file', texts[1], [2386, 2386, true]);
-  check('Y7 STEP 3: 5,560 characters, equal to the file', texts[2], [5560, 5560, true]);
+  check('Y7 STEP 3: 5,940 characters, equal to the file', texts[2], [5940, 5940, true]);
 
   // ---------------------------------------------------------------- Y8 the hidden page
   await stage('Y8', 'the hidden #deepread page (Y1b: the test page)');

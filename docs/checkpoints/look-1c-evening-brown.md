@@ -129,4 +129,9 @@ after, 82 / 82 here and on main.
 Pictures (22 Dec, 390, 17:34:56 to 17:36:39; the last served file, theme.css, changed 17:33:29): `C:\Users\pallen\Downloads\look-1c-shots`, contact sheets for
 Evening (two), Day and About, and the delete-field pair. Not committed.
 
-LOOK-1c DONE 22 Dec 2026 18:49 CST. Not committed: staged by name, awaiting "commit".
+LOOK-1c DONE 22 Dec 2026 18:49 CST. Committed and pushed since (below).
+
+## Push record
+
+Pushed through `tools/promote.ps1`, branch build/look-1c. GitHub run #51 green, 55 of 55. main 68a89c2 to 3badb17, never
+forced. Netlify production deploy 3badb17 ready, published 23 Dec 2026 04:04 UTC. (Written in the Y3 commit.)

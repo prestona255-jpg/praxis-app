@@ -174,6 +174,17 @@ and E7 below carry it; the sky and the foot (E3) are untouched, the band (E4) lo
 
 ---
 
+## Yumi's lens cards and the sky room (Y3, ruled by Preston 24 Nov to 23 Dec 2026) — governs
+
+One card for a lens from a deep read (`dcFill`, `assets/components.css` block "Y3 THE LENS CARDS AND THE SKY ROOM"), in the
+touch kit's card as it stands: the label (From what you said / From your books alone), the mark and the name, the flower
+beside her question, her explanation upright in one full `--ink` (no dimmer tail), the covers with authors and the count, the
+fold "What this rests on" closed at first, and the pinned foot (Keep it, Later, Not this, "Lens n of N", the dots). On a phone
+it rises to half height with two lines of the explanation; "Read more" or a pull on the grabber opens the rest.
+The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower only, no tab bar, app bar, Yumi button or
+capture layer (`body.dc-sky`). Undo stands at the top of this room and nowhere else. A quoted title is never put in quotation
+marks on a card. Tokens only; at computer width the kit's centred panel holds the whole card, and no other layout is drawn.
+
 # Part A — Design Tokens
 
 ## A.1 Fonts `[mockup]`

@@ -920,6 +920,7 @@ firebase.auth().onAuthStateChanged(function (u) {
           window.YumiUI && typeof window.YumiUI.maybeStartOnboarding === 'function') {
         window.YumiUI.maybeStartOnboarding(u.uid);
       }
+      if (result.status !== 'error' && lensDeepSettle(u.uid) && window.views && window.views.renderRoute) { window.views.renderRoute(); }   // Y3
     });
 
     // Stage 14.1a: fetch this user's arc-doc from /userArcs/{uid} and
@@ -1140,6 +1141,8 @@ firebase.auth().onAuthStateChanged(function (u) {
         var rtid;
         for (rtid in remoteThemes) {
           if (Object.prototype.hasOwnProperty.call(remoteThemes, rtid)) {
+            // Y3 (ruled 23 Dec, rule a): this device's Let it go does not remove a deep lens another device kept after it
+            if (thDelSet[rtid] && typeof lensDeepKeptSince === 'function' && lensDeepKeptSince(u.uid, remoteThemes[rtid])) { clearPendingDelete('themes', u.uid, [rtid]); thDelSet[rtid] = false; }
             if (thDelSet[rtid]) { if (state.userThemes[rtid]) { delete state.userThemes[rtid]; } continue; }   // FX-1c
             state.userThemes[rtid] = remoteThemes[rtid];
           }
@@ -1156,6 +1159,7 @@ firebase.auth().onAuthStateChanged(function (u) {
           ensureThemeFieldsAll(state.userThemes);
         }
         d1aCloudHas('themes', u.uid, themeResult.data);
+        lensDeepSettle(u.uid);   // Y3: marks, set-aside and kept agree, once the offers have loaded too
         saveState();
         if (window.views && window.views.renderRoute) {
           window.views.renderRoute();
@@ -1163,6 +1167,7 @@ firebase.auth().onAuthStateChanged(function (u) {
         console.log('loadThemesFromFirestore: merged remote theme doc');
       } else if (themeResult.status === 'absent') {
         console.log('loadThemesFromFirestore: no remote theme doc for uid, keeping cache');
+        lensDeepSettle(u.uid);   // Y3
         saveState();   // F-DL1: flush any write deferred during the load window.
       } else {
         console.warn('loadThemesFromFirestore: fetch failed, keeping cache', themeResult.error);
@@ -1389,6 +1394,7 @@ firebase.auth().onAuthStateChanged(function (u) {
         console.warn('loadNotebookFromFirestore: fetch failed, keeping cache', nbResult.error);
         saveState();   // FB-1a: errored load; latch STAYS SHUT (retried); this only re-marks a deferred write.
       }
+      if (nbResult.status !== 'error' && lensDeepSettle(u.uid) && window.views && window.views.renderRoute) { window.views.renderRoute(); }   // Y3
     });
 
     // Stage 14.3 Stage 1: fetch this user's profile doc from
@@ -2737,7 +2743,29 @@ function applyLensOffersLoad(uid, loResult) {
   if (loResult.status === 'found') {
     var loData = loResult.data || {};
     var loRemote = (loData.offers && typeof loData.offers === 'object') ? loData.offers : {};
+    // Y3 (ruled 23 Dec 2026; state.js has the rule, a b c): this device's marks are folded into the cloud's copy of each
+    // reading both hold, before the readings join as today. A deep lens forgotten here stays out of the list unless another
+    // device decided it again after this device's own mark (loOwn, read before the fold); one undone here has no mark, so
+    // a decision the cloud still holds wins (rule b).
+    var loRemR = Array.isArray(loData.readings) ? loData.readings : [], loOwn = {}, lm, ln, lq, lo;
+    for (lm = 0; lm < loDoc.readings.length; lm++) {
+      lq = loDoc.readings[lm];
+      for (ln = 0; lq && Array.isArray(lq.lenses) && ln < lq.lenses.length; ln++) {
+        lo = lensDeepMarkOf(lq.lenses[ln]);
+        loOwn['loff_d_' + lensDeepId(lq.id, ln)] = lo ? lo.at : 0;
+      }
+      for (ln = 0; ln < loRemR.length; ln++) {
+        if (lq && loRemR[ln] && loRemR[ln].id === lq.id && lensMarksJoin(loRemR[ln], lq)) { loKeptLocal++; }
+      }
+    }
+    // a reading no longer held here: its delete stands (loOwn has no such id)
     var loDelPend = getPendingDeletes('lensOffers', uid), loDelSet = {}, loConfirmed = [], loMerged = {}, lk;
+    for (lk in loRemote) {
+      if (loRemote.hasOwnProperty(lk) && loDelPend.indexOf(lk) !== -1 && loRemote[lk] && loRemote[lk].deep &&
+          (loRemote[lk].state === 'later' || loRemote[lk].state === 'declined') &&
+          loOwn.hasOwnProperty(lk) && loRemote[lk].decidedAt > loOwn[lk]) { clearPendingDelete('lensOffers', uid, [lk]); }
+    }
+    loDelPend = getPendingDeletes('lensOffers', uid);
     for (lk = 0; lk < loDelPend.length; lk++) {
       loDelSet[loDelPend[lk]] = true;
       if (!loRemote.hasOwnProperty(loDelPend[lk])) { loConfirmed.push(loDelPend[lk]); }
@@ -2771,7 +2799,7 @@ function applyLensOffersLoad(uid, loResult) {
     loDoc.offers = loMerged;
     // Y2b: the kept deep readings: one list of both copies (the cloud's first), the newest five. A reading
     // this device holds that the cloud lacks is sent back: an older app's save drops the field (ruled F1).
-    var loRemR = Array.isArray(loData.readings) ? loData.readings : [], loInR = {}, lr;
+    var loInR = {}, lr;
     for (lr = 0; lr < loRemR.length; lr++) { if (loRemR[lr] && typeof loRemR[lr].id === 'string') { loInR['r:' + loRemR[lr].id] = true; } }
     loDoc.readings = lensReadingsKeep(loRemR.concat(loDoc.readings));
     for (lr = 0; lr < loDoc.readings.length; lr++) { if (!loInR['r:' + loDoc.readings[lr].id]) { loKeptLocal++; } }
@@ -2783,6 +2811,7 @@ function applyLensOffersLoad(uid, loResult) {
   lensOffersLoaded = true;
   lensOffersLoadFailed = false;   // L4c flip (F1)
   if (loKeptLocal) { markLensOffersDirty(); }   // push what the cloud has not got yet (now the latch is open)
+  lensDeepSettle(uid);   // Y3: marks, set-aside and kept agree, once the themes have loaded too
   pruneDeclinedOffers(uid);
   saveState();
   // L4c flip (F1): on 'absent' too, but only when local offers were kept (something to redraw).

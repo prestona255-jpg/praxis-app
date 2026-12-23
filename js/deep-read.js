@@ -15,7 +15,7 @@
 // What this file holds:
 //   - the three instruction texts, character for character from
 //     tools/rig/fixtures/y1/y1-yumi-instructions.md (STEP 1 2,701 · STEP 2 2,386 ·
-//     STEP 3 5,560 characters; the rig suite y1a compares them);
+//     STEP 3 5,940 characters, Y3's explanation x in it; the rig suite y1a compares them);
 //   - deepReadSendStep (Y1a): sends ONE request through the long-step path
 //     (claude-proxy -> a background function -> the reply held for pickup), waits
 //     for the reply (at most 6 minutes, Y1b) and confirms it has it (Y1b: only then
@@ -109,7 +109,7 @@ var DEEP_READ_STEP3 =
   '- You may offer at most two lenses that come from the books alone.\n' +
   '- If fewer than eight honest lenses exist, offer fewer, or none. Do not split one idea into two lenses to reach a number. Never stretch a sentence of the reader\'s to fit a group. Ignore an answer that is empty or says nothing you can use.\n' +
   '- If the reader shared something painful, do not name a lens after the pain. A lens names an idea the books hold.\n' +
-  '- A lens may rest on something the reader said about their own life: their work, their study, their family, who they are. Cite that sentence by id like any other. The name and the tie still name an idea the books hold. They never state or imply a fact about the reader: "Leadership as a learnable practice", never "A new manager finding their feet".\n' +
+  '- A lens may rest on something the reader said about their own life: their work, their study, their family, who they are. Cite that sentence by id like any other. The name, the tie, the question and x still name an idea the books hold. They never state or imply a fact about the reader: "Leadership as a learnable practice", never "A new manager finding their feet".\n' +
   '\n' +
   'For each lens return:\n' +
   '- name: at most seven words.\n' +
@@ -120,6 +120,7 @@ var DEEP_READ_STEP3 =
   '- ideas: for up to four of those books, the number and the idea exactly as step 2 named it. Only "known" books.\n' +
   '- thin: the numbers of any books in this lens that are marked "thin".\n' +
   '- tie: one sentence, at most 160 characters, on what these books do with what the reader said. For a lens from the books alone, on what the books do together.\n' +
+  '- x: three to five sentences, at most 600 characters, in your own voice, on what these books do together and why they sit beside what the reader said. For a lens from the books alone, say that the reader did not speak about it. It explains the idea the books hold. It never states or implies a fact about the reader, and it follows every rule below.\n' +
   '- q: one question the lens would hold for the reader, at most 110 characters, ending in a question mark. The question is about the idea the books hold. Across all your lenses, at most one question may be set in the reader\'s job or school. If a question uses a fact the reader told you about their life, the id of that sentence must be in said.\n' +
   '\n' +
   'What you may say about the reader:\n' +
@@ -129,14 +130,14 @@ var DEEP_READ_STEP3 =
   '\n' +
   'Never:\n' +
   '- write a quotation from any book, or put quotation marks around an author\'s words;\n' +
-  '- put the reader\'s sentences or notes into tie or q. Cite ids instead. The lens name is the one place a few of their words may appear;\n' +
+  '- put the reader\'s sentences or notes into tie, q or x. Cite ids instead. The lens name is the one place a few of their words may appear;\n' +
   '- propose a lens that repeats or lightly rewords one they keep, have set aside or have turned down, or a value they have declared;\n' +
   '- name a book that is not on the shelf, or give a book to an author other than the one listed.\n' +
   '\n' +
   'Order: first the lenses that rest on the reader\'s own words, strongest first, up to four. Then one lens from the books alone, if you have one. Then any lenses that remain, strongest first. Warmth over cleverness.\n' +
   '\n' +
   'Return ONLY a JSON array, nothing around it:\n' +
-  '[{"name":"...","source":"said","said":["a2.1"],"notes":["n7"],"books":[1,4,9,12],"ideas":[{"i":4,"idea":"..."}],"thin":[],"tie":"...","q":"...?"}]\n' +
+  '[{"name":"...","source":"said","said":["a2.1"],"notes":["n7"],"books":[1,4,9,12],"ideas":[{"i":4,"idea":"..."}],"thin":[],"tie":"...","x":"...","q":"...?"}]\n' +
   'Every number and id must come from what you were given.';
 
 // ---- the long-step path (client side) ---------------------------------------
@@ -749,7 +750,9 @@ function deepReadCheckStep2(text, grp, given) {
 
 // Quotation marks (Stage 0 FORK 6, ruled): every straight double quote, every curly,
 // low or angle quote; the straight ' and the curly right single quote count too,
-// EXCEPT between two letters, where they are an apostrophe (Freire's, don't).
+// EXCEPT between two letters, where they are an apostrophe (Freire's, don't), and (Y3, Issues #61, ruled 23 Dec
+// 2026) straight after a letter s, x or z and not before a letter, where they end a possessive (students' brilliance).
+// A real quoted phrase still fails: its OPENING mark never stands straight after a letter, whatever its last letter is.
 var DEEP_READ_QUOTES = '"\'' + String.fromCharCode(0x201C, 0x201D, 0x201E, 0x201F, 0x2018, 0x2019, 0x201A, 0x201B, 0x00AB, 0x00BB, 0x2039, 0x203A, 0x300C, 0x300D, 0xFF02);
 function deepReadQuoteIn(s) {
   var i, c, apos = '\'' + String.fromCharCode(0x2019);
@@ -757,11 +760,24 @@ function deepReadQuoteIn(s) {
     c = s.charAt(i);
     if (DEEP_READ_QUOTES.indexOf(c) === -1) { continue; }
     if (apos.indexOf(c) !== -1 && i > 0 && i + 1 < s.length && deepReadIsLetter(s.charAt(i - 1)) && deepReadIsLetter(s.charAt(i + 1))) { continue; }
+    if (apos.indexOf(c) !== -1 && i > 0 && 'sxzSXZ'.indexOf(s.charAt(i - 1)) !== -1) { continue; }   // Y3: the possessive
     return true;
   }
   return false;
 }
 function deepReadWords(s) { var t = deepReadTrim(s); return t === '' ? 0 : t.split(/\s+/).length; }
+// Y3: Yumi's explanation of a lens (x). '' = it passes; else why the lens is dropped. Its sentences are counted by
+// deepReadSplit, so Dr. and an author's initials do not end one.
+var DEEP_READ_X_MAX = 600;
+function deepReadXWhy(x) {
+  var n;
+  if (typeof x !== 'string' || deepReadTrim(x) === '') { return 'it has no explanation (x)'; }
+  if (x.length > DEEP_READ_X_MAX) { return 'the explanation is over ' + DEEP_READ_X_MAX + ' characters (' + x.length + ')'; }
+  n = deepReadSplit(x, 0).length;
+  if (n < 3 || n > 5) { return 'the explanation is not three to five sentences (' + n + ')'; }
+  if (deepReadQuoteIn(x)) { return 'a quotation mark in the explanation'; }
+  return '';
+}
 
 // STEP 3: each lens is kept or dropped (with its reason); at most eight kept, the
 // first five shown. Returns { ok:false, why } only when the reply is not a JSON list.
@@ -807,8 +823,9 @@ function deepReadCheckStep3(text, g, run, given) {
     }
     if (!why && deepReadQuoteIn(tie)) { why = 'a quotation mark in the tie'; }
     if (!why && deepReadQuoteIn(q)) { why = 'a quotation mark in the question'; }
+    if (!why) { why = deepReadXWhy(L.x); }   // Y3
     if (!why && typeof lensVoiceHit === 'function') {
-      hit = lensVoiceHit(nm, false) || lensVoiceHit(tie, false) || lensVoiceHit(q, false);
+      hit = lensVoiceHit(nm, false) || lensVoiceHit(tie, false) || lensVoiceHit(q, false) || lensVoiceHit(L.x, false);
       if (hit) { why = 'a reader-claim phrase: "' + hit + '"'; }
     }
     if (!why && typeof nameCollidesWith === 'function' && nameCollidesWith(nm, g.values)) { why = 'the name collides with a declared value'; }
@@ -820,7 +837,7 @@ function deepReadCheckStep3(text, g, run, given) {
     if (why) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm || '(no name)'), why: why }); continue; }
     if (kept.length >= 8) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm), why: 'over eight lenses' }); continue; }
     for (j = 0; j < books.length; j++) { if (run.known[books[j]] !== 'known') { thin.push(books[j]); } }
-    kept.push({ name: nm, source: L.source, said: said, notes: lnotes, books: books, ideas: ideas, thin: thin, tie: tie, q: q,
+    kept.push({ name: nm, source: L.source, said: said, notes: lnotes, books: books, ideas: ideas, thin: thin, tie: tie, x: L.x, q: q,
                 shown: kept.length < 5 });
   }
   return { ok: true, lenses: kept, drops: drops };
@@ -1047,6 +1064,7 @@ function deepReadResultText(run, err) {
     for (j = 0; j < x.ideas.length; j++) { L.push('   idea: book ' + x.ideas[j].i + ': ' + x.ideas[j].idea); }
     L.push('   thin: ' + (x.thin.length ? x.thin.join(', ') : 'none'));
     L.push('   tie: ' + x.tie);
+    L.push('   explanation: ' + x.x);   // Y3
     L.push('   question: ' + x.q);
   }
   L.push('');
@@ -1082,7 +1100,8 @@ function deepReadResultText(run, err) {
 // One reading: { id, ranAt, ms, books: [{ id, title, author, know }] (book n is books[n-1]), map:
 // { groups: [{ id, name, asks, books: [n] }], alone, movement, weight, open }, answers: [{ q, text,
 // how }] exactly as typed, lenses: [{ name, source, said, notes (the notes' own entry ids), books,
-// ideas: [{ i, idea }], thin, tie, q, shown }], counts }. Objects and flat lists only, no undefined:
+// ideas: [{ i, idea }], thin, tie, x (Y3), q, shown, and once decided d: { st, at } (Y3, state.js lensDeepMark) }],
+// counts }. Objects and flat lists only, no undefined:
 // Firestore refuses an array inside an array (red-team, recon gate 1).
 var DEEP_READ_KEEP_ROOM = 716800;   // 700 KB of Firestore's 1 MiB a document, D1a's own line
 function deepReadNums(a) { var o = [], i; if (deepReadIsArray(a)) { for (i = 0; i < a.length; i++) { if (typeof a[i] === 'number' && isFinite(a[i])) { o.push(a[i]); } } } return o; }
@@ -1109,7 +1128,7 @@ function deepReadRecord(run) {
     x = run.lenses[i]; ids = [];
     for (j = 0; j < x.notes.length; j++) { nid = g.noteById[x.notes[j]]; if (nid && typeof nid.entryId === 'string') { ids.push(nid.entryId); } }
     lens = { name: deepReadStr(x.name), source: deepReadStr(x.source), said: deepReadStrs(x.said), notes: ids, books: deepReadNums(x.books), ideas: [],
-             thin: deepReadNums(x.thin), tie: deepReadStr(x.tie), q: deepReadStr(x.q), shown: x.shown === true };
+             thin: deepReadNums(x.thin), tie: deepReadStr(x.tie), x: deepReadStr(x.x), q: deepReadStr(x.q), shown: x.shown === true };
     for (j = 0; j < x.ideas.length; j++) { if (x.ideas[j] && typeof x.ideas[j].i === 'number') { lens.ideas.push({ i: x.ideas[j].i, idea: deepReadStr(x.ideas[j].idea) }); } }
     for (j = 0; j < lens.books.length; j++) { if (!inLens.hasOwnProperty('n' + lens.books[j])) { inLens['n' + lens.books[j]] = true; nIn++; } }
     rec.lenses.push(lens);
@@ -1180,6 +1199,7 @@ function deepReadKeptText(uid) {
         (on.hasOwnProperty('b:' + b.id) ? '' : ' (no longer on your shelf)'));
     }
     L.push('   tie: ' + x.tie);
+    if (typeof x.x === 'string' && x.x) { L.push('   explanation: ' + x.x); }   // Y3; a reading made before it has none
     L.push('   question: ' + x.q);
   }
   L.push('');

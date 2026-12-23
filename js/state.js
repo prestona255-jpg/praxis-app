@@ -2743,12 +2743,14 @@ function genThemeId() {
 // context). localStorage-first via saveState; mirrored to /userThemes/{uid}
 // on the markThemesDirty chokepoint, like the arc / sub-theory collections.
 // MANUAL only -- no Yumi naming or noticing.
-function createUserTheme(name) {
+// fixedId (Y3, optional): a deep lens's own id (lensDeepId), so two devices that keep the same card make one lens.
+function createUserTheme(name, fixedId) {
   var trimmed = (typeof name === 'string') ? name.trim() : '';
   if (trimmed === '') { return null; }
   var creator = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
   var now = Date.now();
-  var id = genThemeId();
+  var id = (typeof fixedId === 'string' && fixedId) ? fixedId : genThemeId();
+  if (id === fixedId && creator && creator.uid) { clearPendingDelete('themes', creator.uid, [id]); }   // Y3
   var theme = {
     id:        id,
     userId:    (creator && creator.uid) ? creator.uid : null,
@@ -2817,6 +2819,10 @@ function deleteUserTheme(themeId) {
   if (typeof themeId !== 'string') { return false; }
   if (!state.userThemes || !state.userThemes[themeId]) { return false; }
   noteRecordDeleted('themes', state.userThemes[themeId].userId, themeId);   // FX-1c + Finding C
+  // Y3: letting a deep lens go is the reader's newest decision on its card: the mark says kept again, later than
+  // any 'later' or 'declined' under it, so no merge brings the card back (settle removes, never makes, on 'kept').
+  var goneDeep = state.userThemes[themeId].deep;
+  if (goneDeep) { lensDeepMark(state.userThemes[themeId].userId, goneDeep.reading, goneDeep.i, 'kept'); }
   delete state.userThemes[themeId];
   markThemesDirty();
   saveState();
@@ -3047,7 +3053,7 @@ function applyLensOfferReading(uid, id, f) {
 function setLensOfferLater(uid, id) {
   var o = lensOfferById(uid, id);
   if (!o) { return false; }
-  o.state = 'later'; o.decidedAt = Date.now();
+  o.state = 'later'; o.decidedAt = o.deep ? lensDeepMark(uid, o.deep.reading, o.deep.i, 'later') : Date.now();   // Y3: the mark's own date
   markPendingSync('lensOffers', uid, id);   // FX-1: a decision survives a stale cloud copy until synced
   markLensOffersDirty(); saveState();
   return true;
@@ -3059,7 +3065,7 @@ function lensOfferNotThis(uid, id) {
   var o = lensOfferById(uid, id);
   if (!o) { return null; }
   var prev = { id: id, state: o.state, decidedAt: o.decidedAt };
-  o.state = 'declined'; o.decidedAt = Date.now();
+  o.state = 'declined'; o.decidedAt = o.deep ? lensDeepMark(uid, o.deep.reading, o.deep.i, 'declined') : Date.now();   // Y3
   markPendingSync('lensOffers', uid, id);   // FX-1
   markLensOffersDirty(); saveState();
   return prev;
@@ -3068,6 +3074,8 @@ function undoLensOfferNotThis(uid, prev) {
   var o = prev ? lensOfferById(uid, prev.id) : null;
   if (!o) { return false; }
   o.state = prev.state; o.decidedAt = prev.decidedAt;
+  // Y3: a deep lens goes back to where it was as a NEW decision, so the newer mark wins the merge (rule c)
+  if (o.deep && o.state !== 'open') { o.decidedAt = lensDeepMark(uid, o.deep.reading, o.deep.i, o.state); }
   markPendingSync('lensOffers', uid, prev.id);   // FX-1
   markLensOffersDirty(); saveState();
   return true;
@@ -3088,6 +3096,7 @@ function restoreLensOffer(uid, snap) {
   var d = lensOffersDoc(uid);
   if (!d || !snap || !snap.id) { return false; }
   d.offers[snap.id] = snap;
+  if (snap.deep && snap.state !== 'open') { snap.decidedAt = lensDeepMark(uid, snap.deep.reading, snap.deep.i, snap.state); }   // Y3
   clearPendingDelete('lensOffers', uid, [snap.id]);
   markPendingSync('lensOffers', uid, snap.id);
   markLensOffersDirty(); saveState();
@@ -3100,17 +3109,278 @@ function takeUpLensOffer(uid, id) {
   var o = lensOfferById(uid, id);
   if (!o || typeof createUserTheme !== 'function') { return null; }
   if (lensOfferUnread(o)) { return null; }   // L4c: no path keeps a lens without a reading
-  var t = createUserTheme(o.name);
-  if (!t) { return null; }
+  // Y3: a deep lens marks its card 'kept' BEFORE the first save, so mark and lens are stored together; a card that
+  // already has a kept lens (another device kept it) is not kept twice.
+  var dp = o.deep || null, dl = null, was = null, at = 0, have = null;
+  if (dp) {
+    have = lensDeepTheme(uid, dp.reading, dp.i);
+    if (have) { removeLensOffer(uid, id); return have; }
+    dl = lensDeepLens(uid, dp.reading, dp.i); was = dl ? dl.d : null;
+    at = lensDeepMark(uid, dp.reading, dp.i, 'kept');
+  }
+  var t = dp ? createUserTheme(o.name, 'theme_d_' + lensDeepId(dp.reading, dp.i)) : createUserTheme(o.name);
+  if (!t) {
+    if (dl) { if (was) { dl.d = was; } else { delete dl.d; } }
+    return null;
+  }
   t.bookIds = o.bookIds.slice(0);
   t.origin = 'hers'; t.hersName = o.name; t.q = o.q; t.reading = o.reading;
   t.lead = o.lead; t.clauses = o.clauses; t.close = o.close;
   t.themes = o.themes; t.leftOuts = o.leftOuts.slice(0); t.said = o.said.slice(0);
   t.names = o.names.slice(0); t.look = o.look; t.why = '';
   t.keptAt = Date.now(); t.updatedAt = t.keptAt;
+  if (dp) { t.deep = dp; t.keptAt = at; }   // Y3: her explanation and what it rests on, in their own field
   markThemesDirty();
   removeLensOffer(uid, id);   // saves
   return t;
+}
+
+// =====================================================================
+// Y3 (v3.361) -- THE CARDS OF A DEEP READING (docs/checkpoints/y3-lens-cards.md). The five shown lenses of the
+// NEWEST kept reading (deep-read.js deepReadKeep) are cards the reader decides: Keep it, Later, Not this.
+//   * the decision is a dated mark on the reading's own lens: lens.d = { st: 'kept' | 'later' | 'declined', at };
+//     no d = undecided;
+//   * Later / Not this are also an ordinary offer, and Keep it an ordinary kept lens (takeUpLensOffer). Their ids are
+//     made from the reading and the lens, so two devices never make two of one;
+//   * each carries `deep`: her explanation x and what it rests on, which nothing later overwrites (a say-back writes lead).
+// THE MERGE'S ORDER, ONE RULE (ruled 23 Dec 2026):
+//   a. A KEPT LENS BEATS EVERYTHING. A lens that stands in userThemes for a card stays kept through any merge and
+//      shows once. The mark may record a newer decision; no merge removes a kept lens, only the reader's own hand.
+//   b. OTHERWISE A DECIDED LENS BEATS AN UNDECIDED ONE, whatever the dates say.
+//   c. OTHERWISE, BETWEEN TWO DECISIONS, THE NEWER WINS (equal dates: kept, later, declined, so both sides agree).
+// =====================================================================
+var LENS_DEEP_RANK = { kept: 3, later: 2, declined: 1 };
+function lensDeepId(rid, i) { return rid + '_' + i; }
+function lensDeepMarkOf(l) {
+  var d = l ? l.d : null;
+  return (d && typeof d === 'object' && LENS_DEEP_RANK.hasOwnProperty(d.st) && typeof d.at === 'number' && isFinite(d.at)) ? d : null;
+}
+// Rule c, for two marks (or { st, at } of an offer): does b win over a?
+function lensDeepNewer(b, a) { return b.at > a.at || (b.at === a.at && LENS_DEEP_RANK[b.st] > LENS_DEEP_RANK[a.st]); }
+function lensDeepReadingById(uid, rid) {
+  var d = lensOffersDoc(uid), i;
+  for (i = 0; d && i < d.readings.length; i++) { if (d.readings[i] && d.readings[i].id === rid) { return d.readings[i]; } }
+  return null;
+}
+function lensDeepLens(uid, rid, i) {
+  var r = lensDeepReadingById(uid, rid);
+  return (r && Array.isArray(r.lenses) && r.lenses[i] && typeof r.lenses[i] === 'object') ? r.lenses[i] : null;
+}
+// The one writer of a reader's own decision. Always later than the mark it replaces, so a device whose clock is behind
+// still orders its own decisions and any it has seen. Returns the date (the caller stores it on the offer or the lens).
+function lensDeepMark(uid, rid, i, st) {
+  var l = lensDeepLens(uid, rid, i), was = lensDeepMarkOf(l), at = Date.now();
+  if (was && at <= was.at) { at = was.at + 1; }
+  if (l) { l.d = { st: st, at: at }; markLensOffersDirty(); }
+  return at;
+}
+
+// The whole shape of a reading, checked before anything is drawn from it. A reading made before Y3 has no x and fails.
+function lensDeepShapeOk(r) {
+  var i, j, l, b, th, t;
+  function num(n) { return typeof n === 'number' && n >= 1 && n <= r.books.length && Math.floor(n) === n; }
+  function strs(a) { var k; if (!Array.isArray(a)) { return false; } for (k = 0; k < a.length; k++) { if (typeof a[k] !== 'string') { return false; } } return true; }
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || typeof r.ranAt !== 'number') { return false; }
+  if (!Array.isArray(r.books) || !Array.isArray(r.answers) || !Array.isArray(r.lenses) || typeof deepReadSplit !== 'function') { return false; }
+  for (i = 0; i < r.books.length; i++) {
+    b = r.books[i];
+    if (!b || typeof b.id !== 'string' || typeof b.title !== 'string' || typeof b.author !== 'string') { return false; }
+  }
+  for (i = 0; i < r.answers.length; i++) { if (!r.answers[i] || typeof r.answers[i].text !== 'string') { return false; } }
+  th = lensDeepThoughts(r);
+  for (i = 0; i < r.lenses.length; i++) {
+    l = r.lenses[i];
+    if (!l || typeof l !== 'object' || typeof l.name !== 'string' || !l.name || (l.source !== 'said' && l.source !== 'books')) { return false; }
+    if (typeof l.tie !== 'string' || typeof l.q !== 'string' || !strs(l.said) || !strs(l.notes) || !Array.isArray(l.books) || !Array.isArray(l.ideas)) { return false; }
+    for (j = 0; j < l.books.length; j++) { if (!num(l.books[j])) { return false; } }
+    for (j = 0; j < l.ideas.length; j++) { t = l.ideas[j]; if (!t || !num(t.i) || typeof t.idea !== 'string') { return false; } }
+    for (j = 0; j < l.said.length; j++) { if (!th.hasOwnProperty('t:' + l.said[j])) { return false; } }
+    if (l.shown === true && (typeof l.x !== 'string' || !/\S/.test(l.x))) { return false; }
+  }
+  return true;
+}
+// The saved answers split again into the thoughts the lenses cite: exact slices of what the reader typed.
+function lensDeepThoughts(r) {
+  var th = {}, i, j, p;
+  for (i = 0; i < r.answers.length; i++) { p = deepReadSplit(r.answers[i].text, i + 1); for (j = 0; j < p.length; j++) { th['t:' + p[j].id] = p[j].text; } }
+  return th;
+}
+// One lens of a checked reading, as its card: its books on the shelf (a doubled book once), the reader's sentences, their
+// notes that sit on one of those books, up to four ideas. The reading is only read.
+function lensDeepCard(uid, r, i) {
+  var l = r.lenses[i], on = {}, ids = (state.userBooks && state.userBooks[uid] && Array.isArray(state.userBooks[uid].bookIds)) ? state.userBooks[uid].bookIds : [],
+      c = { reading: r.id, i: i, name: l.name, source: l.source, x: l.x, q: l.q, tie: l.tie, books: [], said: [], notes: [], ideas: [] },
+      seen = {}, has = {}, th = lensDeepThoughts(r), j, k, b, bid, key, e;
+  for (j = 0; j < ids.length; j++) { on['b:' + ids[j]] = true; }
+  for (j = 0; j < l.books.length; j++) {
+    bid = r.books[l.books[j] - 1].id; b = state.books ? state.books[bid] : null;
+    if (!b || !on.hasOwnProperty('b:' + bid)) { continue; }
+    key = (typeof bookIdentityKey === 'function') ? bookIdentityKey(b.title || '', b.author || '') : bid;
+    if (seen.hasOwnProperty('k:' + key)) { continue; }
+    seen['k:' + key] = true; has['b:' + bid] = true;
+    c.books.push(bid);
+  }
+  for (j = 0; j < l.said.length; j++) { c.said.push({ id: l.said[j], text: th['t:' + l.said[j]] }); }
+  for (j = 0; j < l.notes.length; j++) {
+    e = state.notebookEntries ? state.notebookEntries[l.notes[j]] : null;
+    if (!e || e.userId !== uid || !Array.isArray(e.bookIds)) { continue; }
+    for (k = 0; k < e.bookIds.length; k++) { if (has.hasOwnProperty('b:' + e.bookIds[k])) { c.notes.push(l.notes[j]); break; } }
+  }
+  for (j = 0; j < l.ideas.length && c.ideas.length < 4; j++) {
+    b = r.books[l.ideas[j].i - 1];
+    if (has.hasOwnProperty('b:' + b.id)) { c.ideas.push({ book: b.id, author: b.author, title: b.title, idea: l.ideas[j].idea }); }
+  }
+  return c;
+}
+// THE CARDS: null (today's page, unchanged) or { reading, cards }. Which cards draw never depends on a decision.
+function lensDeepCards(uid) {
+  var d = lensOffersDoc(uid), r = (d && d.readings.length) ? d.readings[d.readings.length - 1] : null, out = [], i, n = 0, c;
+  if (!r || typeof isYumiYesGranted !== 'function' || !isYumiYesGranted(uid) || lensShelfCount(uid) < LENS_OFFER_FLOOR || !lensDeepShapeOk(r)) { return null; }
+  for (i = 0; i < r.lenses.length && n < 5; i++) {
+    if (r.lenses[i].shown !== true) { continue; }
+    n++;
+    c = lensDeepCard(uid, r, i);
+    if (c.books.length >= 2) { out.push(c); }
+  }
+  return out.length ? { reading: r, cards: out } : null;
+}
+// The kept lens that stands for a card, or null. An older app keeps a set-aside deep lens without `deep`: then hers, by
+// the name she gave it, kept after the reading was made.
+function lensDeepTheme(uid, rid, i) {
+  var kept = lensKeptThemes(uid), j, t, r, l, B = [], k;
+  for (j = 0; j < kept.length; j++) { if (kept[j].deep && kept[j].deep.reading === rid && kept[j].deep.i === i) { return kept[j]; } }
+  r = lensDeepReadingById(uid, rid); l = lensDeepLens(uid, rid, i);
+  if (!l) { return null; }
+  for (j = 0; j < kept.length; j++) {
+    t = kept[j];
+    if (t.deep || t.origin !== 'hers' || t.hersName !== l.name) { continue; }
+    if (t.keptAt) { if (t.keptAt >= r.ranAt) { return t; } continue; }
+    for (k = 0; k < l.books.length; k++) { B.push(r.books[l.books[k] - 1].id); }
+    if (window.YumiBrain && window.YumiBrain.sameLens && window.YumiBrain.sameLens({ name: l.name, bookIds: B }, t)) { return t; }
+    B = [];
+  }
+  return null;
+}
+function lensDeepOfferOf(uid, rid, i) { return lensOfferById(uid, 'loff_d_' + lensDeepId(rid, i)); }
+// '' = undecided; else 'kept' | 'later' | 'declined', in the merge's own order.
+function lensDeepState(uid, rid, i) {
+  var m, o;
+  if (lensDeepTheme(uid, rid, i)) { return 'kept'; }
+  m = lensDeepMarkOf(lensDeepLens(uid, rid, i));
+  if (m) { return m.st; }
+  o = lensDeepOfferOf(uid, rid, i);
+  return (o && (o.state === 'later' || o.state === 'declined')) ? o.state : '';
+}
+function lensDeepWaiting(uid) {
+  var D = lensDeepCards(uid), n = 0, i;
+  for (i = 0; D && i < D.cards.length; i++) { if (!lensDeepState(uid, D.reading.id, D.cards[i].i)) { n++; } }
+  return n;
+}
+// The one maker of a deep offer: its fixed id, out of the pending deletes and into the pending sync. The caller saves.
+function lensDeepOffer(uid, c, bookIds, st, at, look) {
+  var d = lensOffersDoc(uid), id = 'loff_d_' + lensDeepId(c.reading, c.i);
+  var o = { id: id, userId: uid, name: c.name, bookIds: bookIds.slice(0), leftOuts: [], lead: c.x, clauses: {}, close: '', q: c.q, themes: [],
+            reading: c.x, round: 1, said: [], names: [c.name], look: look || lensMakeLook(c.name, lensSkyLooks(uid)), state: st, createdAt: Date.now(), decidedAt: at,
+            deep: { reading: c.reading, i: c.i, source: c.source, x: c.x, q: c.q, tie: c.tie, said: c.said, notes: c.notes, ideas: c.ideas } };
+  d.offers[id] = o;
+  clearPendingDelete('lensOffers', uid, [id]);
+  markPendingSync('lensOffers', uid, id);
+  markLensOffersDirty();
+  return o;
+}
+// The reader's own decision on a card: 'kept' | 'later' | 'declined'. Returns the kept lens, the offer, or null (nothing done).
+function lensDeepDecide(uid, rid, i, st, look) {
+  var D = lensDeepCards(uid), c = null, j, o, t;
+  if (!D || D.reading.id !== rid) { return null; }
+  for (j = 0; j < D.cards.length; j++) { if (D.cards[j].i === i) { c = D.cards[j]; } }
+  if (!c) { return null; }
+  t = lensDeepTheme(uid, rid, i);
+  if (t) { return (st === 'kept') ? t : null; }
+  o = lensDeepOfferOf(uid, rid, i) || lensDeepOffer(uid, c, c.books, 'open', 0, look);
+  if (st === 'kept') { return takeUpLensOffer(uid, o.id); }
+  if (st === 'later') { setLensOfferLater(uid, o.id); } else { lensOfferNotThis(uid, o.id); }
+  return o;
+}
+// Undo of Not this in the sky room: the card is undecided again (no mark, no offer).
+function lensDeepUndecide(uid, rid, i) {
+  var l = lensDeepLens(uid, rid, i), m = lensDeepMarkOf(l);
+  if (!m || m.st !== 'declined' || lensDeepTheme(uid, rid, i)) { return false; }
+  delete l.d;
+  markLensOffersDirty();
+  if (!removeLensOffer(uid, 'loff_d_' + lensDeepId(rid, i))) { saveState(); }
+  return true;
+}
+
+// ---- the merge (integrations.js applyLensOffersLoad and the themes load call these three) ----
+// Fold this device's marks into the cloud's copy of the same reading: rule b, then rule c. True when the copy changed.
+function lensMarksJoin(cloudR, localR) {
+  var A = (cloudR && Array.isArray(cloudR.lenses)) ? cloudR.lenses : [], B = (localR && Array.isArray(localR.lenses)) ? localR.lenses : [], i, a, b, ch = false;
+  for (i = 0; i < A.length && i < B.length; i++) {
+    if (!A[i] || !B[i] || A[i].name !== B[i].name) { continue; }
+    a = lensDeepMarkOf(A[i]); b = lensDeepMarkOf(B[i]);
+    if (b && (!a || lensDeepNewer(b, a))) { A[i].d = { st: b.st, at: b.at }; ch = true; }
+  }
+  return ch;
+}
+// A pending delete on a kept deep lens is this device's own Let it go. It stands, unless the lens in the cloud was kept
+// again after it (another device kept the same card): a kept lens is never removed by a merge (rule a).
+function lensDeepKeptSince(uid, t) {
+  var m = (t && t.deep) ? lensDeepMarkOf(lensDeepLens(uid, t.deep.reading, t.deep.i)) : null;
+  return !!(m && typeof t.keptAt === 'number' && t.keptAt >= m.at);
+}
+// Offers and marks brought to agree, in the rule's order. Runs once BOTH the offers and the themes have loaded, after
+// whichever comes second, and again after the books and the notebook, for the reader signed in now. It copies dates, never makes one; it writes only what differs.
+function lensDeepSettle(uid) {
+  var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null, d, ri, r, i, l, t, o, m, c, B, k, om, ch = false, id, full;
+  if (!uid || !cu || cu.uid !== uid || typeof lensOffersLoaded === 'undefined' || !lensOffersLoaded || typeof themesLoaded === 'undefined' || !themesLoaded) { return false; }
+  // The account's documents can arrive while the page's scripts are still loading (deep-read.js loads after integrations.js):
+  // then this waits for the last of them, and runs before the page is first drawn (found by the rig, 23 Dec 2026).
+  if (typeof deepReadSplit !== 'function') {
+    if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('DOMContentLoaded', function () { lensDeepSettle(uid); }); }
+    return false;
+  }
+  // What a card rests on is copied from the shelf and the notebook, so nothing is copied until both are in (their loads
+  // call this again). The newest reading goes first: a lens an older app kept, named alike in two readings, is the newest's.
+  full = (typeof booksLoaded === 'undefined' || booksLoaded) && (typeof notebookLoaded === 'undefined' || notebookLoaded);
+  d = lensOffersDoc(uid);
+  for (ri = d.readings.length - 1; ri >= 0; ri--) {
+    r = d.readings[ri];
+    if (!lensDeepShapeOk(r)) { continue; }
+    for (i = 0; i < r.lenses.length; i++) {
+      l = r.lenses[i];
+      if (l.shown !== true) { continue; }
+      id = 'loff_d_' + lensDeepId(r.id, i);
+      t = lensDeepTheme(uid, r.id, i); o = lensOfferById(uid, id); m = lensDeepMarkOf(l);
+      if (t) {                                                            // a. a kept lens beats everything
+        if (!t.deep) {
+          if (!full) { continue; }
+          c = lensDeepCard(uid, r, i);
+          t.deep = { reading: r.id, i: i, source: c.source, x: c.x, q: c.q, tie: c.tie, said: c.said, notes: c.notes, ideas: c.ideas };
+          markThemesDirty(); ch = true;
+        }
+        if (!m) { l.d = { st: 'kept', at: t.keptAt || r.ranAt }; markLensOffersDirty(); ch = true; }
+        if (o) { removeLensOffer(uid, id); ch = true; }
+        continue;
+      }
+      if (o) {
+        om = (o.state === 'later' || o.state === 'declined') ? { st: o.state, at: o.decidedAt } : null;
+        if (!om && !m) { removeLensOffer(uid, id); ch = true; continue; }
+        if (om && (!m || (om.st !== m.st && lensDeepNewer(om, m)))) {     // b, then c: the offer is the newer
+          l.d = om; markLensOffersDirty(); ch = true;
+        } else if (!om || om.st !== m.st) {                               // the mark is the newer
+          if (m.st === 'kept') { removeLensOffer(uid, id); }              // kept, then let go: nothing stands
+          else { o.state = m.st; o.decidedAt = m.at; markPendingSync('lensOffers', uid, id); markLensOffersDirty(); }
+          ch = true;
+        }
+      } else if (m && m.st === 'later' && full) {                                 // set aside, and its offer was lost: made again
+        c = lensDeepCard(uid, r, i); B = [];
+        for (k = 0; k < l.books.length; k++) { if (B.indexOf(r.books[l.books[k] - 1].id) === -1) { B.push(r.books[l.books[k] - 1].id); } }
+        lensDeepOffer(uid, c, B, 'later', m.at, null); ch = true;
+      }
+    }
+  }
+  if (ch) { saveState(); }
+  return ch;
 }
 
 // Prune: a declined offer whose books have ALL left the shelf is forgotten

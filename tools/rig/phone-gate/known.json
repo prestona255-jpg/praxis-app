@@ -91,6 +91,7 @@
     {"check":"layer","room":"Lenses","state":"Lens sheet","thing":"div.lx"},
     {"check":"layer","room":"Lenses","state":"Lens sheet","thing":"div.lx-scrim"},
     {"check":"layer","room":"Lenses","state":"Lens sheet","thing":"nav#tabbar"},
+    {"check":"layer","room":"Lenses","state":"Sky room","thing":"div.kit-card"},
     {"check":"layer","room":"Lenses","state":"empty","thing":"button#ij-back"},
     {"check":"layer","room":"Lenses","state":"empty","thing":"div#capScrim"},
     {"check":"layer","room":"Lenses","state":"empty","thing":"div#capSheet"},

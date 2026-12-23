@@ -18,7 +18,8 @@
 //   Rooms: Home, Shelf, a category, a book (a short title and the 120-character title), Search, Notebook, a note,
 //   Lenses, a lens, You, What Yumi sees, About, #deepread. Not #scan, #deleted or the rooms out of the beta.
 //   States: the full library; the empty account before its first run; Yumi's panel; Capture in each way (read from
-//   the sheet's own ways); Find a book; Manage; the Details card and the Remove pop-up; the lens sheet.
+//   the sheet's own ways); Find a book; Manage; the Details card and the Remove pop-up; the lens sheet;
+//   the sky room with a lens card at half and at full height (Y3).
 //   Widths: 390 x 844 and 320 x 568 for every check; sideways also at 360, 430, 760, 900, 1024 and 1360.
 //   Moods: every mood the app offers, read from the Mood row on You (data-act="mood-...") at each run, each switch
 //   proved by the page's own attribute (html[data-mood]); none is named here.
@@ -249,7 +250,15 @@ rigSuite(async function () {
     { state: 'Manage', room: 'Shelf', open: async (d) => tapSel(d, '.shelf.sh3 .shelf-manage-btn'), isOpen: 'return !!document.querySelector(".shelf.sh3 .shelf-manage.is-open");' },
     { state: 'Details', room: 'Book', open: async (d) => tapSel(d, '#bk4-drow'), isOpen: 'return !!document.querySelector(".kit-card.bk4d");' },
     { state: 'Remove', room: 'Book', open: async (d) => { const a = await tapSel(d, '#bk4-drow'); await settle(d); return a + ' / ' + await tapSel(d, '#bk4d-remove'); }, isOpen: 'return !!document.querySelector(".kit-ask");' },
-    { state: 'Lens sheet', room: 'Lenses', open: async (d) => tapSel(d, '.lx-lrow'), isOpen: 'return !!lxSheetOpen;' }
+    { state: 'Lens sheet', room: 'Lenses', open: async (d) => tapSel(d, '.lx-lrow'), isOpen: 'return !!lxSheetOpen;' },
+    // Y3 (23 Dec 2026): the sky room, with the first lens's card at half height, then the whole card with its fold open.
+    // Its made-up reading (tools/rig/fixtures/y3) is kept by the app's own keep for this state alone and taken out after
+    // it, before the Lenses page is measured again; nothing is decided, so no lens and no offer is made.
+    { state: 'Sky room', room: 'Lenses', open: async (d) => { await d.ev("(async function () { if (!window.__y3) { (0, eval)(await (await fetch('/__rig/fixtures/y3/y3-fixtures.js', { cache: 'no-store' })).text()); } __y3.keep(); renderRoute(); return 1; })()"); await settle(d); const a = await tapSel(d, '.dc-ready button'); await d.wait(200); return a; },
+      isOpen: 'return location.hash === "#lenses/sky" && !!document.querySelector(".kit-card.dc-half .dc-more");',
+      then: async (d) => { const a = await tapSel(d, '.kit-card .dc-more'); await settle(d); const b = await tapSel(d, '.kit-card .dc-foldb'); await settle(d); return a + ' / ' + b; },
+      isThen: 'return !!document.querySelector(".kit-card:not(.dc-half) .dc-foldb[aria-expanded=true]");',
+      after: 'location.hash = "#lenses"; var u = getCurrentUser().uid; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); renderRoute(); return 1;' }
   ];
   // Capture in each way: the ways are read from the sheet itself (its .capdoor-mode buttons), as the moods are
   const CAP_TAB = '.tabbar-tab[data-tab="capture"]';
@@ -268,7 +277,13 @@ rigSuite(async function () {
     const open = await ev(d, s.isOpen);
     if (!open) { NOT_OPENED.push(s.state + ' at ' + w + ' ' + mood + ': ' + how); }
     else { await measure(d, s.room, s.state, w, mood, true); }
+    if (open && s.then) {   // Y3: the same state opened further, measured again
+      const more = await s.then(d);
+      if (!(await ev(d, s.isThen))) { NOT_OPENED.push(s.state + ', opened further, at ' + w + ' ' + mood + ': ' + more); }
+      else { await measure(d, s.room, s.state, w, mood, true); }
+    }
     await closeAll(d);
+    if (s.after) { await ev(d, s.after); await settle(d); }
   }
   // a way is tapped on its label, as a finger lands on the drawn third of the circle (capture-circle's own way)
   async function visitCapture(d, way, w, mood) {

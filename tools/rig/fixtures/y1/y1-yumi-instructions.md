@@ -1,7 +1,7 @@
 # Yumi's deep read: the three instruction texts for build Y1
 
 Source: the design doc "Praxis: Yumi's deep reading (design)", revision 29, read 3 Dec 2026.
-Steps 1 and 2 are the doc's text unchanged. Step 3 carries four amendments from Preston's 3 Dec rulings, listed at the end.
+Steps 1 and 2 are the doc's text unchanged. Step 3 carries four amendments from Preston's 3 Dec rulings and a fifth of 23 Dec (Y3, the explanation x), listed at the end.
 Each text is everything between its BEGIN line and its END line, not counting those two lines or the line break that follows BEGIN and the one that precedes END. Land each text character for character.
 
 =====BEGIN STEP 1=====
@@ -86,7 +86,7 @@ Where a lens comes from:
 - You may offer at most two lenses that come from the books alone.
 - If fewer than eight honest lenses exist, offer fewer, or none. Do not split one idea into two lenses to reach a number. Never stretch a sentence of the reader's to fit a group. Ignore an answer that is empty or says nothing you can use.
 - If the reader shared something painful, do not name a lens after the pain. A lens names an idea the books hold.
-- A lens may rest on something the reader said about their own life: their work, their study, their family, who they are. Cite that sentence by id like any other. The name and the tie still name an idea the books hold. They never state or imply a fact about the reader: "Leadership as a learnable practice", never "A new manager finding their feet".
+- A lens may rest on something the reader said about their own life: their work, their study, their family, who they are. Cite that sentence by id like any other. The name, the tie, the question and x still name an idea the books hold. They never state or imply a fact about the reader: "Leadership as a learnable practice", never "A new manager finding their feet".
 
 For each lens return:
 - name: at most seven words.
@@ -97,6 +97,7 @@ For each lens return:
 - ideas: for up to four of those books, the number and the idea exactly as step 2 named it. Only "known" books.
 - thin: the numbers of any books in this lens that are marked "thin".
 - tie: one sentence, at most 160 characters, on what these books do with what the reader said. For a lens from the books alone, on what the books do together.
+- x: three to five sentences, at most 600 characters, in your own voice, on what these books do together and why they sit beside what the reader said. For a lens from the books alone, say that the reader did not speak about it. It explains the idea the books hold. It never states or implies a fact about the reader, and it follows every rule below.
 - q: one question the lens would hold for the reader, at most 110 characters, ending in a question mark. The question is about the idea the books hold. Across all your lenses, at most one question may be set in the reader's job or school. If a question uses a fact the reader told you about their life, the id of that sentence must be in said.
 
 What you may say about the reader:
@@ -106,14 +107,14 @@ What you may say about the reader:
 
 Never:
 - write a quotation from any book, or put quotation marks around an author's words;
-- put the reader's sentences or notes into tie or q. Cite ids instead. The lens name is the one place a few of their words may appear;
+- put the reader's sentences or notes into tie, q or x. Cite ids instead. The lens name is the one place a few of their words may appear;
 - propose a lens that repeats or lightly rewords one they keep, have set aside or have turned down, or a value they have declared;
 - name a book that is not on the shelf, or give a book to an author other than the one listed.
 
 Order: first the lenses that rest on the reader's own words, strongest first, up to four. Then one lens from the books alone, if you have one. Then any lenses that remain, strongest first. Warmth over cleverness.
 
 Return ONLY a JSON array, nothing around it:
-[{"name":"...","source":"said","said":["a2.1"],"notes":["n7"],"books":[1,4,9,12],"ideas":[{"i":4,"idea":"..."}],"thin":[],"tie":"...","q":"...?"}]
+[{"name":"...","source":"said","said":["a2.1"],"notes":["n7"],"books":[1,4,9,12],"ideas":[{"i":4,"idea":"..."}],"thin":[],"tie":"...","x":"...","q":"...?"}]
 Every number and id must come from what you were given.
 =====END STEP 3=====
 
@@ -122,3 +123,6 @@ Every number and id must come from what you were given.
 2. One bullet added after the bullet on pain: a lens may rest on what the reader said about their own life, but its name and tie never state a fact about the reader (ruled: rest on it, never name it).
 3. "In a name, use standard spelling." added to the bullet on building a name from the reader's words.
 4. The bullet on pointing to what they said now says the app prints their words exactly as written, mistakes included, and that Yumi never corrects them (ruled: exactly as typed).
+
+## Step 3 amendment, 23 Dec 2026 (Y3)
+5. One field added, x (her own explanation of a lens): its line after the tie line and its place in the JSON example. "The name and the tie still name an idea" became "The name, the tie, the question and x still name an idea", and "into tie or q" became "into tie, q or x". Nothing else changed.

@@ -18806,6 +18806,85 @@ html:not([data-mood="day"]) :is(.pf-field,.intro-journey) :is(input,textarea)::p
 /* Ruled 22 Dec: what the reader has typed in the Settings and delete-account fields is brighter than the hint above it. */
 html:not([data-mood="day"]) .pf-field :is(input,textarea){color:var(--ink)}
 
+/* === Y3 THE LENS CARDS AND THE SKY ROOM -- begin ===
+   Y3 (v3.361; docs/checkpoints/y3-lens-cards.md). NEW rules, tokens only. .dc-* is the deep lens's card and the sky room
+   (#lenses/sky). The card is the kit's own (see the KIT block): these classes ride on it and never name the kit's.
+   In the room the app's own layers are not drawn (the tab bar, Yumi's flower, Capture, the status strip, the top bar), so
+   the room is the page itself, in the flow, and the kit card is its one fixed layer. */
+body.dc-sky #tabbar,body.dc-sky #yumi-bloom,body.dc-sky #capScrim,body.dc-sky #capSheet,body.dc-sky #capToast,
+body.dc-sky #statusbar-scrim,body.dc-sky .app-nav,body.dc-sky .cap-create-door{display:none}
+html:has(body.dc-sky),html body.dc-sky{background:var(--sky-blue);overflow:hidden}
+body.dc-sky #app{padding:0}
+.dc-room{position:relative;margin:0;padding:0;max-width:none;height:100vh;height:100dvh;overflow:hidden}
+html .dc-room > .sky.lx-sky{box-sizing:border-box;height:100%;margin:0;border-radius:0;padding:env(safe-area-inset-top, 0px) 0 0;justify-content:flex-start}
+html .dc-room > .sky.lx-sky .field{height:calc(min(50dvh, 100dvh - 440px) - env(safe-area-inset-top, 0px) - 10px);min-height:60px;margin-top:0}
+html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .dc-room > .sky.lx-sky > .homecnt,html .dc-room > .sky.lx-sky > .door{display:none}
+
+/* the card's parts */
+.dc-name{display:flex;align-items:center;gap:12px}
+.dc-name .mark{display:block;flex:none;width:52px;height:52px}
+.dc-name .mark svg,.dc-q .seedbox svg{display:block;width:100%;height:100%}
+.dc-name h3{margin:0;min-width:0;font:600 20px/1.2 var(--font-display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.dc-name h3:focus{outline:none}
+.dc-q{display:flex;align-items:center;gap:12px}
+.dc-q .seedbox{display:block;flex:none;width:36px;height:36px;border-radius:50%;background:var(--sky);overflow:hidden}
+.dc-q p{margin:0;min-width:0}
+.dc-q em{font:italic 500 17px/1.4 var(--font-display);color:var(--ink)}
+.dc-q h3{margin:0;font:600 20px/1.2 var(--font-display);color:var(--ink)}
+.dc-x{margin:0;font:400 16px/1.5 var(--font-body);font-style:normal;color:var(--ink)}
+.dc-more{display:none}
+.dc-rest{display:flex;flex-direction:column;gap:14px}
+.dc-cnt{display:block;font:500 14px/1.3 var(--font-body);color:var(--ink-2)}
+.dc-covers{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill, minmax(72px, 1fr));gap:12px}
+.dc-covers li{min-width:0}
+.dc-cv{display:block;aspect-ratio:2 / 3;border-radius:6px;overflow:hidden;background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line)}
+.dc-cv img{display:block;width:100%;height:100%;object-fit:cover}
+.dc-cv b{display:block;padding:6px;font:600 12px/1.2 var(--font-display);color:var(--ink);overflow-wrap:anywhere}
+.dc-covers small{display:block;margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--ink-2);overflow-wrap:anywhere}
+.dc-foldb{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:0;padding:0;border:0;border-top:1px solid var(--line);background:none;font:600 15px/1.3 var(--font-body);color:var(--ink);text-align:left;cursor:pointer}
+.dc-chev{transition:transform .2s ease}
+.dc-foldb[aria-expanded="true"] .dc-chev{transform:rotate(90deg)}
+.dc-in{display:flex;flex-direction:column;gap:12px;padding:4px 0 8px}
+.dc-in[hidden]{display:none}
+.dc-in h4{margin:4px 0 0;font:600 14px/1.3 var(--font-body);color:var(--ink-2)}
+.dc-line p{margin:0;font:400 15px/1.45 var(--font-body);color:var(--ink);overflow-wrap:anywhere}
+.dc-line .dc-said{white-space:pre-wrap}
+.dc-line b{font:600 15px/1.45 var(--font-body);color:var(--ink)}
+.dc-line small{display:block;margin-top:2px;font:400 13px/1.35 var(--font-body);color:var(--ink-2)}
+.dc-foot{flex:none;margin:0 -20px;padding:10px 20px calc(10px + env(safe-area-inset-bottom, 0px));border-top:1px solid var(--line)}
+.dc-acts{display:flex;gap:8px}
+.dc-acts > button{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px}
+.dc-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font:500 13px/1.3 var(--font-body);color:var(--ink-2)}
+.dc-dots{display:inline-flex;gap:6px}
+.dc-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dc-dots i.is-on{background:var(--gold-ink)}
+.dc-foldb:focus-visible,.dc-more:focus-visible,.dc-undo button:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+.dc-undo{position:absolute;z-index:3;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 6px);display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;height:48px;padding:2px 6px 2px 16px;border-radius:var(--r-chip);background:var(--umber);color:var(--on-night);font:500 15px/1.3 var(--font-body)}
+.dc-undo button{appearance:none;-webkit-appearance:none;min-width:64px;min-height:44px;border:0;background:none;font:600 15px/1 var(--font-body);color:var(--on-night);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (max-width: 759px){
+  /* the room's card: the sky stays in sight above it (no dim), and room is left at the top for Undo */
+  .dc-card.dc-in-sky{--dc-top:calc(env(safe-area-inset-top, 0px) + 60px);top:var(--dc-top)}
+  .dc-card.dc-in-sky.dc-half{--dc-top:min(50dvh, calc(100dvh - 440px))}
+  .dc-card.dc-in-sky.dc-end{--dc-top:calc(100dvh - 210px - env(safe-area-inset-bottom, 0px))}
+  .dc-card.dc-in-sky::before{background:none;pointer-events:none}
+  .dc-card.dc-in-sky.dc-drag{transition:none}
+  .dc-card.dc-in-sky > .dc-undo{top:calc(env(safe-area-inset-top, 0px) + 6px - var(--dc-top))}
+  .dc-half .dc-rest{display:none}
+  .dc-half .dc-more{appearance:none;-webkit-appearance:none;display:block;min-height:44px;margin:-6px 0 4px;padding:0;border:0;background:none;font:600 15px/1 var(--font-body);color:var(--gold-ink);cursor:pointer}
+  .dc-half .dc-x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .dc-half .dc-name h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
+@media (max-width: 359px){
+  /* the smallest phones: the label on one line, so the explanation's two lines are in sight at half height */
+  .dc-card.dc-in-sky.dc-half h2{font-size:20px}
+  .dc-card.dc-in-sky.dc-half{--dc-top:min(50dvh, calc(100dvh - 460px))}
+}
+@media (min-width: 760px){
+  .dc-card.dc-in-sky > .dc-undo{position:relative;order:-1;flex:none;top:auto;left:auto;right:auto}   /* its own row above the title, never over Done */
+  .dc-foot{margin:0 -24px;padding:12px 24px 16px}
+}
+/* === Y3 THE LENS CARDS AND THE SKY ROOM -- end === */
+
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's
    "All books" side, so those are scoped under :is(.shelf.sh3,.r1-search). Only fb- classes. Tokens only.

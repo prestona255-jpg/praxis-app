@@ -577,6 +577,7 @@ function renderRoute() {
   // FX-E: restore the Yumi Bloom on every route change; renderScan re-adds the marker
   // if the incoming route is #scan (same synchronous frame, so no flicker).
   document.body.classList.remove('scan-active');
+  if (location.hash !== '#lenses/sky') { dcLeave(); }   // Y3: out of the sky room (its timers, its layers' hiding)
 
   var rest = location.hash.replace(/^#/, '');
   var parts = rest.split('/');
@@ -30294,6 +30295,7 @@ function lensRunGeneration(uid) {
   var g = lxGenFor(uid);
   if (!uid || g.status === 'loading') { return false; }
   if (!isYumiYesGranted(uid) || lensShelfCount(uid) < LENS_OFFER_FLOOR) { return false; }
+  if (lensDeepCards(uid)) { return false; }   // Y3 (ruled 23 Dec): a reader whose newest deep reading draws cards gets no quick read
   if (!(window.YumiBrain && window.YumiBrain.generateLensNames && window.YumiBrain.evalLensNames)) { return false; }
   // L4c flip (v3.326): every lens read is the two-step NAMES call (its survivors are
   // unread offers; each READING is fetched when its offer is on screen).
@@ -30307,6 +30309,7 @@ function lensRunGeneration(uid) {
                usage: (window.YumiBrain.lensLastUsage ? window.YumiBrain.lensLastUsage() : null) };
   }
   window.YumiBrain.generateLensNames(meta).then(function (raw) {
+    if (lensDeepCards(uid)) { g.status = 'idle'; lxTimed(true, null, 0); lxRefresh(); return; }   // Y3: deep cards arrived meanwhile
     var surv = window.YumiBrain.evalLensNames(raw, titles, meta.valueNames, { titleToId: meta.titleToId, against: lensAgainstList(uid) });
     var made = createLensOffers(uid, surv);
     markLensRead(uid);
@@ -30470,6 +30473,9 @@ function lxConsentCard() {
 function renderLensesPage() {
   var host = document.getElementById(APP_EL_ID);
   if (!host) { return; }
+  // Y3: #lenses/sky is the sky room. The hand-off stands HERE, so every caller of this page (a late load, a finished
+  // read, an old toast's Undo) redraws the room and never paints the page over it (red-team B5, X5).
+  if (location.hash === '#lenses/sky') { renderSkyRoom(); return; }
   host.innerHTML = '';
   var page = lxEl('section', 'lx lx-page');
   var col = lxEl('div', 'lx-pcol');
@@ -30497,7 +30503,7 @@ function renderLensesPage() {
   var yes = isYumiYesGranted(uid), n = lensShelfCount(uid), hers = yes && n >= LENS_OFFER_FLOOR;
   if (hers) { maybeAutoLensRead(uid, false); }   // the first read fires HERE (L4.4), never from the sky
   var open = lensOfferList(uid, 'open'), later = lensOfferList(uid, 'later'),
-      declined = lensOfferList(uid, 'declined'), kept = lensKeptThemes(uid), i, sect, card;
+      declined = lensOfferList(uid, 'declined'), kept = lensKeptThemes(uid), i, sect, card, deepOne = false;
   // L4 hotfix: the phone's timing instrument -- ONLY with ?lenstime=on in the URL.
   if (/[?&]lenstime=on\b/.test(location.search || '')) { body.appendChild(lxLensTimeLine(g)); }
 
@@ -30506,6 +30512,9 @@ function renderLensesPage() {
     if (!lxNotNow) { body.appendChild(lxConsentCard()); }
   } else if (n < LENS_OFFER_FLOOR) {
     body.appendChild(lxStateBand('Lenses come once your shelf holds five books. It holds ' + n + '.', 'NAME YOUR OWN ANY TIME'));
+  } else if (lensDeepCards(uid)) {   // Y3: the deep cards stand in for the quick offer and "Ask Yumi again" (hidden, not deleted)
+    body.appendChild(lensDeepWaiting(uid) ? dcReadyCard()
+      : lxStateBand('Nothing new from me. Every thread I found is taken up, waiting, or remembered as not this.'));
   } else if (g.status === 'loading') {
     body.appendChild(lxStateBand('Reading across your shelf…', 'USUALLY UNDER HALF A MINUTE · ' + n + ' BOOKS'));
   } else if (g.status === 'error') {
@@ -30536,11 +30545,11 @@ function renderLensesPage() {
     var lc = lxEl('div', 'lx-card');
     for (i = 0; i < later.length; i++) {
       (function (o) {
-        var r = lxBtn('lx-lrow', '', function () { lxLaterSheet(uid, o.id); });
+        var r = lxBtn('lx-lrow', '', function () { if (o.deep) { dcAsideCard(uid, o.id, r); } else { lxLaterSheet(uid, o.id); } });   // Y3: a deep lens opens its card
         r.appendChild(lxMark(o.look, o.name));
         var tx = lxEl('span', 'tx');
         tx.appendChild(lxEl('em', '', o.name));
-        tx.appendChild(lxEl('small', '', (o.lead ? o.lead + ' ' : '') + lxPlural(o.bookIds.length, 'book') + '.'));
+        tx.appendChild(lxEl('small', '', o.deep ? lxPlural(o.bookIds.length, 'book') + ' · ' + o.q : (o.lead ? o.lead + ' ' : '') + lxPlural(o.bookIds.length, 'book') + '.'));
         r.appendChild(tx);
         r.appendChild(lxEl('span', 'chev', '›'));
         r.setAttribute('aria-label', o.name + ', set aside for later. Opens it.');
@@ -30590,12 +30599,14 @@ function renderLensesPage() {
           row.appendChild(lxBtn('txtbtn', 'Let her forget this', function () {
             var snap = removeLensOffer(uid, o.id);
             renderLensesPage();
-            lxToast('Forgotten. She may offer ' + o.name + ' again.', function () { restoreLensOffer(uid, snap); renderLensesPage(); });
+            // Y3: a deep lens stays decided, so nothing is promised
+            lxToast(o.deep ? 'Forgotten.' : 'Forgotten. She may offer ' + o.name + ' again.', function () { restoreLensOffer(uid, snap); renderLensesPage(); });
           }));
           inn.appendChild(row);
         })(declined[i]);
+        if (declined[i].deep) { deepOne = true; }
       }
-      inn.appendChild(lxEl('small', 'lx-fine2', 'She won’t offer these again while their books are on your shelf. Forgetting lets her.'));
+      inn.appendChild(lxEl('small', 'lx-fine2', 'She won’t offer these again while their books are on your shelf.' + (deepOne ? '' : ' Forgetting lets her.')));   // Y3: forgetting never brings a deep lens back
       fold.appendChild(inn);
     }
     body.appendChild(fold);
@@ -30801,13 +30812,14 @@ function openLensSheet(themeId) {
     }
     sh.appendChild(rd);
     var bk = lxEl('div');
-    bk.appendChild(lxQl('The books in it · tap one' + (read ? ' for her clause' : '')));
+    bk.appendChild(lxQl('The books in it · tap one' + (read && !t.deep ? ' for her clause' : '')));
     bk.appendChild(lxCovers(olOrder(themeId, t), t.leftOuts, t.clauses, pick, function (bid) { pick = (pick === bid) ? null : bid; api.rerender(); }));
     if (pick && state.books[pick]) {
       var isOut = t.leftOuts.indexOf(pick) !== -1, canOut = isOut || t.bookIds.length > 2;
       var cc = lxEl('div', 'lx-clause');
       var cp = lxEl('p');
       if (t.clauses[pick]) { cp.textContent = t.clauses[pick]; }
+      else if (t.deep) { cp.appendChild(lxEl('span', 'lx-quietink', state.books[pick].title || '')); }   // Y3: Yumi gathered these; the line below would be false
       else { cp.appendChild(lxEl('span', 'lx-quietink', (state.books[pick].title || '') + ' — in this lens because you put it there.')); }
       cc.appendChild(cp);
       var crow = lxEl('div', 'row');
@@ -30831,6 +30843,7 @@ function openLensSheet(themeId) {
       bk.appendChild(cc);
     }
     sh.appendChild(bk);
+    if (t.deep) { sh.appendChild(dcRests(t.deep, t.bookIds, t.lead)); }   // Y3
     if (t.why) { sh.appendChild(lxQuestion('Why you keep returning to it', t.why)); }
     if (t.said.length) {
       var sd = lxSaid('What you said back · kept with the lens', t.said);
@@ -31238,7 +31251,7 @@ function renderOpenLens(themeId) {
     var sw1 = isOut ? 'left out, still on your shelf' : lxStatusWord(pb.status);
     sp.appendChild(lxEl('span', 'ol-s', (pb.author || '') + (pb.author && sw1 ? ' · ' : '') + sw1));
     if (full && t.clauses && t.clauses[pick] && !isOut) { sp.appendChild(lxEl('p', 'ol-c', t.clauses[pick])); }
-    else if (!isOut && !(t.clauses && t.clauses[pick])) { sp.appendChild(lxEl('p', 'ol-c ol-plainc', 'In this lens because you put it there.')); }
+    else if (!isOut && !t.deep && !(t.clauses && t.clauses[pick])) { sp.appendChild(lxEl('p', 'ol-c ol-plainc', 'In this lens because you put it there.')); }
     var sa = lxEl('div', 'ol-acts');
     sa.appendChild(lxBtn('ol-lnk', 'Open the book', function () { location.hash = '#book/' + pick; }));
     if (isOut) { sa.appendChild(lxBtn('ol-lnk', 'Put it back', function () { olPutBack(themeId, pick); rerender(); })); }
@@ -31250,8 +31263,10 @@ function renderOpenLens(themeId) {
   }
   if (full) {
     if (t.close) { bk.appendChild(lxEl('p', 'ol-passage', t.close)); }
-    bk.appendChild(lxEl('p', 'ol-foot', 'Yumi read these from their titles, authors and categories only — never from inside your books.'));
+    // Y3 (ruled): false of a deep reading, which also read the reader's answers, notes and the book descriptions
+    if (!t.deep) { bk.appendChild(lxEl('p', 'ol-foot', 'Yumi read these from their titles, authors and categories only — never from inside your books.')); }
   }
+  if (t.deep) { bk.appendChild(dcRests(t.deep, t.bookIds, t.lead)); }   // Y3
   right.appendChild(bk);
 
   var list = olNotesOf(notes, olSt.reg), cut = olSt.all ? list.length : Math.min(4, list.length), seeAll = null;
@@ -31687,11 +31702,12 @@ function lxNotesCount(uid) {
 function lxFillLines(rec, uid, n, surface) {
   var host = rec.host, honest = host.querySelector('.honest'), hint = host.querySelector('.hint'),
       cnt = host.querySelector('.homecnt'), door = host.querySelector('.door'), g = lxGenFor(uid),
-      bk = lensShelfCount(uid), yes = isYumiYesGranted(uid), h = '', row = '';
+      bk = lensShelfCount(uid), yes = isYumiYesGranted(uid), h = '', row = '', deep = !!lensDeepCards(uid);   // Y3
   honest.innerHTML = ''; hint.textContent = '';
   function q(label, go) { return '<button type="button" class="quiet" data-lx-go="' + go + '">' + label + '</button>'; }
   if (bk === 0) { h = 'The seed waits for your first book.'; }
   else if (bk < LENS_OFFER_FLOOR) { h = 'Lenses come once your shelf holds five books. It holds ' + bk + '.'; row = q('Name your own', 'own'); }
+  else if (n === 0 && deep) { h = 'No lens yet.'; row = q('Lenses ›', 'lenses') + q('Name your own', 'own'); }   // Y3: no quick read to ask for
   else if (n === 0 && yes && g.status === 'loading') { h = 'No lenses yet. Yumi is reading across your shelf.'; row = q('Lenses ›', 'lenses'); }
   else if (n === 0 && yes && g.status === 'done' && g.survived === 0) { h = 'No lenses yet. Yumi didn’t find clear ones this time.'; row = q('Name your own', 'own') + q('Ask Yumi again', 'ask'); }
   else if (n === 0) { h = 'No lens yet. Name your own, or ask Yumi to read across your shelf.'; row = q('Lenses ›', 'lenses'); }
@@ -31707,7 +31723,7 @@ function lxFillLines(rec, uid, n, surface) {
     cnt.innerHTML = '<span><b>' + bk + '</b> ' + (bk === 1 ? 'book' : 'books') + '</span><span><b>' + n + '</b> ' + (n === 1 ? 'lens' : 'lenses') +
       '</span><span><b>' + lxNotesCount(uid) + '</b> notes</span>';
     cnt.hidden = false;
-    var open = yes ? lensOfferList(uid, 'open').length : 0, later = yes ? lensOfferList(uid, 'later').length : 0, parts = [];
+    var open = deep ? lensDeepWaiting(uid) : (yes ? lensOfferList(uid, 'open').length : 0), later = yes ? lensOfferList(uid, 'later').length : 0, parts = [];   // Y3: the undecided deep cards, never the hidden quick offers
     if (open) { parts.push('<b>Yumi has an offer for you</b>'); }
     if (later) { parts.push(later + ' waiting in Later'); }
     door.hidden = !parts.length;
@@ -31900,7 +31916,8 @@ function lxSkySheet(rec) {
     }
     sh.appendChild(tog('praxis_sky_threads', 'Threads', 'A thread from each orb to your flower, and between lenses that share a book', t.threads));
     sh.appendChild(tog('praxis_sky_names', 'Names', 'Show each lens’s name; off, names come on touch', t.names));
-    var yes = isYumiYesGranted(uid), open = yes ? lensOfferList(uid, 'open').length : 0, later = yes ? lensOfferList(uid, 'later').length : 0,
+    // Y3: for a reader with deep cards a hidden quick offer is not announced
+    var yes = isYumiYesGranted(uid), open = (yes && !lensDeepCards(uid)) ? lensOfferList(uid, 'open').length : 0, later = yes ? lensOfferList(uid, 'later').length : 0,
         kept = lensKeptThemes(uid).length;
     var y = lxBtn('yrow', '', function () { api.close(true); location.hash = '#lenses'; });
     var ys = lxEl('span'), yt = lxEl('span', 'lx-ycol');
@@ -31918,6 +31935,318 @@ function lxSkySheet(rec) {
     }
   });
 }
+// =====================================================================
+// === Y3 THE LENS CARDS AND THE SKY ROOM -- begin ===  (v3.361; docs/checkpoints/y3-lens-cards.md)
+// A deep reading's lenses, one at a time (state.js lensDeepCards; lensDeepDecide writes): the Lenses page says "Your
+// lenses are ready.", the sky room (#lenses/sky, a page of its own) lets each arrive as an orb and then shows its card,
+// the kit's own (kitCard), at half height. ONLY Done sets the undecided rest aside; Escape, Back and a pull down leave
+// them undecided. The kit and hand.js are used as they stand.
+// =====================================================================
+var DC_ORB_MS = 1500, DC_UNDO_MS = 10000;
+var dcRoom = null;   // { uid, rid, el, rec, api, i, look, timer, why, undo: { i, name, el, timer }, ended }
+
+function dcStill() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function dcHere() { return location.hash === '#lenses/sky'; }
+function dcLabel(c) { return c.source === 'said' ? 'From what you said' : 'From your books alone'; }
+
+// "What this rests on", closed at first. deep: the lens's own copy (or a card); ids: its books now; lead: what "Her
+// reading" holds now -- when a talk has changed it, her first explanation is shown here, so it is never lost.
+function dcRests(deep, ids, lead) {
+  var w = lxEl('div', 'dc-rests'), inn = lxEl('div', 'dc-in'), i, j, e, on, t, b, p;
+  var btn = lxBtn('dc-foldb', '', function () {
+    inn.hidden = !inn.hidden;
+    btn.setAttribute('aria-expanded', inn.hidden ? 'false' : 'true');
+  });
+  btn.appendChild(lxEl('span', '', 'What this rests on'));
+  var ch = lxEl('span', 'dc-chev', '›'); ch.setAttribute('aria-hidden', 'true'); btn.appendChild(ch);
+  btn.setAttribute('aria-expanded', 'false');
+  inn.hidden = true;
+  function line(cls, text, small) {
+    var d = lxEl('div', 'dc-line');
+    p = lxEl('p', cls, text); p.setAttribute('dir', 'auto'); d.appendChild(p);
+    if (small) { d.appendChild(lxEl('small', '', small)); }
+    inn.appendChild(d);
+    return d;
+  }
+  var said = Array.isArray(deep.said) ? deep.said : [], notes = Array.isArray(deep.notes) ? deep.notes : [], ideas = Array.isArray(deep.ideas) ? deep.ideas : [], mine = [];
+  for (i = 0; i < notes.length; i++) {   // a note deleted since, or on none of this lens's books, is not shown
+    e = state.notebookEntries ? state.notebookEntries[notes[i]] : null; on = '';
+    for (j = 0; e && Array.isArray(e.bookIds) && j < e.bookIds.length; j++) { b = state.books[e.bookIds[j]]; if (!on && b && ids.indexOf(e.bookIds[j]) !== -1) { on = b.title || ''; } }
+    if (on) { mine.push([e.body || '', on]); }
+  }
+  if (said.length || mine.length) { inn.appendChild(lxEl('h4', '', 'In your words')); }
+  for (i = 0; i < said.length; i++) { if (said[i] && typeof said[i].text === 'string') { line('dc-said', said[i].text, 'You said this to Yumi'); } }
+  for (i = 0; i < mine.length; i++) { line('dc-said', mine[i][0], 'Your note on ' + mine[i][1]); }
+  if (ideas.length) { inn.appendChild(lxEl('h4', '', 'In the books')); }
+  for (i = 0; i < ideas.length && i < 4; i++) {
+    t = lxEl('div', 'dc-line');
+    if (ideas[i].author) { t.appendChild(lxEl('b', '', ideas[i].author)); }
+    t.appendChild(lxEl('p', '', ideas[i].idea));
+    t.appendChild(lxEl('small', '', ideas[i].title));
+    inn.appendChild(t);
+  }
+  if (deep.tie) { line('dc-tie', deep.tie, ''); }
+  if (typeof lead === 'string' && deep.x && lead !== deep.x) { inn.appendChild(lxEl('h4', '', 'What Yumi first wrote')); line('dc-xp', deep.x, ''); }
+  w.appendChild(btn);
+  w.appendChild(inn);
+  return w;
+}
+// The books' covers, each with its author under it, and the count.
+function dcCovers(ids) {
+  var w = lxEl('div', 'dc-books'), ul = lxEl('ul', 'dc-covers'), i, n = 0;
+  function one(b) {
+    var li = lxEl('li'), box = lxEl('span', 'dc-cv'), im;
+    function stand() { box.textContent = ''; box.appendChild(lxEl('b', '', b.title || '')); }
+    if (b.coverUrl) {
+      im = lxEl('img'); im.alt = b.title || ''; im.setAttribute('loading', 'lazy');
+      im.addEventListener('error', stand);
+      im.src = b.coverUrl; box.appendChild(im);
+    } else { stand(); }
+    li.appendChild(box);
+    if (b.author) { li.appendChild(lxEl('small', '', b.author)); }
+    ul.appendChild(li);
+  }
+  for (i = 0; i < ids.length; i++) { if (state.books && state.books[ids[i]]) { n++; one(state.books[ids[i]]); } }
+  w.appendChild(lxEl('span', 'dc-cnt', lxPlural(n, 'book')));
+  w.appendChild(ul);
+  return w;
+}
+// A card's body: the mark and the name, the flower beside her question, her explanation, the books, the fold.
+function dcFill(body, c, look) {
+  var a = lxEl('div', 'dc-name'), h = lxEl('h3', '', c.name), q = lxEl('div', 'dc-q'), x = lxEl('p', 'dc-x', c.x), rest = lxEl('div', 'dc-rest'), qp;
+  h.setAttribute('dir', 'auto'); h.setAttribute('tabindex', '-1');
+  a.appendChild(lxMark(look, c.name, true)); a.appendChild(h);
+  q.appendChild(lxSeed()); qp = lxEl('p'); qp.appendChild(lxEl('em', '', c.q)); q.appendChild(qp);
+  body.appendChild(a); body.appendChild(q); body.appendChild(x);
+  rest.appendChild(dcCovers(c.books));
+  rest.appendChild(dcRests(c.deep || c, c.books, c.x));
+  body.appendChild(rest);
+  return h;
+}
+function dcFocus(e) { try { e.focus({ preventScroll: true }); } catch (err) { e.focus(); } }
+// The foot, pinned under the scrolling body: at half height "Read more", the decisions, and in the room "Lens n of N"
+// with its dots.
+function dcFoot(acts, at, of, more) {
+  var f = lxEl('div', 'dc-foot'), r = lxEl('div', 'dc-acts'), i, pg, ds, d;
+  if (more) { f.appendChild(more); }
+  for (i = 0; i < acts.length; i++) { r.appendChild(lxBtn('kit-btn' + (i === 0 ? ' is-gold' : ''), acts[i][0], acts[i][1])); }
+  f.appendChild(r);
+  if (of) {
+    pg = lxEl('div', 'dc-pager'); ds = lxEl('span', 'dc-dots'); ds.setAttribute('aria-hidden', 'true');
+    for (i = 1; i <= of; i++) { d = lxEl('i', i === at ? 'is-on' : ''); ds.appendChild(d); }
+    pg.appendChild(ds); pg.appendChild(lxEl('span', '', 'Lens ' + at + ' of ' + of));
+    f.appendChild(pg);
+  }
+  return f;
+}
+// The Lenses page's one card from Yumi while deep cards wait.
+function dcReadyCard() {
+  var c = lxEl('div', 'lx-offer dc-ready'), t = lxEl('div', 'dc-q');
+  t.appendChild(lxSeed());
+  t.appendChild(lxEl('h3', '', 'Your lenses are ready.'));
+  c.appendChild(t);
+  c.appendChild(lxBtn('pill', 'See them', function () { location.hash = '#lenses/sky'; }));
+  return c;
+}
+// A deep lens set aside: the same card, whole, with Keep it and Not this. The kit's own pull and Done close it.
+function dcAsideCard(uid, id, from) {
+  var o = lensOfferById(uid, id), c, ids = [], i, api, h;
+  if (!o || !o.deep) { return null; }
+  for (i = 0; i < o.bookIds.length; i++) { if (state.books[o.bookIds[i]]) { ids.push(o.bookIds[i]); } }
+  c = { name: o.name, source: o.deep.source, x: o.lead, q: o.q, books: ids, deep: o.deep };
+  api = kitCard({ title: dcLabel(c), label: o.name + ', set aside', cls: 'dc-card dc-aside', from: from, fill: function (body) { h = dcFill(body, c, o.look); } });
+  api.el.appendChild(dcFoot([['Keep it', function () {
+    var t = takeUpLensOffer(uid, id);
+    api.close();
+    renderLensesPage();
+    if (t) { lxToast('Kept. ' + t.name + ' is yours now; her question stays pinned to it.'); }
+  }], ['Not this', function () {
+    var prev = lensOfferNotThis(uid, id);
+    api.close();
+    renderLensesPage();
+    lxToast('Not this — remembered. She won’t offer ' + o.name + ' again while these books are on your shelf.', function () { undoLensOfferNotThis(uid, prev); renderLensesPage(); });
+  }]]));
+  dcFocus(h);
+  return api;
+}
+
+// ---- the room ----
+function dcLeave() {
+  var R = dcRoom;
+  document.body.classList.remove('dc-sky');
+  if (!R) { return; }
+  dcRoom = null;
+  if (R.timer) { window.clearTimeout(R.timer); }
+  if (R.undo) { window.clearTimeout(R.undo.timer); }
+  if (R.api) { R.why = 'own'; R.api.close(true); }
+}
+// The same reader, the same reading, still in the room: asked before every write.
+function dcSame(R) { return !!R && dcRoom === R && dcHere() && lxUid() === R.uid; }
+function renderSkyRoom() {
+  var host = document.getElementById(APP_EL_ID), uid = lxUid(), D = uid ? lensDeepCards(uid) : null, R = dcRoom;
+  if (R && (!D || R.uid !== uid || R.rid !== D.reading.id)) { dcLeave(); R = null; }
+  if (!D || (!R && !lensDeepWaiting(uid))) { dcLeave(); location.replace('#lenses'); return; }
+  if (!R) {
+    R = dcRoom = { uid: uid, rid: D.reading.id, el: lxEl('section', 'lx dc-room'), rec: lxSkyHost('room'), api: null, i: -1, look: null, timer: null, why: '', undo: null, ended: false };
+    R.el.setAttribute('aria-label', 'Your lenses, one at a time');
+    R.rec.uid = uid;
+    R.rec.host.setAttribute('inert', '');   // the sky is only looked at here
+    R.el.appendChild(R.rec.host);
+  }
+  document.body.classList.add('dc-sky');
+  host.innerHTML = '';
+  host.appendChild(R.el);
+  window.scrollTo(0, 0);
+  if (R.ended) { dcSky(R, null); return; }
+  if (R.i !== -1 && !lensDeepState(uid, R.rid, R.i)) { dcSky(R, dcCardOf(D, R.i)); return; }   // a redraw under an open card or an arriving orb: both stay
+  if (R.timer) { window.clearTimeout(R.timer); R.timer = null; }
+  dcShut(R);
+  dcNext(R);
+}
+function dcCardOf(D, i) { var j; for (j = 0; D && j < D.cards.length; j++) { if (D.cards[j].i === i) { return D.cards[j]; } } return null; }
+// The sky: the lenses kept, those set aside, and the one arriving or being decided. The flower wears the kept ones.
+function dcSky(R, c) {
+  var L = lxLensItems(R.uid), later = lensOfferList(R.uid, 'later'), i;
+  for (i = 0; i < later.length; i++) { L.items.push({ name: later[i].name, look: later[i].look, books: later[i].bookIds.length, state: 'later' }); }
+  if (c) { L.items.push({ name: c.name, look: R.look, books: c.books.length, state: 'deciding' }); }
+  R.rec.S.set(L.items, L.shares, L.looks);
+  R.rec.S.toggles({ threads: false, names: true, auto: true, drift: false, stems: false });
+  lxSkyMounted(R.rec);
+}
+function dcNext(R) {
+  var D = lensDeepCards(R.uid), j;
+  for (j = 0; D && j < D.cards.length; j++) { if (!lensDeepState(R.uid, R.rid, D.cards[j].i)) { dcArrive(R, D.cards[j], false); return; } }
+  dcEnd(R);
+}
+// The lens arrives alone; a second and a half later its card rises. With reduced motion, or back from Undo, at once.
+function dcArrive(R, c, atOnce) {
+  R.i = c.i; R.ended = false;
+  R.look = lensMakeLook(c.name, lensSkyLooks(R.uid));
+  dcSky(R, c);
+  if (atOnce || dcStill()) { dcOpen(R); return; }
+  R.timer = window.setTimeout(function () { R.timer = null; if (dcSame(R)) { dcOpen(R); } }, DC_ORB_MS);
+}
+// Close the open card as the room's own step: it decides nothing and leaves the page where it is.
+function dcShut(R) { var a = R.api; if (a) { R.why = 'own'; a.close(true); } }
+function dcOpen(R) {
+  var D = lensDeepCards(R.uid), c = dcCardOf(D, R.i), n, api, h, more;
+  if (!c || !dcSame(R)) { return; }
+  dcShut(R);
+  for (n = 0; D.cards[n] !== c; n++) {}
+  more = lxBtn('dc-more', 'Read more', function () { dcFull(api, true); dcFocus(h); });
+  api = dcCard(R, { title: dcLabel(c), label: dcLabel(c) + '. ' + c.name, cls: 'dc-half', fill: function (body) { h = dcFill(body, c, R.look); } });
+  function act(st) { return function () { dcAct(R, api, c, st); }; }
+  api.el.appendChild(dcFoot([['Keep it', act('kept')], ['Later', act('later')], ['Not this', act('declined')]], n + 1, D.cards.length, more));
+  dcFocus(h);
+}
+// A kit card in the room. What closed it is told apart HERE (the kit has one close for all): the kit's Done button
+// (its first) is seen on the way down; the room's own steps say 'own'; what is left is Escape or a pull: leave, decide nothing.
+function dcCard(R, o) {
+  var api = kitCard({ title: o.title, label: o.label, cls: 'dc-card dc-in-sky ' + o.cls, fill: o.fill, onClose: function (a) {
+    var why = R.why;
+    R.why = '';
+    if (R.api === a) { R.api = null; }
+    if (R.undo && R.undo.el.parentNode === a.el) { R.el.appendChild(R.undo.el); }
+    if (why === 'own' || !dcSame(R)) { return; }
+    if (why === 'done') { dcDone(R); }
+    location.hash = '#lenses';
+  } });
+  var done = api.el.querySelector('button');
+  api.el.addEventListener('click', function (e) { if (done.contains(e.target)) { R.why = 'done'; } }, true);
+  api.el.addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); } }, true);   // a held key never presses the next card's button
+  R.api = api;
+  dcPull(api, o.cls === 'dc-half');
+  // Undo goes inside the card, so Tab reaches it, once the card has risen (it stays drawn at the top of the screen)
+  window.setTimeout(function () { if (R.undo && R.api === api) { api.el.appendChild(R.undo.el); } }, dcStill() ? 0 : KIT_GO_MS + 40);
+  return api;
+}
+function dcFull(api, on) {
+  api.el.classList.toggle('dc-half', !on);
+  if (!on) { api.body.scrollTop = 0; }
+}
+// The room's own pull, in place of the kit's (stopped on the way down): up from half opens the rest; down from full
+// goes back to half; down from half leaves. By the grabber, the title row, or the body when it is at its top.
+function dcPull(api, two) {
+  var el = api.el, on = false, y0 = 0, dy = 0, base = 0, body = api.body, ty = 0;
+  function top(e) { return el.children[0].contains(e.target) || (el.children[1].contains(e.target) && !(e.target.closest && e.target.closest('button'))); }
+  function start(y) { on = true; y0 = y; dy = 0; base = el.getBoundingClientRect().top; el.classList.add('dc-drag'); }
+  function move(y) { dy = y - y0; el.style.top = Math.max(two ? 54 : base, base + dy) + 'px'; }
+  function end() {
+    var half = !two || el.classList.contains('dc-half');
+    if (!on) { return; }
+    on = false;
+    el.classList.remove('dc-drag'); el.style.top = '';
+    if (dy < -50 && two) { dcFull(api, true); } else if (dy > 80 && !half) { dcFull(api, false); } else if (dy > KIT_PULL && half) { api.close(); }
+  }
+  el.addEventListener('pointerdown', function (e) {
+    if (kitWide() || e.button > 0 || !top(e)) { return; }
+    e.stopPropagation();
+    start(e.clientY);
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }, true);
+  el.addEventListener('pointermove', function (e) { if (on && e.pointerType !== 'none') { move(e.clientY); } });
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('touchstart', function (e) { if (body.contains(e.target)) { ty = e.touches[0].clientY; e.stopPropagation(); } }, { capture: true, passive: true });
+  el.addEventListener('touchmove', function (e) {
+    var d;
+    if (!body.contains(e.target)) { return; }
+    e.stopPropagation();
+    d = e.touches[0].clientY - ty;
+    if (!on && !kitWide() && ((d > 8 && body.scrollTop <= 0) || (d < -8 && two && el.classList.contains('dc-half')))) { start(ty); }
+    if (on) { if (e.cancelable) { e.preventDefault(); } move(e.touches[0].clientY); }
+  }, { capture: true, passive: false });
+  el.addEventListener('touchend', function (e) { if (body.contains(e.target)) { end(); } });
+  el.addEventListener('touchcancel', function (e) { if (body.contains(e.target)) { end(); } });
+}
+function dcAct(R, api, c, st) {
+  if (!dcSame(R)) { dcLeave(); renderRoute(); return; }
+  if (R.api !== api) { return; }   // a second tap on a card already on its way out
+  lensDeepDecide(R.uid, R.rid, c.i, st, R.look);
+  dcUndoOff(R);
+  dcShut(R);
+  if (st === 'declined' && lensDeepState(R.uid, R.rid, c.i) === 'declined') { dcUndoOn(R, c); }
+  dcNext(R);
+}
+function dcDone(R) {
+  var D = lensDeepCards(R.uid), i, c;
+  for (i = 0; D && D.reading.id === R.rid && i < D.cards.length; i++) {
+    c = D.cards[i];
+    if (!lensDeepState(R.uid, R.rid, c.i)) { lensDeepDecide(R.uid, R.rid, c.i, 'later', c.i === R.i ? R.look : null); }
+  }
+}
+function dcUndoOff(R) {
+  if (!R.undo) { return; }
+  window.clearTimeout(R.undo.timer);
+  if (R.undo.el.parentNode) { R.undo.el.parentNode.removeChild(R.undo.el); }
+  R.undo = null;
+}
+// Not this: ten seconds of Undo at the top of this room, and only here.
+function dcUndoOn(R, c) {
+  var el = lxEl('div', 'dc-undo');
+  el.setAttribute('role', 'status');
+  el.appendChild(lxEl('span', '', 'Not this — remembered.'));
+  el.appendChild(lxBtn('', 'Undo', function () {
+    var D = lensDeepCards(R.uid), back = dcCardOf(D, c.i);
+    if (!dcSame(R)) { return; }
+    dcUndoOff(R);
+    if (R.timer) { window.clearTimeout(R.timer); R.timer = null; }
+    if (back && lensDeepUndecide(R.uid, R.rid, c.i)) { dcShut(R); dcArrive(R, back, true); }
+  }));
+  R.undo = { i: c.i, el: el, timer: window.setTimeout(function () { dcUndoOff(R); }, DC_UNDO_MS) };
+  R.el.appendChild(el);
+}
+// After the last: how many of this reading's lenses are the reader's now.
+function dcEnd(R) {
+  var D = lensDeepCards(R.uid), n = 0, i, W = ['', 'One lens is yours.', 'Two lenses are yours.', 'Three lenses are yours.', 'Four lenses are yours.', 'Five lenses are yours.'];
+  for (i = 0; D && i < D.cards.length; i++) { if (lensDeepTheme(R.uid, R.rid, D.cards[i].i)) { n++; } }
+  R.i = -1; R.ended = true;
+  dcSky(R, null);
+  dcCard(R, { title: n ? W[n] : 'Nothing kept this time.', label: 'The end of these lenses', cls: 'dc-end', fill: function (body) {
+    body.appendChild(lxBtn('kit-btn is-gold', 'Go to your lenses', function () { dcShut(R); location.hash = '#lenses'; }));
+  } });
+}
+// === Y3 THE LENS CARDS AND THE SKY ROOM -- end ===
 window.views = {
   openYumiYesSheet:      openYumiYesSheet,   // L3.1: the one yes (yumi-ui opens it from every Yumi door)
   // L4.3: the Lenses page, the lens sheet, the L4 toast, the one generation path

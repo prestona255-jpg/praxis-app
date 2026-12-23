@@ -127,9 +127,9 @@
     const out = {}; for (const l of sec.split('\n')) { const m = /^(n\d+) \| (.*)$/.exec(l); if (m) { out[m[1]] = JSON.parse(m[2]); } }
     return out;
   };
-  FX.lens = function (over) {
+  FX.lens = function (over) {   // x: Y3, 23 Dec 2026
     return Object.assign({ name: 'A clean lens', source: 'said', said: ['a1.1'], notes: [], books: [1, 2], ideas: [{ i: 1, idea: 'idea-g1-1' }],
-      thin: [], tie: 'These books ask what freedom takes.', q: 'What does freedom ask of a reader?' }, over || {});
+      thin: [], tie: 'These books ask what freedom takes.', x: 'These books ask what freedom takes. Each one answers from a different room. Together they keep the question open.', q: 'What does freedom ask of a reader?' }, over || {});
   };
   // One fixture per drop rule, the clean ones, Freire's, and the HTML-bearing one.
   FX.step3All = function (user) {
