@@ -31,8 +31,29 @@ function get(o, k) { return (o && Object.prototype.hasOwnProperty.call(o, k) && 
 const sorted = (a) => a.slice().sort();
 function allTrue(keys) { const o = {}; keys.forEach((k) => { o[k] = true; }); return o; }
 
+// The signal (D1A-RIG-RACE, ruled A1 on 21 Dec 2026). A message is answered by the signal its page had when it SENT it.
+// The cloud reads the signal when it handles a message, so giving it back takes effect in order: offline.delete(dev)
+// posts this window a message and the device stays offline until that message is handled. Every message a page posted
+// while it had no signal (the page open, closed or replaced by a reopen) is therefore answered "offline" first: messages
+// posted to one window are handled first in, first out. A write sent WITH signal before a close still lands.
+// offline.add(dev) cancels a give-back still waiting. docs/checkpoints/d1a-flake.md has why: a retry queued with no
+// signal used to land after the close, which a real phone's request cannot do.
+class Signal extends Set {
+  constructor() { super(); this.lifts = {}; this.seq = 0; }
+  add(dev) { if (this.lifts) { delete this.lifts[dev]; } return super.add(dev); }
+  delete(dev) {
+    if (!super.has(dev)) { return false; }
+    this.seq = this.seq + 1; this.lifts[dev] = this.seq;
+    window.postMessage({ rig: 'signal-back', dev: dev, n: this.seq }, '*');
+    return true;
+  }
+  lift(dev, n) { if (this.lifts[dev] === n) { delete this.lifts[dev]; super.delete(dev); } }
+}
+// Messages from a page that is gone (closed, or replaced by a reopen), counted as they are answered; summary() prints them.
+const GONE = { offline: 0, signal: 0 };
+
 class Cloud {
-  constructor() { this.docs = {}; this.log = []; this.offline = new Set(); this.fail_reads = {}; this.slow = {}; }
+  constructor() { this.docs = {}; this.log = []; this.offline = new Signal(); this.fail_reads = {}; this.slow = {}; }
   handle(dev, op, path, body) {
     const col = path.split('/')[0];
     if (op === 'get') {
@@ -116,11 +137,15 @@ class Device {
 window.addEventListener('message', (ev) => {
   const m = ev.data;
   if (!m || typeof m !== 'object') { return; }
+  if (m.rig === 'signal-back' && ev.source === window) { rig.cloud.offline.lift(m.dev, m.n); return; }
   const port = +new URL(ev.origin).port;
   const dev = byPort[port];
   if (!dev) { return; }
   if (m.rig === 'call') {
     const text = rig.cloud.handle(dev.name, m.op, m.path, m.body);
+    if (!dev.frame || ev.source !== dev.frame.contentWindow) {
+      if (rig.cloud.offline.has(dev.name)) { GONE.offline = GONE.offline + 1; } else { GONE.signal = GONE.signal + 1; }
+    }
     try { ev.source.postMessage({ rig: 'reply', id: m.id, text: text }, '*'); } catch (e) {}
   } else if (m.rig === 'evr') {
     const w = evWaiting[m.id];
@@ -176,6 +201,7 @@ function loadSuite(name) {
 }
 function summary(tail) {
   const npass = results.filter((r) => r[1]).length, nfail = results.length - npass;
+  print('\nrig: messages from a gone page: ' + GONE.offline + ' answered offline, ' + GONE.signal + ' answered with the signal');
   print('\n' + LABEL + ': ' + npass + ' / ' + results.length + ' passed, ' + nfail + ' failed' + tail);
 }
 async function main() {
