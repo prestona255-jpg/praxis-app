@@ -50,7 +50,8 @@ A surface passes when it meets every applicable line.
 - **Type:** one typeface, DM Sans, for every role (LOOK-1a, 17 Dec 2026), with a real 700; no italics
   except Yumi's own words and the reader's own emphasis in their own writing. The size ladder, the one scale value and the corners: `docs/design-spec.md`
   "Lettering and shapes (LOOK-1a)".
-- **Moods:** Day and Evening (LOOK-1b); Evening inherits Day and overrides only its own short list. On a phone a
+- **Moods:** Day and Evening (LOOK-1b); Evening inherits Day and overrides only its own list: a dark brown page under its sky
+  (LOOK-1c). A surface on a fixed light ground joins the light rooms' Day list in theme.css. On a phone a
   room's title sits on solid sky, never on the fade; lettering on the sky is its white, 4.5 to 1 or better.
   `docs/design-spec.md` "Evening and the sky (LOOK-1b)".
 - **Bright card on a dark ground:** keep its own `:root` token (e.g. `--panel-yumi`)

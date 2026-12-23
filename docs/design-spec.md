@@ -113,11 +113,22 @@ These rules lead every colour, mood and sky line below them. Where a line names 
 that ends in blue, this section wins. The values live in `assets/theme.css` (§1 `:root`, §2 Evening) and the
 LOOK-1b block in `assets/components.css` (after the LOOK-1a block; the R2 block keeps the file's end).
 
+**Amended by LOOK-1c (ruled 21 and 22 Dec 2026):** under its sky, Evening's page is the dark brown the old Night had. E2
+and E7 below carry it; the sky and the foot (E3) are untouched, the band (E4) loses its lightest stop, and Day is untouched.
+
 - **E1 Day.** Day's colours do not change, except the foot (E3).
-- **E2 Evening replaces Night.** Evening is every Day value except its own list: `--page` #FAEEE8, `--page-2`
-  #FFFBF8, `--page-3` #F0DDD5, the sky's own colour (`--sky-blue`) #0A1730, the foot (E3) and the band's fade
-  (E4). It is built by inheritance: `:root` holds Day's values and `html:not([data-mood="day"])` overrides only that
-  list. There is no second set of colours. `.arcs` and `.arcfield` keep Day's page colours in both moods.
+- **E2 Evening replaces Night** (list as amended by LOOK-1c). Evening is every Day value except its own list: `--page`
+  #1F140C, `--page-2` #33241A, `--page-3` #46321F; the lettering `--ink` #FBF4E6, `--ink-2` #CDBBA5, `--ink-3` #BFAB94;
+  `--line` white at .14; `--gold-ink` #E3B88A; `--sky` (Yumi's panel and the dark fills, not the sky picture) #1C120A;
+  the light on things (`--hi`, `--card-hi`, the grain), the Bloom (`--bl-*`), `--shadow-float`, `--scrim`;
+  `color-scheme: dark`; and the sky's own: `--sky-blue` #0A1730, the foot (E3) and the band's fade (E4). It is built by
+  inheritance: `:root` holds Day's values and `html:not([data-mood="day"])` overrides only that list. Add no other set.
+  **Light rooms:** a room painted on a fixed light ground keeps Day's whole list in both moods, or its lettering turns
+  cream on cream: the Arcs list, an open arc, the sub-theory draft page and workshop (`.arcs.lum-amber-deep`,
+  `.arcfield`, `.stb-warm-dim`; each is in the Day list and in the §6 alias list, theme.css). A new light surface joins
+  both lists. **Evening-only rules** (components.css, after the LOOK-1b block): About's diagrams draw in `--ink` on
+  `--page-2`; placeholders in the Settings, Your data and first-run fields are `--ink-2`; typed text in the Settings and delete-account
+  fields (`.pf-field`) is `--ink`.
 - **E3 The foot of the sky on Home and You** (amended 20 Dec). Day: the sky is solid to its last 56px, then fades into
   the page colour, no brown, so Home's counts and hint and You's hint sit on solid sky. The sky's door row ("Yumi has an
   offer for you") has its own ground made from the sky's colour (`--sky-door`), in both moods.
@@ -127,7 +138,7 @@ LOOK-1b block in `assets/components.css` (after the LOOK-1a block; the R2 block 
   rooms it reaches, the sky is solid from the very top of the screen (the status strip included) to 12px below the
   room's title block (the title and what belongs to it on the sky: its count line, its back arrow, its round
   buttons), then fades to the page colour over 64px. Day: the Day sky colour fading evenly to nothing. Evening:
-  #0A1730 at 0, #2C2560 20%, #7A3F88 40%, #CF6B8E 62%, #F3A99E 82%, the page colour at 100%. The sky's height differs
+  #0A1730 at 0, #2C2560 20%, #7A3F88 40%, #CF6B8E 62%, the page colour at 100% (#F3A99E at 82% taken out by LOOK-1c, ruled 22 Dec: the rose runs into the brown). The sky's height differs
   by room. Streaks sit in the solid part only and thin out before its lower edge. A still gradient: no canvas, no
   sky engine, no layout change; it scrolls away with the page. It is drawn from the room's own lowest title element,
   so a notch never moves the title off it. Lettering may sit in the fade only with its own ground (a field, a chip, a
@@ -149,7 +160,9 @@ LOOK-1b block in `assets/components.css` (after the LOOK-1a block; the R2 block 
   reported.
 - **E7 The mood's name is Evening.** The switch stays manual and where it is; nothing reads the phone's colour
   setting or the time. The stored value stays `night`. A reader with no stored mood opens in Evening. The browser's
-  theme colour is the colour at the top of the screen: Day #1D5AA6, Evening #0A1730.
+  theme colour is the colour at the top of the screen: Day #1D5AA6, Evening #0A1730. index.html's color-scheme meta says
+  `dark`; its head script sets `light` for a Day reader before any stylesheet is read. The installed app's opening screen
+  (manifest `background_color`) is #1F140C.
 - **E8 Upright reading** (beside L3). On a lens page "Her reading" (`.ol-passage`, Yumi's long reading, which the
   reader can edit) stays upright. Italics mean Yumi's short lines (her line on Home, her whispers, her question on a
   lens) and the reader's own emphasis in their own writing.

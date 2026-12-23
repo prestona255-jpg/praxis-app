@@ -15,7 +15,10 @@
 //                         24 px in its host, --sky-fx carries the inset (lc2-fix1)
 //   e  YUMI            -- YumiSky's strokes are identical in OLD and NEW with no attribute set
 //   f  THE SHEETS      -- theme.css: --sky #2B1E12 once (:root, Day's, which Evening inherits) and #1C120A
-//                         never; --sky-blue #1D5AA6 once (Day) and #0A1730 once (Evening) and #0F2F5E never. LOOK-1b
+//                         never; --sky-blue #1D5AA6 once (Day) and #0A1730 once (Evening) and #0F2F5E never. LOOK-1c (22 Dec 2026)
+//                         changed this record on purpose: Evening's --sky is Night's #1C120A again (once), and the
+//                         rooms on a light ground (Arcs, an open arc, the sub-theory draft and workshop) hold Day's
+//                         whole list, so #2B1E12 and #1D5AA6 are there twice. LOOK-1b
 //                         (19 Dec 2026) changed this record on purpose: Night (#1C120A, #0F2F5E) is gone, the "auto"
 //                         copy of Day is gone, Evening inherits Day's --sky and sets its own --sky-blue. components.css, LC2 THE BLUE SKY block: every selector starts
 //                         html:not([data-sky="brown"]); no hex colour; one rule for the sky's quiet links in
@@ -249,10 +252,11 @@ WScript.Echo('\nf THE SHEETS');
   try { t = readFile(fso.BuildPath(root, 'assets\\theme.css')); } catch (e) { t = ''; }
   function rx(re) { var m = t.match(re); return m ? m.length : 0; }
   // LOOK-1b (19 Dec 2026): the record changed on purpose (Evening inherits Day; Night and the "auto" copy are gone)
-  check('theme.css --sky: #1C120A (Night, gone)', rx(/--sky:\s*#1C120A\s*;/g), 0);
-  check('theme.css --sky: #2B1E12 (:root, inherited by Evening)', rx(/--sky:\s*#2B1E12\s*;/g), 1);
+  // LOOK-1c (22 Dec 2026): Evening's --sky is Night's again; the light rooms hold Day's list (the second of each)
+  check('theme.css --sky: #1C120A (Evening)', rx(/--sky:\s*#1C120A\s*;/g), 1);
+  check('theme.css --sky: #2B1E12 (:root, and the light rooms\' Day list)', rx(/--sky:\s*#2B1E12\s*;/g), 2);
   check('theme.css --sky-blue: #0F2F5E (Night, gone)', rx(/--sky-blue:\s*#0F2F5E\s*;/g), 0);
-  check('theme.css --sky-blue: #1D5AA6 (Day, :root)', rx(/--sky-blue:\s*#1D5AA6\s*;/g), 1);
+  check('theme.css --sky-blue: #1D5AA6 (Day, :root, and the light rooms\' Day list)', rx(/--sky-blue:\s*#1D5AA6\s*;/g), 2);
   check('theme.css --sky-blue: #0A1730 (Evening)', rx(/--sky-blue:\s*#0A1730\s*;/g), 1);
   try { c = readFile(fso.BuildPath(root, 'assets\\components.css')); } catch (e) { c = ''; }
   check('components.css LC2 begin marker', count(c, 'LC2 THE BLUE SKY -- begin'), 1);

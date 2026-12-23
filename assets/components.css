@@ -18796,6 +18796,16 @@ html .pf-strip-wrap.overflow::after{background:linear-gradient(90deg,transparent
    edited in place). Round things stay round. */
 /* === LOOK-1b -- end === */
 
+/* LOOK-1c (22 Dec 2026): About's diagrams on Evening's dark page. Their lines, arrows and labels are drawn in --br-deep
+   and their shapes filled with --text-on-dark; on this page the first is as dark as the page (1.02). Inside a diagram's
+   card the two names take the mood's lettering and its card colour, so a label reads on the page and inside a shape. */
+html:not([data-mood="day"]) .about .model{--br-deep:var(--ink);--text-on-dark:var(--page-2)}
+/* Ruled 22 Dec: the placeholders in the Settings and Your data fields and in the first run. Two had no colour of their own
+   (the browser grey, 3.24 on the dark card), one took --lum-ink-4 (4.41). One step under the typed lettering. */
+html:not([data-mood="day"]) :is(.pf-field,.intro-journey) :is(input,textarea)::placeholder{color:var(--ink-2)}
+/* Ruled 22 Dec: what the reader has typed in the Settings and delete-account fields is brighter than the hint above it. */
+html:not([data-mood="day"]) .pf-field :is(input,textarea){color:var(--ink)}
+
 /* === R2 FIND A BOOK -- begin ===
    NEW rules. The panel (.fb) lives on the Shelf; its rows, cards and form (.fb-*) also draw on Search's
    "All books" side, so those are scoped under :is(.shelf.sh3,.r1-search). Only fb- classes. Tokens only.

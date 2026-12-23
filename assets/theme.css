@@ -171,7 +171,8 @@
 .yumi-panel,
 .yumi-bloom,
 .arcs.lum-amber-deep,
-.arcfield {
+.arcfield,
+.stb-warm-dim {
   --arc-question-glow: var(--gold-star);
   --bg: var(--page);
   --bg-2: var(--page-2);
@@ -427,27 +428,82 @@
   --wordmark: var(--ink);
 }
 
-/* §2 — EVENING (LOOK-1b, ruled 4 Dec 2026, E2; inheritance ruled 19 Dec). Evening is the mood with no data-mood
+/* §2 — EVENING (LOOK-1b, ruled 4 Dec 2026, E2; LOOK-1c, ruled 21 and 22 Dec 2026). Evening is the mood with no data-mood
    attribute (the stored value stays 'night'); it is also the first mood of a reader with no stored mood. It INHERITS
-   every Day value from :root above and overrides only this list: the three page colours, the sky's own colour, the
-   foot of the sky (E3) and the sky band's fade (E4). There is no second set of colours. Nothing here reads the
-   phone's colour setting: the old "auto" copy of the Day set (it read prefers-color-scheme for a value nothing ever
-   set) went with LOOK-1b. */
+   Day's values from :root above and overrides only this list. LOOK-1c: under the sky, Evening is the dark brown the old
+   Night mood had: the page, the surfaces, the lettering, the lines, the gold ink, Yumi's panel (--sky), the light on
+   things, the Bloom and the shadows are Night's values (7038b9c, v3.358). The sky keeps LOOK-1b's: its own colour, its
+   foot (E3) and the band's fade (E4), whose last stop is the page and whose rose runs straight into it (its lightest stop
+   taken out, ruled 22 Dec). Nothing here reads the phone's colour setting. */
 html:not([data-mood="day"]) {
-  --page:   #FAEEE8;
-  --page-2: #FFFBF8;
-  --page-3: #F0DDD5;
+  --page:   #1F140C;
+  --page-2: #33241A;
+  --page-3: #46321F;
+  --ink:    #FBF4E6;
+  --ink-2:  #CDBBA5;
+  --ink-3:  #BFAB94;
+  --line:   rgba(255,255,255,.14);
+  --gold-ink: #E3B88A;
+  --sky:      #1C120A;
+  --hi:       rgba(255,255,255,.07);
+  --card-hi:  inset 0 1px 0 rgba(255,255,255,.07);
+  --grain-op:    .22;
+  --grain-blend: screen;
+  --bl-core:   #FDFAF3;
+  --bl-gold:   #C79A3A;
+  --bl-light:  #DFB759;
+  --bl-wisdom: #F8E078;
+  --bl-theory: #F0A88A;
+  --bl-emp:    #F8C8AA;
+  --bl-edge:   rgba(255,241,210,0);
+  --shadow-float: 0 10px 30px rgba(0,0,0,.5);
+  --scrim:        rgba(15,9,4,.7);
+  color-scheme: dark;
   --sky-blue:   #0A1730;
   --sky-ground: linear-gradient(0deg, rgba(206,92,124,.92) 0, rgba(176,74,132,.62) 70px, rgba(120,60,132,.26) 140px, rgba(0,0,0,0) 205px);
-  --band-fade:  var(--page) 0, #F3A99E 11.52px, #CF6B8E 24.32px, #7A3F88 38.4px, #2C2560 51.2px, #0A1730 64px;
+  --band-fade:  var(--page) 0, #CF6B8E 24.32px, #7A3F88 38.4px, #2C2560 51.2px, #0A1730 64px;
 }
-/* L1.2 M9: the Arcs list and the arc interior keep the Day page colours in both moods (the rest is :root's, which
-   is Day's since LOOK-1b); the aliases re-declared for them in the list above resolve against these. */
+/* L1.2 M9, restored by LOOK-1c (22 Dec 2026): rooms on a fixed LIGHT ground keep Day's values in both moods, since
+   Evening's lettering is now light: the Arcs list and the arc interior (their list as at 7038b9c), and the sub-theory
+   draft page and workshop (.stb-warm-dim, components.css). In Day it changes nothing. The §6 aliases are re-declared for
+   them in the list above and resolve against these. */
 .arcs.lum-amber-deep,
-.arcfield {
+.arcfield,
+.stb-warm-dim {
   --page:   #FBF8F1;
   --page-2: #FFFFFF;
   --page-3: #EFE9DC;
+  --ink:    #2B1B10;
+  --ink-2:  #6A5646;
+  --ink-3:  #6A5646;
+  --line:   rgba(43,27,16,.14);
+  --gold:     #F2B72E;
+  --gold-ink: #7A4520;
+  --on-gold:  #2B1B10;
+  --sky:      #2B1E12;
+  --stem:     #3D6446;
+  --lamp:     radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
+  --sky-a:    var(--lamp-foot);
+  --sky-b:    var(--lamp);
+  --sky-blue:  #1D5AA6;
+  --sky-burst: rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
+  --on-sky-2:  #E3ECF8;
+  --on-sky-3:  #D6E3F5;
+  --spill:    linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
+  --hi:       rgba(255,255,255,.55);
+  --card-hi:  inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
+  --grain-op:    .08;
+  --grain-blend: multiply;
+  --bl-core:   #FFF8E6;
+  --bl-gold:   #B06F12;
+  --bl-light:  #E0A030;
+  --bl-wisdom: #F8DF86;
+  --bl-theory: #E8845E;
+  --bl-emp:    #F0B48C;
+  --bl-edge:   rgba(42,30,16,.56);
+  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
+  --scrim:        rgba(15,9,4,.6);
+  color-scheme: light;
 }
 
 /* The theory layer (behind the switch; re-pointed when arcs return) and the not-a-look tokens — untouched at L1. */

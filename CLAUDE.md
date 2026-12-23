@@ -473,8 +473,10 @@ token by NAME and read its value from `theme.css` (or the recon report's Stage-1
   Fraunces and DM Mono files stay, unused. The size ladder, `--type-scale` and the corners: `docs/design-spec.md`
   "Lettering and shapes (LOOK-1a)". (These stacks match the live `:root` in `theme.css`.)
 - **Moods (LOOK-1b, 19 Dec 2026): Day and Evening.** Evening replaced Night and is the first mood (stored as `night`).
-  `:root` holds Day's values; `html:not([data-mood="day"])` overrides only Evening's list (the page colours, the sky's
-  colour, the foot, the band's fade). Never add a second set of colours, never read `prefers-color-scheme`. On a phone
+  `:root` holds Day's values; `html:not([data-mood="day"])` overrides only Evening's list (since LOOK-1c, 22 Dec
+  2026: the dark brown page, its surfaces, lettering, lines and gold ink, Yumi's panel, the light and shadows; the sky's
+  colour, the foot, the band's fade). Never add another set of colours, never read `prefers-color-scheme`. A room on a
+  fixed light ground (Arcs, an open arc, the sub-theory draft and workshop) keeps Day's list in both moods. On a phone
   the sky band sits behind each room's title: solid to 12px under the title block, then a 64px fade; no lettering on the
   fade. `docs/design-spec.md` "Evening and the sky (LOOK-1b)".
 - **Surfaces:** `--surface` (card fill) · `--surface-2` (lighter card) · `--color-surface`

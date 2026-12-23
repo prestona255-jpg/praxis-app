@@ -4,18 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1730">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="dark">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Praxis">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- L1 (F1): the mood is read before first paint. LOOK-1b: Evening (it replaced Night; stored as 'night', and the
-     first mood) = no attribute; Day = html[data-mood="day"] and the Day theme-color, the sky's colour at the top. Same storage shape as ls()/sv() (JSON), which load later with state.js. -->
+     first mood) = no attribute; Day = html[data-mood="day"] and the Day theme-color, the sky's colour at the top. LOOK-1c: Evening's page is dark, so the color-scheme meta says dark and Day sets it to light here, before the body is read (the stylesheet says the same once it loads). Same storage shape as ls()/sv() (JSON), which load later with state.js. -->
 <script>
 (function () {
   try {
     if (JSON.parse(localStorage.getItem('praxis_mood')) === 'day') {
       document.documentElement.setAttribute('data-mood', 'day');
+      var cs = document.querySelector('meta[name="color-scheme"]');
+      if (cs) { cs.setAttribute('content', 'light'); }
       var tc = document.querySelector('meta[name="theme-color"]');
       if (tc) { tc.setAttribute('content', '#1D5AA6'); }
     }

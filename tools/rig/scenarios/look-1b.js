@@ -2,9 +2,11 @@
 // docs/checkpoints/look-1b-evening-sky.md). On the standard test library (tools/rig/fixtures/library/library.js), at one
 // phone width (390 x 844) and one computer width (1360 x 900), in Day and Evening (read from the app's Mood row), it checks:
 //   W  the Mood row shows "Evening" and "Day", no reader-facing "Night" for the mood in any room; theme-color per mood
-//   V  E2: Evening's own values (the page colours, the sky's colour); with exactly those put back to Day's, every
-//      element in every room computes the same colours, backgrounds and borders as in Day (Evening inherits Day: no
-//      second set); nothing reads prefers-color-scheme. Both passes are read once the room has finished drawing (no
+//   V  E2 as amended by LOOK-1c (22 Dec 2026): Evening's own values (Night's dark brown for the page, the surfaces, the
+//      lettering, the lines, the gold ink, Yumi's panel, the light, the Bloom and the shadows; the sky's colour); with
+//      exactly those put back to Day's, every element in every room computes the same colours, backgrounds and borders
+//      as in Day (Evening's one other colour rule there, About's diagrams, is put back with them: its two names inherit
+//      again); nothing reads prefers-color-scheme. Both passes are read once the room has finished drawing (no
 //      image loading, the same element count over two reads; every sky held at its first frame, as the machine's reduced
 //      motion would hold it) and matched element to element by key; an element in one
 //      pass and not the other fails and is named (the push of 20 Dec, run #48)
@@ -22,7 +24,8 @@
 //   F  E3 as amended 20 Dec: Day's foot fades over its last 56px, Evening's is the rose glow; Home's counts, hint and door
 //      row (an offer lent in memory; the row has its own sky-coloured ground, its box as on origin/main) and You's hint
 //      read 4.5 to 1 or better; F2 the counts and the hint clear the 56px fade at 320, 360, 390 and 430
-//   V  also index.html's color-scheme reads "light" (ruled 20 Dec)
+//   V  also index.html's color-scheme reads "dark" and its own head script turns it to "light" for a Day reader before
+//      any stylesheet or body is read: a field drawn from that head alone is light in Day, dark in Evening (LOOK-1c, ruled 22 Dec)
 //   T  W2 each Notebook tab 12px in both moods; round things still round
 //   R  E8: "Her reading" upright and Yumi's question italic on an open lens; the 85-character lens name and the
 //      120-character book title still 4.5 to 1
@@ -132,7 +135,7 @@ rigSuite(async function () {
     ' B.colorScheme = function () { var hits = [], ss = document.styleSheets, i; function walk(rs) { var j; for (j = 0; j < rs.length; j++) { var r = rs[j]; if (r.media && /prefers-color-scheme/.test(r.media.mediaText)) { hits.push(r.media.mediaText); } if (r.cssRules) { walk(r.cssRules); } } } for (i = 0; i < ss.length; i++) { try { walk(ss[i].cssRules); } catch (x) {} } return hits; };' +
     // the band's colour at height y for a band whose solid part ends at "solid" (Day: the sky fading evenly to the page
     // over 64px; Evening: its five stops, then the page); streaks left out (they only lighten the solid part)
-    ' B.bandAt = function (solid, y) { var sky = rgb(B.tok("--sky-blue")), page = rgb(B.tok("--page")), eve = document.documentElement.getAttribute("data-mood") !== "day", f = Math.max(0, Math.min(1, (y - solid) / 64)), EV = [[0, "#0A1730"], [0.2, "#2C2560"], [0.4, "#7A3F88"], [0.62, "#CF6B8E"], [0.82, "#F3A99E"], [1, null]], j; if (!eve) { return B.mix(sky, page, f); } for (j = 0; j < EV.length - 1; j++) { if (f <= EV[j + 1][0]) { var a = rgb(EV[j][1]), c = EV[j + 1][1] ? rgb(EV[j + 1][1]) : page; return B.mix(a, c, (f - EV[j][0]) / (EV[j + 1][0] - EV[j][0])); } } return page; };' +
+    ' B.bandAt = function (solid, y) { var sky = rgb(B.tok("--sky-blue")), page = rgb(B.tok("--page")), eve = document.documentElement.getAttribute("data-mood") !== "day", f = Math.max(0, Math.min(1, (y - solid) / 64)), EV = [[0, "#0A1730"], [0.2, "#2C2560"], [0.4, "#7A3F88"], [0.62, "#CF6B8E"], [1, null]], j; if (!eve) { return B.mix(sky, page, f); } for (j = 0; j < EV.length - 1; j++) { if (f <= EV[j + 1][0]) { var a = rgb(EV[j][1]), c = EV[j + 1][1] ? rgb(EV[j + 1][1]) : page; return B.mix(a, c, (f - EV[j][0]) / (EV[j + 1][0] - EV[j][0])); } } return page; };' +
     // the worst ratio of an element's own colour over the band, across its box (2px steps)
     ' B.worstOnBand = function (e, solid, fade) { var r = e.getBoundingClientRect(), fg = B.textColor(e), w = 99, y; for (y = Math.max(r.top, solid); y <= Math.min(r.bottom, fade); y += 2) { var bg = B.bandAt(solid, y); w = Math.min(w, B.ratioC(B.over(fg, bg), bg)); } return w; };' +
     ' return "in"; })()';
@@ -202,7 +205,12 @@ rigSuite(async function () {
     await settle(P);
     return { tap: t, attr: await ev(P, 'return document.documentElement.getAttribute("data-mood");'), tc: await ev(P, 'return document.querySelector("meta[name=theme-color]").getAttribute("content");'), stored: await ev(P, 'return ls("praxis_mood", null);') };
   }
-  check('V index.html says color-scheme "light" (two light moods, no dark mode; ruled 20 Dec)', await ev(P, 'var m = document.querySelector("meta[name=color-scheme]"); return m ? m.getAttribute("content") : null;'), 'light');
+  check('V index.html says color-scheme "dark" (Evening\'s page is dark; LOOK-1c, ruled 22 Dec)', (await (await fetch('/index.html', { cache: 'no-store' })).text()).match(/<meta name="color-scheme" content="([^"]*)"/)[1], 'dark');
+  // no dark flash for a Day reader: index.html's own bytes up to the end of its mood script (no stylesheet yet), past the rig's own script,, then one
+  // field, in a frame of the app's own origin with each stored mood. The stored mood is put back.
+  const flash = await P.ev('(async function () { var t = await (await fetch("/index.html", { cache: "no-store" })).text(), from = t.indexOf("<meta charset"), cut = t.indexOf("</" + "script>", t.indexOf("praxis_mood", from)) + 9, head = "<!DOCTYPE html><html><head>" + t.slice(from, cut), was = localStorage.getItem("praxis_mood"), out = { css: /<link[^>]*stylesheet|<style/.test(head.replace(/<!--[\\s\\S]*?-->/g, "")) }, k = ["day", "night"], i; for (i = 0; i < 2; i++) { localStorage.setItem("praxis_mood", JSON.stringify(k[i])); var f = document.createElement("iframe"); await new Promise(function (r) { f.onload = r; f.srcdoc = head + "</head><body><input></body></html>"; document.body.appendChild(f); }); var d = f.contentDocument, e = d.querySelector("input"), c = f.contentWindow.getComputedStyle(e), q = c.backgroundColor.match(/[0-9.]+/g).map(Number); out[k[i]] = [d.querySelector("meta[name=color-scheme]").getAttribute("content"), (q[0] + q[1] + q[2]) / 3 > 128 ? "light field" : "dark field"]; out[k[i] + "Raw"] = c.backgroundColor + " " + c.color; f.parentNode.removeChild(f); } if (was === null) { localStorage.removeItem("praxis_mood"); } else { localStorage.setItem("praxis_mood", was); } return out; })()');
+  print('  a bare field from index.html\'s head: Day ' + flash.dayRaw + '; Evening ' + flash.nightRaw);
+  check('V a Day reader gets no dark flash: before any stylesheet the head already says light, and a field is light; Evening\'s is dark', [flash.css, flash.day, flash.night], [false, ['light', 'light field'], ['dark', 'dark field']]);
   check('V nothing reads the phone\'s colour setting (no prefers-color-scheme rule)', await ev(P, 'return __lb.colorScheme();'), []);
 
   // ======================================================================== the moods
@@ -220,10 +228,26 @@ rigSuite(async function () {
       print('  Day foot as computed: ' + tv.foot);
       check('F Day: the foot fades into the page colour over its last 56px, no brown (E3 as amended 20 Dec)', /(#FBF8F1|251, 248, 241|var\(--page\)) 0/i.test(tv.foot) && /56px/.test(tv.foot) && !/110,\s*62,\s*28/.test(tv.foot), true);
     } else {
-      check('V Evening: --page #FAEEE8, --page-2 #FFFBF8, --page-3 #F0DDD5, the sky #0A1730 (E2)', [tv['--page'], tv['--page-2'], tv['--page-3'], tv['--sky-blue']], ['rgb(250, 238, 232)', 'rgb(255, 251, 248)', 'rgb(240, 221, 213)', 'rgb(10, 23, 48)']);
+      check('V Evening: --page #1F140C, --page-2 #33241A, --page-3 #46321F, the sky #0A1730 (E2, LOOK-1c)', [tv['--page'], tv['--page-2'], tv['--page-3'], tv['--sky-blue']], ['rgb(31, 20, 12)', 'rgb(51, 36, 26)', 'rgb(70, 50, 31)', 'rgb(10, 23, 48)']);
+      const REST = { '--ink': '#FBF4E6', '--ink-2': '#CDBBA5', '--ink-3': '#BFAB94', '--line': 'rgba(255,255,255,.14)', '--gold-ink': '#E3B88A', '--sky': '#1C120A', '--hi': 'rgba(255,255,255,.07)', '--card-hi': 'inset01px0rgba(255,255,255,.07)', '--grain-op': '.22', '--grain-blend': 'screen', '--bl-core': '#FDFAF3', '--bl-gold': '#C79A3A', '--bl-light': '#DFB759', '--bl-wisdom': '#F8E078', '--bl-theory': '#F0A88A', '--bl-emp': '#F8C8AA', '--bl-edge': 'rgba(255,241,210,0)', '--shadow-float': '010px30pxrgba(0,0,0,.5)', '--scrim': 'rgba(15,9,4,.7)' };
+      const rest = await ev(P, 'var k = ' + J(Object.keys(REST)) + ', o = {}, i; for (i = 0; i < k.length; i++) { o[k[i]] = __lb.root(k[i]).replace(/\\s+/g, ""); } o.scheme = getComputedStyle(document.documentElement).colorScheme; return o;');
+      check('V Evening: the rest of its list is Night\'s (LOOK-1c, ruled 22 Dec), color-scheme dark', rest, Object.assign({}, REST, { scheme: 'dark' }));
       check('F Evening: the foot is the rose glow (E3)', tv.foot.replace(/\s+/g, ''), 'linear-gradient(0deg,rgba(206,92,124,.92)0,rgba(176,74,132,.62)70px,rgba(120,60,132,.26)140px,rgba(0,0,0,0)205px)');
-      check('B Evening: the 64px fade #0A1730, #2C2560 20%, #7A3F88 40%, #CF6B8E 62%, #F3A99E 82%, the page 100%', tv.fade.replace(/\s+/g, ''), '#FAEEE80,#F3A99E11.52px,#CF6B8E24.32px,#7A3F8838.4px,#2C256051.2px,#0A173064px');
+      check('B Evening: the 64px fade #0A1730, #2C2560 20%, #7A3F88 40%, #CF6B8E 62%, the page 100% (LOOK-1c, ruled 22 Dec)', tv.fade.replace(/\s+/g, ''), '#1F140C0,#CF6B8E24.32px,#7A3F8838.4px,#2C256051.2px,#0A173064px');
     }
+    // LOOK-1c's three Evening-only rules (components.css), read on made-up elements and taken away again
+    const two = await ev(P, 'var h = document.createElement("div"); h.innerHTML = "<div class=\\"about\\"><div class=\\"model\\"></div></div><div class=\\"pf-field\\"><input placeholder=\\"x\\"><textarea></textarea></div><div class=\\"intro-journey\\"><div class=\\"ij-typein\\"><input placeholder=\\"x\\"><i style=\\"color:var(--lum-ink-4)\\"></i></div></div>"; document.body.appendChild(h); var m = getComputedStyle(h.querySelector(".model")), i = h.querySelectorAll("input"), r = [m.getPropertyValue("--br-deep").trim(), m.getPropertyValue("--text-on-dark").trim(), getComputedStyle(i[0], "::placeholder").color, getComputedStyle(i[1], "::placeholder").color, getComputedStyle(h.querySelector("i")).color, getComputedStyle(i[0]).color, getComputedStyle(h.querySelector("textarea")).color]; h.parentNode.removeChild(h); return r;');
+    print('  ' + NAME[m] + ': the diagrams\' ink and ground, the profile and first-run placeholders, that placeholder\'s own token, typed text in a profile field and in its text box: ' + two.join(' | '));
+    if (m === 'night') { check('V Evening: About\'s diagrams draw in --ink on --page-2; the profile and first-run placeholders are --ink-2 (LOOK-1c)', two.slice(0, 4), ['#FBF4E6', '#33241A', 'rgb(205, 187, 165)', 'rgb(205, 187, 165)']); check('V Evening: typed text in a profile field is --ink, brighter than its --ink-2 placeholder (LOOK-1c, ruled 22 Dec)', two.slice(5), ['rgb(251, 244, 230)', 'rgb(251, 244, 230)']); }
+    else { check('V Day: none of LOOK-1c\'s Evening-only rules reaches it', two, ['#2B1E12', '#FBF4E6', 'rgb(117, 117, 117)', two[4], two[4], 'rgb(106, 86, 70)', 'rgb(106, 86, 70)']); }
+    // LOOK-1c: the light rooms' list (theme.css) is a copy of Day's values: every name in it, read off the stylesheet's own
+    // rule, computes in each of the three rooms, in both moods, what :root computes in Day
+    const lr = await ev(P, 'var S = document.styleSheets, names = [], i, j, k, q, r, o = {}, c = { root: getComputedStyle(document.documentElement) }, T = { arcs: "arcs lum-amber-deep", arcfield: "arcfield", stb: "stb-warm-dim" }, h = {}; for (i = 0; i < S.length; i++) { if (!/theme\\.css/.test(S[i].href || "")) { continue; } r = S[i].cssRules; for (j = 0; j < r.length; j++) { if (r[j].style && r[j].style.getPropertyValue("--page") && /\\.stb-warm-dim/.test(r[j].selectorText) && !/:root/.test(r[j].selectorText)) { for (k = 0; k < r[j].style.length; k++) { q = r[j].style[k]; if (names.indexOf(q) < 0) { names.push(q); } } } } } for (k in T) { h[k] = document.createElement("div"); h[k].className = T[k]; document.body.appendChild(h[k]); c[k] = getComputedStyle(h[k]); } for (k in c) { o[k] = {}; for (i = 0; i < names.length; i++) { o[k][names[i]] = c[k].getPropertyValue(names[i]).replace(/\\s+/g, " ").trim(); } } for (k in h) { h[k].parentNode.removeChild(h[k]); } return { names: names, v: o };');
+    if (m === 'day') { DAYV.root = lr.v.root; }
+    const off = [];
+    for (const k of ['arcs', 'arcfield', 'stb']) { for (const n of lr.names) { if (!DAYV.root[n] || lr.v[k][n] !== DAYV.root[n]) { off.push(k + ' ' + n + ': ' + lr.v[k][n] + ', Day ' + DAYV.root[n]); } } }
+    print('  ' + NAME[m] + ': the light rooms\' list: ' + lr.names.length + ' names in 3 rooms, ' + lr.names.length * 3 + ' readings against :root in Day, ' + off.length + ' differ');
+    check('V ' + NAME[m] + ': every name in the light rooms\' list computes there what :root computes in Day (the Arcs list, an open arc, the sub-theory rooms)', [lr.names.length >= 34, off], [true, []]);
     for (const [w, h] of [[390, 844], [1360, 900]]) {
       await size(P, w, h);
       for (const [name, hash] of ROOMS) {
@@ -244,7 +268,7 @@ rigSuite(async function () {
     // in the other: +2 elements, and every element after it compared with its neighbour.)
     if (m === 'night') {
       await stage('V', 'Evening with its own list put back to Day\'s: every room computes Day');
-      const PUT = '--page:' + '#FBF8F1;--page-2:#FFFFFF;--page-3:#EFE9DC;--sky-blue:#1D5AA6;--sky-ground:linear-gradient(0deg, var(--page) 0, color-mix(in srgb, var(--page) 0%, transparent) 56px);--band-fade:color-mix(in srgb, var(--sky-blue) 0%, transparent) 0, var(--sky-blue) 64px';
+      const PUT = '--page:' + '#FBF8F1;--page-2:#FFFFFF;--page-3:#EFE9DC;--ink:#2B1B10;--ink-2:#6A5646;--ink-3:#6A5646;--line:rgba(43,27,16,.14);--gold-ink:#7A4520;--sky:#2B1E12;--hi:rgba(255,255,255,.55);--card-hi:inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);--grain-op:.08;--grain-blend:multiply;--bl-core:#FFF8E6;--bl-gold:#B06F12;--bl-light:#E0A030;--bl-wisdom:#F8DF86;--bl-theory:#E8845E;--bl-emp:#F0B48C;--bl-edge:rgba(42,30,16,.56);--shadow-float:0 10px 30px rgba(28,18,9,.18);--scrim:rgba(15,9,4,.6);color-scheme:light;--sky-blue:#1D5AA6;--sky-ground:linear-gradient(0deg, var(--page) 0, color-mix(in srgb, var(--page) 0%, transparent) 56px);--band-fade:color-mix(in srgb, var(--sky-blue) 0%, transparent) 0, var(--sky-blue) 64px';
       const WIDTHS = [[390, 844], [1360, 900]], DAYSNAP = {}, DRAWN = {};
       const machineStill = await ev(P, 'return !!(window.PraxisHand && PraxisHand.reduced);');
       const heldAtStart = await ev(P, 'return __lb.stillSkies(true);');
@@ -263,6 +287,8 @@ rigSuite(async function () {
       await size(P, 390, 844);
       const vn = await setMood('night');
       check('V the Evening-as-Day reads: Evening set from the Mood row', [vn.tap, vn.attr], ['ok', null]);
+      // LOOK-1c: About's diagrams have one Evening-only rule (components.css), and typed text in a profile field another; both put back with the list
+      await ev(P, 'var s = document.createElement("style"); s.id = "lb-about-back"; s.textContent = "html:not([data-mood=day]) .about .model{--br-deep:inherit;--text-on-dark:inherit} html:not([data-mood=day]) .pf-field :is(input,textarea){color:var(--ink-2)}"; document.head.appendChild(s); return 1;');
       for (const [w, h] of WIDTHS) {
         await size(P, w, h);
         for (const [name, hash] of ROOMS) {
@@ -284,6 +310,7 @@ rigSuite(async function () {
           print('  ' + name + ' ' + w + ': ' + ce.styled + ' elements draw differently in Evening than in Day (all through E2\'s list, above)' + (ce.only1 + ce.only2 ? '; ' + (ce.only1 + ce.only2) + ' elements in only one of the two reads, left out of this count' : ''));
         }
       }
+      await ev(P, 'var s = document.getElementById("lb-about-back"); s.parentNode.removeChild(s); return 1;');
       const stilled = await ev(P, 'return __lb.stillSkies(false);');
       print('  V: the machine ' + (machineStill ? 'reduces motion (the skies were still on their own)' : 'does not reduce motion') + '; skies held still for V\'s reads: ' + heldAtStart + ' at the start, ' + stilled + ' at the end (the rest born during it); each has its own tick back from here');
     }
@@ -330,7 +357,7 @@ rigSuite(async function () {
       // ruling 1: what would sit in the fade, and its ratio there, if this room took the band
       const O = await ev(P, 'var q = ' + J(outRoom) + ', blk = 0, i, k; for (i = 0; i < q.length; i++) { var l = document.querySelectorAll(q[i]); for (k = 0; k < l.length; k++) { if (__lb.shown(l[k])) { blk = Math.max(blk, l[k].getBoundingClientRect().bottom); } } }' +
         ' var solid = blk + 12, fade = blk + 76, sky = __lb.rgb(__lb.tok("--sky-blue")), page = __lb.rgb(__lb.tok("--page")), eve = document.documentElement.getAttribute("data-mood") !== "day";' +
-        ' var EV = [[0, "#0A1730"], [0.2, "#2C2560"], [0.4, "#7A3F88"], [0.62, "#CF6B8E"], [0.82, "#F3A99E"], [1, null]];' +
+        ' var EV = [[0, "#0A1730"], [0.2, "#2C2560"], [0.4, "#7A3F88"], [0.62, "#CF6B8E"], [1, null]];' +
         ' function at(y) { var f = (y - solid) / 64; f = Math.max(0, Math.min(1, f)); if (!eve) { return __lb.mix(sky, page, f); } for (var j = 0; j < EV.length - 1; j++) { if (f <= EV[j + 1][0]) { var a = __lb.rgb(EV[j][1]), c = EV[j + 1][1] ? __lb.rgb(EV[j + 1][1]) : page; return __lb.mix(a, c, (f - EV[j][0]) / (EV[j + 1][0] - EV[j][0])); } } return page; }' +
         ' var t = __lb.things(document.body), o = []; for (i = 0; i < t.length; i++) { var e = t[i], r = e.getBoundingClientRect(); if (r.bottom <= solid || r.top >= fade) { continue; } var mine = __lb.opaqueOwn(e, document.getElementById("app")); if (mine && !/^section|^html/.test(mine)) { continue; } var fg = __lb.textColor(e), wr = 99, ir = 99, y; for (y = Math.max(r.top, solid); y <= Math.min(r.bottom, fade); y += 2) { var bg = at(y); wr = Math.min(wr, __lb.ratioC(__lb.rgb("#FBF4E6"), bg)); ir = Math.min(ir, __lb.ratioC(__lb.over(fg, bg), bg)); } o.push(__pg.name(e) + " [" + Math.round(r.top) + "-" + Math.round(r.bottom) + "] in its ink " + ir + ", in white " + wr + " (" + (e.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 30) + ")"); }' +
         ' return { titleBottom: Math.round(blk), fade: [Math.round(solid), Math.round(fade)], inFade: o.slice(0, 8) };');
@@ -420,8 +447,8 @@ rigSuite(async function () {
   async function youRoom(tag) {
     const y = await ev(P, 'var hero = __lb.el(".pf-hero"), head = __lb.el(".pf-hero-head"), name = __lb.el(".pf-name"), sky = __lb.el(".pf-sky-host .sky"), c = __lb.el(".pf-counts");' +
       ' var top = document.elementsFromPoint(195, 1), first = null, i; for (i = 0; i < top.length; i++) { var s = getComputedStyle(top[i]), cc = __lb.rgb(s.backgroundColor); if ((cc && cc.a > 0.95) || s.backgroundImage !== "none") { first = { el: __pg.name(top[i]), bg: s.backgroundColor }; break; } }' +
-      ' var nr = name.getBoundingClientRect(), fg = __lb.textColor(name), skyc = __lb.rgb(__lb.tok("--sky-blue")), g = __lb.ground(c), cf = __lb.textColor(c);' +
-      ' var dark = []; [name, c].forEach(function (e) { var a = e; while (a && a !== document.body) { var bc = __lb.rgb(getComputedStyle(a).backgroundColor); if (bc && bc.a > 0.5 && __lb.lum(bc) < 0.2 && !(Math.abs(bc.r - skyc.r) < 2 && Math.abs(bc.g - skyc.g) < 2 && Math.abs(bc.b - skyc.b) < 2)) { dark.push(__pg.name(e) + " on " + __pg.name(a) + " " + getComputedStyle(a).backgroundColor); } a = a.parentElement; } });' +
+      ' var nr = name.getBoundingClientRect(), fg = __lb.textColor(name), skyc = __lb.rgb(__lb.tok("--sky-blue")), pagec = __lb.rgb(__lb.tok("--page")), g = __lb.ground(c), cf = __lb.textColor(c);' +
+      ' var dark = []; [name, c].forEach(function (e) { var a = e; while (a && a !== document.body) { var bc = __lb.rgb(getComputedStyle(a).backgroundColor); if (bc && bc.a > 0.5 && __lb.lum(bc) < 0.2 && !(Math.abs(bc.r - skyc.r) < 2 && Math.abs(bc.g - skyc.g) < 2 && Math.abs(bc.b - skyc.b) < 2) && !(/(^| )pf-root( |$)/.test(a.className) && bc.r === pagec.r && bc.g === pagec.g && bc.b === pagec.b)) { dark.push(__pg.name(e) + " on " + __pg.name(a) + " " + getComputedStyle(a).backgroundColor); } a = a.parentElement; } });' +
       ' return { topGround: first, headTop: Math.round(head.getBoundingClientRect().top), headBg: getComputedStyle(head).backgroundColor, heroBg: getComputedStyle(hero).backgroundColor, skyH: Math.round(sky.getBoundingClientRect().height), nameIn: nr.left >= 0 && nr.right <= document.documentElement.clientWidth && name.scrollWidth <= name.clientWidth + 1 && nr.top >= 0, nameRatio: __lb.ratioC(fg, skyc), counts: { ground: g.el, ratio: g.c ? __lb.ratioC(__lb.over(cf, g.c), g.c) : null }, dark: dark, nav: getComputedStyle(document.querySelector(".app-nav")).backgroundColor };');
     check('Y ' + tag + ': the sky reaches the top of the screen (the first ground at the top is the sky\'s colour)', y.topGround && y.topGround.bg, await ev(P, 'return __lb.tok("--sky-blue");'));
     check('Y ' + tag + ': the name row on the sky, the top bar see-through', [y.headTop <= 0, y.headBg, y.nav], [true, await ev(P, 'return __lb.tok("--sky-blue");'), 'rgba(0, 0, 0, 0)']);
