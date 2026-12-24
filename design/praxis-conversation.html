@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<!--
+  Praxis: the conversation (Y4a). THE SPEC for the door, the sheet and the room.
+  Trimmed 24 Dec 2026 from Preston's artifact "Praxis: deeper Yumi, typed version" of 4 Dec 2026
+  (65,921 bytes, sha256 62577023f4f1a86b342d90fdbc739cb6ae5fce3781708ac1ebd60b8037161f61). The rules in the style block
+  are the drawing's own; the lines marked "plan" are not. Left out: the sky and the lens cards (built in Y3), the
+  second round, re-reads, sketches, and the example reader.
+
+  WHAT THE PLAN CHANGES (docs/checkpoints/y4-conversation.md; the door's and the sheet's words approved 24 Dec 2026)
+  THE DOOR
+   1. "While you answer, I read your whole shelf. Then your lenses arrive..." is now "Then I read your whole shelf, and your
+      lenses arrive in the sky, one at a time.": in Y4a she reads after the third answer.
+   2. "About five minutes." is gone: no time is promised.
+   3. "One deep read a month. This one would be December's." and "You get one deep read a month." are gone: no monthly limit is built.
+   4. Under ten books: only "I read best with ten or more books.", inside the door.
+   5. "Skip the questions" runs today's quick read. There are no sketches and no sketch sheet.
+   6. New: "Your answers are ready" / "Start the reading", after a reload with three answers. New: "Yumi is reading your shelf"
+      and "Yumi's reading is paused" (the drawing had "I'm still reading.").
+  THE SHEET
+   7. The heading "What leaves your phone" and "Yumi sends three things to Claude" become "Before Yumi reads." and "Yumi runs on
+      Claude, an AI made by Anthropic. This is what goes there."
+   8. The three rows name everything that is sent, with the real counts; the line about lens names, values, and "can't be called back" is new.
+   9. "Nothing else is sent. You can stop this at any time under You, in What Yumi sees." is gone: it is not true yet.
+  THE ROOM
+  10. The first question says "Before we look at your shelf", the engine's own words ("Before I look" in the drawing).
+  11. The three sample say-backs ("What I hear is that you read to...", "...that you trust...", "What I hear is teaching...") are
+      gone: her sentences never state a fact about the reader. Yumi writes the line; when hers is late or breaks the rules the fixed
+      line shows: "Thank you. I'll keep that beside me while I read."
+  12. The dashes keep their look; their tap areas grow from 26 by 24 to 44 by 44.
+  13. The Example button is gone (it was for the prototype).
+  14. The room is as tall as the space above the keyboard, and keeps clear of the notch and the home bar. The drawing had neither.
+  15. The colours become tokens in assets/theme.css.
+  THE WAIT AND THE ENDINGS
+  16. "Your shelf, mapped. N books." / "Each group, read." / "Your lenses, taking shape." become the stage lines "Looking across your
+      shelf" / "Reading your books, group 3 of 8" / "Finding your lenses", said while each is happening.
+  17. "This can take a few minutes. You don't have to wait here." becomes "You can use the rest of Praxis. Keep the app open until I
+      finish.": closing the app loses the reading in Y4a.
+  18. New: a paused reading and its answers. The drawing had none.
+  19. "Nothing was lost, and this did not use your reading for the month." is gone from the hard card: neither half would be true.
+  20. New: an ending for a reading with no lens, and one for a reading that could not be saved.
+-->
+<html lang="en" data-mood="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Praxis: the conversation (Y4a)</title>
+<style>
+@font-face{font-family:"DM Sans";src:url(../assets/fonts/dm-sans-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"DM Sans";src:url(../assets/fonts/dm-sans-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"DM Sans";src:url(../assets/fonts/dm-sans-latin-700-normal.woff2) format("woff2");font-weight:700}
+:root{
+  --page:#FBF8F1; --card:#FFFFFF; --page3:#EFE9DC; --ink:#2B1B10; --ink2:#6A5646; --line:rgba(43,27,16,.16);
+  --gold:#F2B72E; --goldink:#7A4520; --ongold:#2B1B10; --sky:#1D5AA6; --scrim:rgba(43,27,16,.36); --lift:0 18px 50px rgba(43,27,16,.22);
+  --bl-core:#FDFAF3; --bl-gold:#C79A3A; --bl-light:#E3B648; --bl-wisdom:#F8E078; --bl-theory:#F0A88A; --bl-emp:#F8C8AA; --bl-edge:rgba(122,69,32,.38);
+  --f:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --spring:cubic-bezier(.32,.72,0,1);
+}
+:root[data-mood="evening"]{ --page:#FAEEE8; --card:#FFFBF8; --page3:#F0DDD5; --sky:#0A1730; }
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#E4DDCF;color:var(--ink);font:400 15px/1.45 var(--f);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+:root[data-mood="evening"] body{background:#E6D3CB}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--goldink);outline-offset:2px}
+svg{display:block}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.phone{position:relative;height:100vh;height:100dvh;max-width:430px;margin:0 auto;background:var(--page);overflow:hidden}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--page);animation:in .34s var(--spring)}
+.yf{display:inline-block;flex:none}
+.yf svg{width:100%;height:100%}
+.yf.breathe{animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.95) rotate(-4deg)}50%{transform:scale(1.05) rotate(4deg)}}
+.band{position:absolute;left:0;right:0;top:0;height:200px;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.08) 30%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 60%,rgba(255,255,255,.06) 72%,rgba(255,255,255,0) 86%),var(--sky);-webkit-mask-image:linear-gradient(180deg,#000 42%,transparent 100%);mask-image:linear-gradient(180deg,#000 42%,transparent 100%)}
+:root[data-mood="evening"] .band{height:205px;background:linear-gradient(180deg,#0A1730 0,#0A1730 28%,#2C2560 44%,#7A3F88 58%,#CF6B8E 72%,#F3A99E 86%,#FAEEE8 100%);-webkit-mask-image:none;mask-image:none}
+:root[data-mood="evening"] .talk .band{height:160px}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
+.rhead{position:relative;padding:6px 20px 0;color:#fff}
+.back{min-height:44px;font:600 15px/1 var(--f);color:#fff}
+.rhead h1{font:700 32px/1.06 var(--f);letter-spacing:-.022em}
+.rbody{position:relative;display:flex;flex-direction:column;gap:14px;padding:20px 20px 110px}
+.c{background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:16px}
+.c.door{display:flex;flex-direction:column;gap:12px;padding:18px}
+.dh{display:flex;gap:14px;align-items:center}
+h2{font:700 25px/1.12 var(--f);letter-spacing:-.02em;text-wrap:balance}
+.lab{display:block;font:600 11px/1.3 var(--f);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.t{font:400 16px/1.45 var(--f)}
+.s{font:400 13.5px/1.4 var(--f);color:var(--ink2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:8px 18px;border-radius:12px;font:600 16px/1.15 var(--f);text-align:center;transition:transform .15s}
+.btn:active,.chip:active,.lrow:active{transform:scale(.97)}
+.btn.gold{background:var(--gold);color:var(--ongold)}
+.btn.plain{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.btn[disabled]{opacity:.45}
+.lnk{min-height:44px;font:600 15px/1.2 var(--f);color:var(--goldink);white-space:nowrap}
+.split{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grp{background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:60px;padding:11px 14px 11px 16px}
+.row[disabled] b{color:var(--ink2)}
+.who{display:flex;gap:10px;align-items:flex-start}
+.who b{font:600 16px/1.35 var(--f)}
+textarea{display:block;width:100%;min-height:92px;max-height:180px;padding:12px 14px;border:0;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font:400 17px/1.45 var(--f);color:var(--ink);resize:none}
+textarea::placeholder{color:var(--ink2)}
+@keyframes turn{to{transform:rotate(360deg)}}
+.grab{flex:none;padding:8px 0 2px}
+.grab::before{content:"";display:block;width:38px;height:5px;margin:0 auto;border-radius:3px;background:var(--line)}
+.shead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px 4px 20px}
+.done{min-height:44px;min-width:44px;padding:0 10px;font:600 16px/1 var(--f);color:var(--goldink);text-align:right}
+.grab{cursor:grab;touch-action:none}
+.scrim{position:absolute;inset:0;z-index:5;background:var(--scrim);opacity:0;transition:opacity .35s}
+.scrim.on{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:92%;display:flex;flex-direction:column;background:var(--page);border-radius:18px 18px 0 0;box-shadow:var(--lift);transform:translateY(105%);transition:transform .48s var(--spring)}
+.sheet.on{transform:translateY(0)}
+.sheet.drag{transition:none}
+.sbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px 26px;display:flex;flex-direction:column;gap:14px}
+.vroom{background:linear-gradient(180deg,#123B73 0%,#1D5AA6 72%);color:#FBF4E6;--g:242,196,96;align-items:center}
+:root[data-mood="evening"] .vroom{background:linear-gradient(180deg,#060F22 0%,#0A1730 72%)}
+.vsun{position:absolute;left:0;right:0;bottom:-40px;height:380px;opacity:.4;pointer-events:none;background:radial-gradient(92% 46% at 50% 100%,rgba(240,150,110,.7) 0%,rgba(196,84,110,.5) 26%,rgba(120,62,134,.26) 56%,rgba(0,0,0,0) 80%)}
+:root[data-mood="evening"] .vsun{opacity:.6}
+.vglow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 30% at 50% 34%,rgba(var(--g),.1) 0%,rgba(var(--g),0) 75%)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vdash{position:relative;flex:none;display:flex;gap:8px;justify-content:center;padding-top:34px}
+.vdash button{width:26px;height:24px;display:grid;place-items:center}
+.vdash button::before{content:"";width:26px;height:3px;border-radius:2px;background:rgba(251,244,230,.2);transition:background .5s}
+.vdash button.on::before{background:rgba(251,244,230,.9)}
+.vlight{position:relative;flex:none;width:min(280px,32vh);height:min(280px,32vh);margin-top:10px}
+.vlight i{position:absolute;display:block;border-radius:50%}
+.vr{inset:3%;border:1px solid rgba(var(--g),.6);transition:border-color .6s}
+.vr:nth-child(1){transform:scale(.3);opacity:.7}.vr:nth-child(2){transform:scale(.52);opacity:.5;animation-delay:-1.75s!important}.vr:nth-child(3){transform:scale(.76);opacity:.32;animation-delay:-3.5s!important}.vr:nth-child(4){transform:scale(1);opacity:.16;animation-delay:-5.25s!important}
+.vh{inset:31%;background:radial-gradient(circle,rgba(var(--g),.3) 0%,rgba(var(--g),0) 70%)}
+@keyframes vrRip{0%{transform:scale(.1);opacity:0}14%{opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes vrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.vf{position:absolute;left:calc(50% - 38px);top:calc(50% - 38px);width:76px;height:76px;filter:drop-shadow(0 0 16px rgba(var(--g),.75));transition:filter .6s}
+.vf svg{width:100%;height:100%}
+@keyframes vfBreathe{0%,100%{transform:scale(.96) rotate(-4deg)}50%{transform:scale(1.06) rotate(4deg)}}
+.m-quiet .vf{animation:vfBreathe 5s ease-in-out infinite}
+.m-hear .vf{animation:vfBreathe 1.6s ease-in-out infinite}
+.m-think .vf{animation:turn 14s linear infinite}
+.m-quiet .vr{animation:vrRip 7s linear infinite}
+.m-hear .vr{animation:vrRip 2.4s linear infinite}
+.m-think .vr{animation:vrRip 5s linear infinite reverse}
+.vcap{position:relative;flex:1;min-height:0;overflow-y:auto;display:grid;align-content:safe center;margin:0 30px;padding:6px 0;text-align:center;font:600 21px/1.36 var(--f);letter-spacing:-.01em;color:#FBF4E6;text-wrap:balance;animation:vrIn .45s ease both}
+.vcap.me{font:400 17px/1.5 var(--f);color:#E3ECF8}
+.vcomp{position:relative;flex:none;align-self:stretch;display:flex;flex-direction:column;gap:10px;padding:8px 16px 22px}
+.vcomp textarea{min-height:68px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);color:#fff}
+.vcomp textarea::placeholder{color:rgba(255,255,255,.62)}
+.vcomp textarea:focus-visible,.vroom button:focus-visible{outline:2px solid #F2C460;outline-offset:2px}
+.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vrow .btn{margin-left:auto;min-height:48px;min-width:84px}
+.vx{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.vchip{min-height:48px;padding:0 16px;border-radius:999px;font:600 14px/1 var(--f);color:#fff;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.btn.glass{color:#fff;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.vhint{font:400 13px/1.4 var(--f);color:rgba(255,255,255,.72);text-align:center}
+@media (max-width:360px){.vchip{padding:0 11px;min-height:44px}.vx{width:44px;height:44px}.vrow{gap:6px}.vrow .btn{min-width:62px;min-height:44px;padding:8px 12px}.vcap{font-size:18px;margin:0 20px}}
+.vroom{--bl-edge:rgba(255,241,210,0)}
+@media (max-height:620px){.vf{left:calc(50% - 28px);top:calc(50% - 28px);width:56px;height:56px}.vlight{width:min(200px,24vh);height:min(200px,24vh)}.vdash{padding-top:20px}.vcomp textarea{min-height:52px}}
+@media (max-width:360px){.chip{padding:0 9px;font-size:13px}.chips{gap:6px}.chips .btn{min-width:62px;padding:8px 10px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.row + .row{border-top:1px solid var(--line)}
+.row b{display:block;font:600 16px/1.25 var(--f)}
+.row small{display:block;font:400 13.5px/1.35 var(--f);color:var(--ink2)}
+/* plan: 12 */
+.vdash{gap:0;padding-top:calc(24px + env(safe-area-inset-top))}
+.vdash button{width:44px;height:44px}
+/* plan: 14 */
+.vcomp{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.vask{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.pick{position:fixed;left:8px;bottom:8px;z-index:20;font:500 13px/1 var(--f);min-height:32px;max-width:200px}
+</style>
+</head>
+<body>
+<div class="phone" id="phone"><div id="view"></div><div id="layers"></div></div>
+<select class="pick" id="pick" aria-label="Screen"></select>
+<script src="../js/hand.js"></script>
+<script>
+(function(){
+  var H=window.PraxisHand, doc=document, root=doc.documentElement, view=doc.getElementById('view'), layers=doc.getElementById('layers'), pick=doc.getElementById('pick');
+  function el(t,c,x){var e=doc.createElement(t);if(c){e.className=c;}if(x!==undefined){e.textContent=x;}if(t==='button'){e.type='button';}return e;}
+  function add(p){for(var i=1;i<arguments.length;i++){if(arguments[i]){p.appendChild(arguments[i]);}}return p;}
+  function flower(sz){var s=el('span','yf');s.style.width=sz+'px';s.style.height=sz+'px';s.innerHTML=H.bloomSvg();s.setAttribute('aria-hidden','true');return s;}
+  function btn(cls,text){return el('button','btn '+cls,text);}
+  var QS=['Before we look at your shelf: what are you hoping to find when you open a book?','What is one thing you believe that the people around you find hard to accept?','Tell me about yourself. What you care about, what you do, anything you want me to know.'];
+  var ANS='Words for things i already know but cant say yet.';
+  function door(h,p,b,skip,few){
+    var s=el('section','scene room'),sc=el('div','scroll'),hd=el('div','rhead'),body=el('div','rbody'),c=el('div','c door'),w=el('div','dh');
+    add(hd,el('button','back','‹ Home'),el('h1','','Lenses'));add(w,flower(52),el('h2','',h));add(c,w,p?el('p','t',p):null,few?el('p','s','I read best with ten or more books.'):null,b?btn('gold',b):null,skip?el('button','lnk','Skip the questions'):null);
+    add(body,c);add(sc,el('div','band'),hd,body);add(s,sc);view.innerHTML='';layers.innerHTML='';view.appendChild(s);
+  }
+  function first(few){door('Talk with Yumi','Three questions about you. Then I read your whole shelf, and your lenses arrive in the sky, one at a time.','Begin',true,few);}
+  function sheet(books,notes){
+    var sc=el('div','scrim on'),sh=el('div','sheet on'),head=el('div','shead'),b=el('div','sbody'),g=el('div','grp');
+    first(false);add(head,el('b','lab','Before Yumi reads.'),el('button','done','Done'));
+    add(b,el('p','t','Yumi runs on Claude, an AI made by Anthropic. This is what goes there.'));
+    [['Your books','All '+books+': title, author, category, description, reading status, the date you added each, which moved you, and how many notes each has.'],
+     ['Your notes',notes?'The '+notes+' on your books that aren’t marked private, in full. Not your Journal, not your Inbox.':'None.'],
+     ['What you say to Yumi','Each answer when you send it, and all three with your shelf.']].forEach(function(r){g.appendChild(add(el('div','row'),add(el('span'),el('b','',r[0]),el('small','',r[1]))));});
+    add(b,g,el('p','s','Also the names of your lenses, the ones you set aside or turned down too, and the values you chose. Once sent, it can’t be called back. Your answers are saved with the reading on your account.'),btn('gold','Yes, read my shelf'),btn('plain','Not now'));
+    add(sh,el('div','grab'),head,b);add(layers,sc,sh);
+  }
+  function room(on,tone,m,cap,mine,foot){
+    var s=el('section','scene talk vroom'),d=el('div','vdash'),l=el('div','vlight '+m),c=el('p','vcap'+(mine?' me':''),cap),f=el('div','vcomp'),i,b;
+    s.innerHTML='<div class="vsun"></div><div class="vglow"></div><h1 class="sr">Talking with Yumi</h1>';
+    s.style.setProperty('--g',{spk:'242,196,96',lis:'251,244,230',thk:'205,184,240'}[tone]);
+    for(i=0;i<3;i++){b=el('button',i<on?'on':'');b.setAttribute('aria-label','Question '+(i+1));d.appendChild(b);}
+    l.innerHTML='<i class="vr"></i><i class="vr"></i><i class="vr"></i><i class="vr"></i><i class="vh"></i><span class="vf">'+H.bloomSvg()+'</span>';
+    if(foot){foot(f);}add(s,d,l,c,foot?f:null);view.innerHTML='';layers.innerHTML='';view.appendChild(s);
+  }
+  function x(){var b=el('button','vx');b.setAttribute('aria-label','End the conversation');b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';return b;}
+  function field(q,text,send){return function(f){var t=el('textarea'),r=el('div','vrow'),g=btn('gold',send||'Send');t.rows=2;t.placeholder='Type your answer';t.value=text||'';t.setAttribute('aria-label','Your answer');g.disabled=!text;
+    add(r,x(),el('button','vchip','Skip'),g);add(f,t,r,el('p','vhint',q===2?'Your words appear in your lenses exactly as you typed them.':'Type, or dictate with your keyboard’s microphone.'));};}
+  function two(a,b,hint){return function(f){var r=el('div','vrow');add(r,b?el('button','vchip',b):null,btn('gold',a));add(f,r,hint?el('p','vhint',hint):null);};}
+  var S={
+    'Door':function(){first(false);},'Door, under ten books':function(){first(true);},
+    'Door, part way':function(){door('Pick up where you left off','1 of 3 answered. Your answers so far are kept on this phone.','Continue');},
+    'Door, three answers':function(){door('Your answers are ready','','Start the reading');},
+    'Door, reading':function(){door('Yumi is reading your shelf','','See how it’s going');},'Door, paused':function(){door('Yumi’s reading is paused','','Continue');},
+    'Sheet':function(){sheet(144,27);},'Sheet, no notes go':function(){sheet(24,0);},
+    'Question 1':function(){room(0,'lis','m-quiet',QS[0],false,field(0));},'Question 2':function(){room(1,'lis','m-quiet',QS[1],false,field(1));},'Question 3':function(){room(2,'lis','m-quiet',QS[2],false,field(2));},
+    'Nudge':function(){room(0,'spk','m-hear','Say a little more? Even one more sentence helps me read. Or send it as it is.',false,field(0,'to feel less alone','Send as is'));},
+    'Her words, sent':function(){room(1,'thk','m-think',ANS,true);},'The fixed line':function(){room(1,'spk','m-hear','Thank you. I’ll keep that beside me while I read.');},
+    'Reading':function(){room(3,'thk','m-think','Reading your books, group 3 of 8',false,function(f){add(f,add(el('div','vrow'),btn('glass','Keep using Praxis')),el('p','vhint','You can use the rest of Praxis. Keep the app open until I finish.'));});},
+    'Paused, connection':function(){room(3,'thk','m-still','I lost the connection. Nothing is lost yet.',false,two('Try again','Stop the reading'));},
+    'Paused, a part missing':function(){room(3,'thk','m-still','One part of the reading didn’t reach this phone in time. I can read that part again.',false,two('Read it again','Stop the reading'));},
+    'Could not finish':function(){room(3,'thk','m-still','I couldn’t finish this reading. Your three answers are still on this phone.',false,two('Try again','Back to Lenses'));},
+    'No lens':function(){room(3,'thk','m-still','I read your whole shelf and didn’t find a lens I would stand behind.',false,two('Back to Lenses'));}
+  },k;
+  ['day','evening'].forEach(function(m){for(k in S){pick.appendChild(new Option(k+' ('+m+')',m+'|'+k));}});
+  pick.onchange=function(){var p=pick.value.split('|');root.setAttribute('data-mood',p[0]);S[p[1]]();};
+  pick.onchange();
+})();
+</script>
+</body>
+</html>
