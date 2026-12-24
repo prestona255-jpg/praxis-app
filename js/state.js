@@ -3138,18 +3138,19 @@ function takeUpLensOffer(uid, id) {
 // =====================================================================
 // Y3 (v3.361) -- THE CARDS OF A DEEP READING (docs/checkpoints/y3-lens-cards.md). The five shown lenses of the
 // NEWEST kept reading (deep-read.js deepReadKeep) are cards the reader decides: Keep it, Later, Not this.
-//   * the decision is a dated mark on the reading's own lens: lens.d = { st: 'kept' | 'later' | 'declined', at };
-//     no d = undecided;
+//   * the decision is a dated mark on the reading's own lens: lens.d = { st: 'kept' | 'later' | 'declined' | 'open', at };
+//     no d = never decided; 'open' (v3.363) = decided once, then reopened by the reader (forgotten, or Undo of Not this):
+//     undecided again, by a dated mark, so an older refusal on another device cannot come back;
 //   * Later / Not this are also an ordinary offer, and Keep it an ordinary kept lens (takeUpLensOffer). Their ids are
 //     made from the reading and the lens, so two devices never make two of one;
 //   * each carries `deep`: her explanation x and what it rests on, which nothing later overwrites (a say-back writes lead).
 // THE MERGE'S ORDER, ONE RULE (ruled 23 Dec 2026):
 //   a. A KEPT LENS BEATS EVERYTHING. A lens that stands in userThemes for a card stays kept through any merge and
 //      shows once. The mark may record a newer decision; no merge removes a kept lens, only the reader's own hand.
-//   b. OTHERWISE A DECIDED LENS BEATS AN UNDECIDED ONE, whatever the dates say.
-//   c. OTHERWISE, BETWEEN TWO DECISIONS, THE NEWER WINS (equal dates: kept, later, declined, so both sides agree).
+//   b. OTHERWISE A LENS WITH A MARK BEATS ONE NEVER DECIDED, whatever the dates say.
+//   c. OTHERWISE, BETWEEN TWO MARKS, THE NEWER WINS, 'open' too (equal dates: kept, later, declined, open, so both sides agree).
 // =====================================================================
-var LENS_DEEP_RANK = { kept: 3, later: 2, declined: 1 };
+var LENS_DEEP_RANK = { kept: 3, later: 2, declined: 1, open: 0 };
 function lensDeepId(rid, i) { return rid + '_' + i; }
 function lensDeepMarkOf(l) {
   var d = l ? l.d : null;
@@ -3168,10 +3169,12 @@ function lensDeepLens(uid, rid, i) {
 }
 // The one writer of a reader's own decision. Always later than the mark it replaces, so a device whose clock is behind
 // still orders its own decisions and any it has seen. Returns the date (the caller stores it on the offer or the lens).
+// v: 2 on a refusal says this build (v3.363 on) made it: with no offer it LOST its offer (settle makes it again). A refusal
+// without v and without an offer was forgotten under an older build (C7: settle reopens it).
 function lensDeepMark(uid, rid, i, st) {
   var l = lensDeepLens(uid, rid, i), was = lensDeepMarkOf(l), at = Date.now();
   if (was && at <= was.at) { at = was.at + 1; }
-  if (l) { l.d = { st: st, at: at }; markLensOffersDirty(); }
+  if (l) { l.d = { st: st, at: at }; if (st === 'declined') { l.d.v = 2; } markLensOffersDirty(); }
   return at;
 }
 
@@ -3262,12 +3265,12 @@ function lensDeepTheme(uid, rid, i) {
   return null;
 }
 function lensDeepOfferOf(uid, rid, i) { return lensOfferById(uid, 'loff_d_' + lensDeepId(rid, i)); }
-// '' = undecided; else 'kept' | 'later' | 'declined', in the merge's own order.
+// '' = undecided (never decided, or reopened); else 'kept' | 'later' | 'declined', in the merge's own order.
 function lensDeepState(uid, rid, i) {
   var m, o;
   if (lensDeepTheme(uid, rid, i)) { return 'kept'; }
   m = lensDeepMarkOf(lensDeepLens(uid, rid, i));
-  if (m) { return m.st; }
+  if (m) { return (m.st === 'open') ? '' : m.st; }
   o = lensDeepOfferOf(uid, rid, i);
   return (o && (o.state === 'later' || o.state === 'declined')) ? o.state : '';
 }
@@ -3301,12 +3304,34 @@ function lensDeepDecide(uid, rid, i, st, look) {
   if (st === 'later') { setLensOfferLater(uid, o.id); } else { lensOfferNotThis(uid, o.id); }
   return o;
 }
-// Undo of Not this in the sky room: the card is undecided again (no mark, no offer).
+// Is this offer's lens one of the cards drawn now? Then forgetting it brings a card back (the toast and the fold say so).
+function lensDeepDrawn(uid, o) {
+  var D = (o && o.deep) ? lensDeepCards(uid) : null, i;
+  if (!D || D.reading.id !== o.deep.reading) { return false; }
+  for (i = 0; i < D.cards.length; i++) { if (D.cards[i].i === o.deep.i) { return true; } }
+  return false;
+}
+// "Let her forget this" on a refused deep lens: undecided again, by a newer mark, and its offer removed, in one save. A lens
+// of an older reading takes the same mark and is never drawn. Returns what Undo needs: the offer and this mark's date.
+function lensDeepForget(uid, id) {
+  var o = lensOfferById(uid, id), at;
+  if (!o || !o.deep) { return null; }
+  at = lensDeepMark(uid, o.deep.reading, o.deep.i, 'open');
+  return { offer: removeLensOffer(uid, id), at: at };   // saves
+}
+// Its Undo: the refusal back, only for the same reader and only while nothing has been decided on the lens since.
+function lensDeepUnforget(uid, was) {
+  var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null, o = was ? was.offer : null, l, m;
+  if (!o || !o.deep || !cu || cu.uid !== uid || lensDeepState(uid, o.deep.reading, o.deep.i)) { return false; }
+  l = lensDeepLens(uid, o.deep.reading, o.deep.i); m = lensDeepMarkOf(l);
+  if (l && (!m || m.at !== was.at)) { return false; }
+  return restoreLensOffer(uid, o);
+}
+// Undo of Not this in the sky room: the card is undecided again (an 'open' mark, no offer).
 function lensDeepUndecide(uid, rid, i) {
   var l = lensDeepLens(uid, rid, i), m = lensDeepMarkOf(l);
   if (!m || m.st !== 'declined' || lensDeepTheme(uid, rid, i)) { return false; }
-  delete l.d;
-  markLensOffersDirty();
+  lensDeepMark(uid, rid, i, 'open');
   if (!removeLensOffer(uid, 'loff_d_' + lensDeepId(rid, i))) { saveState(); }
   return true;
 }
@@ -3318,7 +3343,8 @@ function lensMarksJoin(cloudR, localR) {
   for (i = 0; i < A.length && i < B.length; i++) {
     if (!A[i] || !B[i] || A[i].name !== B[i].name) { continue; }
     a = lensDeepMarkOf(A[i]); b = lensDeepMarkOf(B[i]);
-    if (b && (!a || lensDeepNewer(b, a))) { A[i].d = { st: b.st, at: b.at }; ch = true; }
+    if (b && (!a || lensDeepNewer(b, a))) { A[i].d = { st: b.st, at: b.at }; if (b.v) { A[i].d.v = b.v; } ch = true; }
+    else if (b && b.v && !a.v && b.st === a.st && b.at === a.at) { a.v = b.v; ch = true; }   // the same refusal: the side that knows who made it is believed
   }
   return ch;
 }
@@ -3366,16 +3392,19 @@ function lensDeepSettle(uid) {
         om = (o.state === 'later' || o.state === 'declined') ? { st: o.state, at: o.decidedAt } : null;
         if (!om && !m) { removeLensOffer(uid, id); ch = true; continue; }
         if (om && (!m || (om.st !== m.st && lensDeepNewer(om, m)))) {     // b, then c: the offer is the newer
+          if (om.st === 'declined') { om.v = 2; }                         // seen WITH its offer: if that is lost later, it was not forgotten
           l.d = om; markLensOffersDirty(); ch = true;
         } else if (!om || om.st !== m.st) {                               // the mark is the newer
-          if (m.st === 'kept') { removeLensOffer(uid, id); }              // kept, then let go: nothing stands
+          if (m.st === 'kept' || m.st === 'open') { removeLensOffer(uid, id); }   // kept, then let go; or reopened: nothing stands
           else { o.state = m.st; o.decidedAt = m.at; markPendingSync('lensOffers', uid, id); markLensOffersDirty(); }
           ch = true;
         }
-      } else if (m && m.st === 'later' && full) {                                 // set aside, and its offer was lost: made again
+      } else if (m && m.st === 'declined' && !m.v) {                      // C7: forgotten under an older build, so a card again; the same date on every device
+        l.d = { st: 'open', at: m.at + 1 }; markLensOffersDirty(); ch = true;
+      } else if (m && (m.st === 'later' || m.st === 'declined') && full) {        // set aside or refused, and its offer was lost: made again
         c = lensDeepCard(uid, r, i); B = [];
         for (k = 0; k < l.books.length; k++) { if (B.indexOf(r.books[l.books[k] - 1].id) === -1) { B.push(r.books[l.books[k] - 1].id); } }
-        lensDeepOffer(uid, c, B, 'later', m.at, null); ch = true;
+        lensDeepOffer(uid, c, B, m.st, m.at, null); ch = true;
       }
     }
   }
@@ -3384,7 +3413,8 @@ function lensDeepSettle(uid) {
 }
 
 // Prune: a declined offer whose books have ALL left the shelf is forgotten
-// (lens-contract §2). Runs only once the shelf is known (books loaded, >0).
+// (lens-contract §2). Runs only once the shelf is known (books loaded, >0). Never a deep lens's: its refusal is the
+// reader's own mark, and without its offer it would read as forgotten (C7).
 function pruneDeclinedOffers(uid) {
   var ids = (uid && state.userBooks && state.userBooks[uid] && state.userBooks[uid].bookIds) ? state.userBooks[uid].bookIds : null;
   if (!ids || !ids.length) { return 0; }
@@ -3392,7 +3422,7 @@ function pruneDeclinedOffers(uid) {
   var on = {}, i, j, n = 0, l = lensOfferList(uid, 'declined'), any;
   for (i = 0; i < ids.length; i++) { on[ids[i]] = true; }
   for (i = 0; i < l.length; i++) {
-    any = false;
+    any = !!l[i].deep;
     for (j = 0; j < l[i].bookIds.length; j++) { if (on[l[i].bookIds[j]]) { any = true; break; } }
     if (!any) { removeLensOffer(uid, l[i].id); n++; }
   }

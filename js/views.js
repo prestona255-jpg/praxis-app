@@ -30597,16 +30597,19 @@ function renderLensesPage() {
           lab.appendChild(document.createTextNode(' · ' + lxAgo(o.decidedAt) + (o.said.length ? ' · you said “' + o.said[0].t + '”' : '')));
           row.appendChild(lab);
           row.appendChild(lxBtn('txtbtn', 'Let her forget this', function () {
-            var snap = removeLensOffer(uid, o.id);
+            // v3.363: a deep lens of the reading whose cards are drawn is a card to decide again; one of an older reading stays gone
+            var back = lensDeepDrawn(uid, o), snap = o.deep ? lensDeepForget(uid, o.id) : removeLensOffer(uid, o.id);
             renderLensesPage();
-            // Y3: a deep lens stays decided, so nothing is promised
-            lxToast(o.deep ? 'Forgotten.' : 'Forgotten. She may offer ' + o.name + ' again.', function () { restoreLensOffer(uid, snap); renderLensesPage(); });
+            lxToast(o.deep ? (back ? 'Forgotten. It is back among your lenses to decide.' : 'Forgotten.') : 'Forgotten. She may offer ' + o.name + ' again.', function () {
+              if (o.deep) { lensDeepUnforget(uid, snap); } else { restoreLensOffer(uid, snap); }
+              renderLensesPage();
+            });
           }));
           inn.appendChild(row);
         })(declined[i]);
-        if (declined[i].deep) { deepOne = true; }
+        if (declined[i].deep && !lensDeepDrawn(uid, declined[i])) { deepOne = true; }
       }
-      inn.appendChild(lxEl('small', 'lx-fine2', 'She won’t offer these again while their books are on your shelf.' + (deepOne ? '' : ' Forgetting lets her.')));   // Y3: forgetting never brings a deep lens back
+      inn.appendChild(lxEl('small', 'lx-fine2', 'She won’t offer these again while their books are on your shelf.' + (deepOne ? '' : ' Forgetting lets her.')));   // forgetting never brings back a deep lens whose card is not drawn
       fold.appendChild(inn);
     }
     body.appendChild(fold);

@@ -18820,11 +18820,12 @@ html .dc-room > .sky.lx-sky{box-sizing:border-box;height:100%;margin:0;border-ra
 html .dc-room > .sky.lx-sky .field{height:calc(min(50dvh, 100dvh - 440px) - env(safe-area-inset-top, 0px) - 10px);min-height:60px;margin-top:0}
 html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .dc-room > .sky.lx-sky > .homecnt,html .dc-room > .sky.lx-sky > .door{display:none}
 
-/* the card's parts */
+/* the card's parts. The lens's name is the headline; the kit's title row holds only its label (v3.363). The end card keeps the kit's title. */
+.dc-card:is(.dc-in-sky,.dc-aside):not(.dc-end) h2{font:600 var(--lk-label)/1.3 var(--font-body);letter-spacing:normal;color:var(--ink-2)}
 .dc-name{display:flex;align-items:center;gap:12px}
 .dc-name .mark{display:block;flex:none;width:52px;height:52px}
 .dc-name .mark svg,.dc-q .seedbox svg{display:block;width:100%;height:100%}
-.dc-name h3{margin:0;min-width:0;font:600 20px/1.2 var(--font-display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.dc-name h3{margin:0;min-width:0;font:600 var(--lk-book)/1.2 var(--font-display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
 .dc-name h3:focus{outline:none}
 .dc-q{display:flex;align-items:center;gap:12px}
 .dc-q .seedbox{display:block;flex:none;width:36px;height:36px;border-radius:50%;background:var(--sky);overflow:hidden}
@@ -18875,9 +18876,11 @@ html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .
   .dc-half .dc-name h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
 @media (max-width: 359px){
-  /* the smallest phones: the label on one line, so the explanation's two lines are in sight at half height */
-  .dc-card.dc-in-sky.dc-half h2{font-size:20px}
+  /* the smallest phones: a taller half height, so the explanation's two lines are in sight */
   .dc-card.dc-in-sky.dc-half{--dc-top:min(50dvh, calc(100dvh - 460px))}
+  /* the set-aside card shows a long name whole: closer lines keep the question and the explanation's start in sight under it */
+  .dc-card.dc-aside .dc-name h3{line-height:1.1}
+  .dc-card.dc-aside :is(.dc-name,.dc-q,.dc-x){margin-bottom:-6px}
 }
 @media (min-width: 760px){
   .dc-card.dc-in-sky > .dc-undo{position:relative;order:-1;flex:none;top:auto;left:auto;right:auto}   /* its own row above the title, never over Done */

@@ -245,3 +245,164 @@ LOCKED: lumen-amber.css, marks.js, hand.js, state.js, integrations.js, yumi-brai
 RED-TEAM: plan once, build twice, no open block · REVIEWER: PASS
 RESIDUALS: the Known limits above; the real cloud unverified (the rig is a fake cloud)
 ```
+
+## Push record (24 Dec 2026)
+- Branch run #59 green, 58 of 58; main moved 2b2f34b to 0b4bc34; run #60 passed; Netlify published 24 Dec 2026 01:15 UTC; the live sw.js read
+  as praxis-v3.362 (by the chat).
+- Preston's phone check, 24 Dec: steps 1 and 2 PASSED (no code in Her reading, in What this rests on, or in the talk-back's first reading).
+  Steps 3 and 4, the paid read with Airplane mode, were NOT RUN, by his choice: they are open, not passed.
+
+# BUILD 2 (24 Dec 2026, praxis-v3.363, on 0b4bc34): the forgotten lens and the card's title
+
+## Stage 0
+Anchors on 0b4bc34. Build 1 edited js/views.js in place (11 lines for 11), so no anchor moved but deep-read.js's.
+
+| anchor | 2b2f34b | 0b4bc34 |
+|---|---|---|
+| lensDeepMarkOf / lensDeepMark, js/state.js | 3154 / 3171 | 3154 / 3171 |
+| removeLensOffer / restoreLensOffer, js/state.js | 3086 / 3095 | 3086 / 3095 |
+| lensDeepCards / lensDeepState / lensDeepWaiting, js/state.js | 3236 / 3266 / 3274 | 3236 / 3266 / 3274 |
+| lensDeepUndecide, js/state.js | 3305 | 3305 |
+| lensMarksJoin / lensDeepSettle (offer path 3367), js/state.js | 3316 / 3333 | 3316 / 3333 |
+| pruneDeclinedOffers, js/state.js | 3388 | 3388 |
+| applyLensOffersLoad (loOwn 2750 to 2766), js/integrations.js | 2714 | 2714 |
+| the ready card or the "Nothing new" line, js/views.js | 30516 | 30516 |
+| "Let her forget this" on the Lenses page / the fold line, js/views.js | 30599 / 30609 | 30599 / 30609 |
+| dcLabel / the name's h3 / set aside title / room title, js/views.js | 31950 / 32016 / 32057 / 32137 | the same |
+| dcUndoOn, js/views.js | 32225 | 32225 |
+| the kit title / .dc-name h3 / the 320 rule, assets/components.css | 18493 / 18827 / 18879 | the same |
+| deepReadKeep, js/deep-read.js | 1146 | 1286 |
+
+## The edits, as planned before the code
+1. LENS_DEEP_RANK gains open: 0. lensDeepState answers '' for an 'open' mark. lensMarksJoin and lensDeepNewer need no change.
+2. lensDeepForget(uid, id): lensDeepMark(..., 'open'), then removeLensOffer, which saves once. The fold's button calls it for a deep offer.
+3. lensDeepUnforget(uid, snap): restoreLensOffer only while lensDeepState is '' ; otherwise nothing.
+4. lensDeepUndecide writes 'open' in place of deleting the mark.
+5. lensDeepSettle: an 'open' mark that is the newer removes the offer (beside 'kept'); a 'declined' mark with no offer becomes 'open' at m.at + 1 (C7).
+6. A GAP IN C7 AS WRITTEN: a refusal made on THIS build can also stand without its offer, when a stale tab saves its whole document over
+   the cloud (BR-04, open). Read as C7 it would reopen, and a decision would be lost in silence. So a 'declined' mark written by this build
+   carries v: 2, and one with that and no offer has its offer made again (as a lost 'later' is today). A mark without v is C7's.
+   An older app ignores v, and drops it when it copies a mark.
+7. pruneDeclinedOffers skips deep offers.
+8. The toast and the fold line ask one question: is this lens one of the cards lensDeepCards draws now.
+9. CSS, in the Y3 block only: the label (kit title) at --lk-label, 600, --ink-2, upright spacing; the name at --lk-book; the 320 rule for h2 retired.
+
+## Rulings
+Preston's, all from before the build: section C as amended, C7 in (Question 1 to 5 = A), a kept lens beats every mark, a reopened lens goes by
+the newer dated mark, D as amended. One new question came from the plan's red-team; it was not a block, so the build went on with its
+recommendation (a): THE FLAG UNDOES A FORGET MADE BY AN OLDER APP. Preston, 24 Dec 2026, at the commit stop: (a), accept it and record it as a
+limit (Known limits, 1).
+
+## What was built
+- "Let her forget this" on a refused deep lens writes a dated mark, `open`, and takes the offer out, in one save. The lens is undecided again: a
+  card, the ready card on the Lenses page, "See them". The toast says "Forgotten. It is back among your lenses to decide." only when the card
+  is drawn; for a lens of an older reading it says "Forgotten." as before.
+- Undo of Not this writes `open` too, where it used to delete the mark. A mark is never deleted now.
+- The toast's Undo puts the refusal back only for the same reader and only while nothing newer has been decided on that lens.
+- C7: a refusal with no offer from before v3.363 becomes `open` at its own date plus one, so every device writes the same mark.
+- `v: 2` on a refusal says this build made it. Without its offer it lost it (a stale tab's save, BR-04), so the offer is made again.
+- The card: the name at 25px, the label at 11px, one CSS block, at every width (computer width too). The end card keeps its title.
+
+## Where the build differs from the plan
+- The plan's red-team found two blocks, both folded before any code: the toast's Undo could overwrite a newer decision (now guarded by the reader
+  and the mark's date), and `v` was dropped when marks were joined (now carried).
+- A refused deep lens's offer is no longer pruned when its books leave the shelf. Pruned, it would read as forgotten.
+- The label's rule and the spacing rule name the Y3 block's own classes only. The first draft named the kit's, which the kit's guard (kit-test,
+  K5) refuses; praxis-reviewer held on it.
+- At 359px and under, a card set aside sets the name at line-height 1.1 with 8px between its parts. At 320 by 568 a 120-character name otherwise
+  pushed the second line of the explanation under the foot.
+
+## A wrong clock
+The laptop's clock is a day wrong, the phone's is right. The dates decide, so a wrong clock can win or lose out of turn. The same in both orders
+of coming back. Nothing is lost in any row: the card stays, and the reader can decide again.
+
+| the case | clock ahead: what wins | expected? | clock behind: what wins | expected? |
+|---|---|---|---|---|
+| The laptop refuses, the phone sees it, then the phone forgets it | forgotten | yes | forgotten | yes |
+| The phone refuses, the laptop sees it, then the laptop forgets it | forgotten | yes | forgotten | yes |
+| The laptop forgets; an hour later the phone sets it aside, neither having seen the other | forgotten | NO, the phone was later | set aside | yes |
+| The laptop sets it aside; an hour later the phone forgets it | set aside | NO, the phone was later | forgotten | yes |
+| The phone sets it aside; an hour later the laptop forgets it | forgotten | yes | set aside | NO, the laptop was later |
+| The phone keeps it; an hour later the laptop forgets it | kept | ruled: kept always wins | kept | ruled: kept always wins |
+
+A device that has seen the other's mark always dates its own past it, so only decisions made without seeing each other can go wrong.
+
+## Known limits
+1. A device still on v3.361 or v3.362, until it updates:
+   - ACCEPTED (Preston, 24 Dec 2026: a). Forgetting on it a lens refused on v3.363 does not hold: that app only removes the offer, the new device sees a refusal that
+     lost its offer and makes it again. It can repeat once a load while the old app stays old. The reader forgets it again after updating.
+     Not taken: (b) drop the flag, and a stale save silently reopens a refusal.
+   - It reads `open` as no mark: it shows the card undecided, but its join can write its own older mark (a refusal, or set aside) over it. An
+     updated device that holds the newer mark puts it back; for a refusal with no `v` and no offer, C7 does. A stale set aside can be made again
+     by an updated device that never held the `open` mark, until the one that forgot loads.
+   - It still prunes a refused lens's offer when all its books leave the shelf. A refusal from before v3.363 then reopens on an updated device;
+     one from this build is put back, and the two can undo each other once a load.
+   - With a slow clock it can date a new decision before an `open` it cannot see, and lose it.
+2. A refusal made before v3.363 has no `v`, even after this build has seen it with its offer. If a stale save drops its offer, C7 reopens it.
+   So does one whose offer was pruned before this build. The card draws only while two of its books are on the shelf.
+3. A refused deep lens stays in the fold until forgotten, even when its books have left or its reading is no longer among the five kept.
+4. The Forget toast lies over the sky room's Undo bar while both show (toast 2 to 78px, bar 12 to 54px from the top). Left alone: the Undo bars
+   are an open issue outside this build. A press on the covering Undo changes nothing (forgotten-lens B).
+5. The rig's skewed devices all run this build, and its cloud is a fake one: the real cloud is unverified here.
+
+## Old checks changed (tools/rig/scenarios/y3.js; three, and one renamed)
+| check | was | is | why |
+|---|---|---|---|
+| E Undo | no mark | an `open` mark | Undo of Not this writes a dated mark now |
+| N the fold's line for a deep lens of the newest reading | does not say she lets her | says it | it is true now: the card comes back |
+| N forgotten stays forgotten, the card's state | `declined` | undecided | forgetting reopens the card |
+| N "and it is out of the cloud" | "the next save takes it out of the cloud" | the same value | it leaves in the same save now |
+
+## Live check, after the push (Preston)
+1. The phone: open the app and accept the new version.
+2. Open Lenses and see "Struggle as a generative site of change" back as a card: the ready card "Your lenses are ready." stands there, not
+   "Nothing new from me". Tap See them; if more than one card waits, it may not be the first.
+3. On the card the name is large, and "From what you said" (or "From your books alone") is small above it.
+4. On that card tap Not this, then Undo at the top within ten seconds: the card is back, undecided.
+5. Tap Not this again. If another card rises, leave by pulling the card down, NOT with Done: Done sets every card
+   still waiting to Later.
+6. On Lenses open "Remembered as not this" and tap Let her forget this beside that lens. The toast says "Forgotten. It is back among your
+   lenses to decide.", and the ready card is back. (The fold's last line says "Forgetting lets her." only when no refused lens in it is from
+   an older reading.)
+7. The laptop: open the app, accept the new version, open Lenses: the same card is there to decide.
+8. Decide it on either one, reload the other: it shows the same decision.
+
+## Evidence (24 Dec 2026)
+| suite | the build | origin/main, a `git archive` of 0b4bc34 |
+|---|---|---|
+| card-title | 21 / 21 | 7 / 21 |
+| forgotten-lens | 31 / 31 | 12 / 31 |
+| forgotten-merge-phone | 9 / 9 | 5 / 9 |
+| forgotten-merge-laptop | 9 / 9 | 5 / 9 |
+| forgotten-stale | 13 / 13 | 6 / 13 |
+| forgotten-clock-ahead | 7 / 7 | 3 / 7 |
+| forgotten-clock-behind | 7 / 7 | 3 / 7 |
+| y3 | 131 / 131 | 128 / 131, the three changed checks |
+
+- Old suites on the build: y1a 66 / 66, y1b 78 / 78, y2a 61 / 61, y2b 73 / 73, lost-send 66 / 66.
+- Phone gate 35 / 35: 387 seen, 387 on the list, 0 new, 0 gone. known.json not touched.
+- card-title twice read 19 / 21 on the way: it pressed Later while the card was still rising. The suite waits for the foot now; no app code changed.
+- Bytes (LF): state.js +2676, views.js +346, integrations.js +10 (a comment), components.css +449, sw.js +0. No band was declared before the build.
+- fix-red-team on the plan: two blocks, folded. On the build: no block; its residuals are the Known limits; from its nits, the V rows were added.
+- praxis-reviewer: HOLD, then PASS. It held on kit-test, 9 / 10: the card's CSS named the kit's classes. Rewritten without them, the guard not
+  edited, 10 / 10. It passed the code and docs on the condition that the five suites the CSS touches pass on the final files; they do.
+- Full checks, on the final files: tools/checks.ps1 in four copies of the tree at once, each on its own ports, every check named with -Only, so
+  there is no single local `CHECKS:` line; that line is the branch run's, which promote.ps1 waits for. 65 checks: 64 passed the first time. The
+  phone gate read 34 / 35 once: PG9, "Remove at 320 night: ok / covered by nothing", the Details card's Remove not on the screen when pressed,
+  with four suites running. 0 new, 0 gone in that run. Run twice more on the same files it read 35 / 35 both times. Likely timing, not proven;
+  no code or gate line was changed for it.
+
+## FINAL-PASS
+```
+FINAL-PASS — lost-send build 2 @ 0b4bc34 → praxis-v3.363
+FILES: 21 (6 docs with the rig README, 3 js, 1 css, sw.js, 10 under tools/rig)
+PROOF 1 a forgotten lens is a card again, page line and See them true          FAIL on 0b4bc34, PASS now   (forgotten-lens A)
+PROOF 2 every Undo; an older reading's lens stays gone; C7                     FAIL on 0b4bc34, PASS now   (forgotten-lens B to E)
+PROOF 3 two devices, both orders, either document last; kept beats all         FAIL on 0b4bc34, PASS now   (forgotten-merge-*)
+PROOF 4 the clock a day wrong, both ways: what wins, as tabled                 FAIL on 0b4bc34, PASS now   (forgotten-clock-*)
+PROOF 5 the broken copies are caught                                           PASS                        (forgotten-stale X, V)
+PROOF 6 the name 25, the label 11, both moods, 390, 320 and 1360               FAIL on 0b4bc34, PASS now   (card-title)
+LOCKED: lumen-amber.css, marks.js, hand.js, the kit block, deep-read.js, netlify/functions, known.json unchanged
+RED-TEAM: plan two blocks folded, build no block · REVIEWER: HOLD, fixed, PASS
+RESIDUALS: the Known limits above, limit 1 accepted by Preston; the real cloud unverified (the rig is a fake cloud)
+```

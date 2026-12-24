@@ -1,8 +1,11 @@
 # PROTOCOL.md — Praxis Wave Build Protocol
 
-**Version:** 1.3
+**Version:** 1.4
 **Applies to:** every surface conversion and feature wave in praxis-app.
 **Read this first, every wave. Obey it exactly. It overrides convenience, momentum, and your own judgment about what would be faster.**
+
+> **Changes in v1.4** (ruled 23 Dec 2026, written here 24 Dec, Issues #104):
+> - §1, §2: **one recon pass, then build** (CLAUDE.md, "How we work"). BOX 1 is one read-only pass that runs Stage 0 and the plan's red-team together and brings every question back at once. Once Preston has answered, the build runs to the commit stop; it halts again only for a mechanical halt or a new fork. Where a HOLD below says otherwise, this rule wins.
 
 > **Changes in v1.1** (learned from Wave 7):
 > - BOX 1 now requires a **mockup-derived fidelity manifest** for any wave with a design target — enumerated from the file (never from memory), presented for Preston's approval at the HALT, and mapped against the build row-by-row (§2, §3).
@@ -36,9 +39,11 @@ The header carries no rules. All rules live in this file. If the header and this
 
 Every wave is three pastes, three boxes, in order. You never collapse two boxes into one turn.
 
-- **BOX 1 — RECON → HALT.** Read, report, stop. Zero edits.
+- **BOX 1 — RECON → HALT.** One read-only pass: Stage 0 and the plan's red-team together, every question at once. Read, report, stop. Zero edits.
 - **BOX 2 — BUILD → per-surface HOLD.** One surface at a time, each behind a PASS/FAIL gate.
 - **BOX 3 — CLOSE-OUT.** Summary, decision log, version bump, commit on explicit instruction, live verify.
+
+**There is one recon pass, not two** (v1.4). After Preston answers BOX 1 the build runs to the commit stop without another gate, unless a mechanical halt (CLAUDE.md) or a new fork stops it. So the per-surface HOLDs of §3 no longer stop the build: each surface's evidence and manifest map are gathered as it goes and presented at the commit stop, and a divergence that needs Preston's decision is a new fork. "commit" and "push" stay two separate words from Preston.
 
 A **HALT** is a full stop that ends your turn and waits for Preston. A **HOLD** is a checkpoint inside BOX 2 where you present one surface's evidence and wait for PASS before touching the next surface.
 

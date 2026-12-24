@@ -183,6 +183,12 @@ fold "What this rests on" closed at first, and the pinned foot (Keep it, Later, 
 it rises to half height with two lines of the explanation; "Read more" or a pull on the grabber opens the rest.
 Her sentences (explanation, tie, question, ideas) are always drawn through `lensCodeFree` (js/deep-read.js; lost-send, v3.362), so an
 answer code such as a3.5 is never shown; a new place that draws them calls it too.
+The lens's name is the card's headline (lost-send build 2, v3.363): `.dc-name h3` at `--lk-book` (25px, 600); the label above it at
+`--lk-label` (11px, 600, `--ink-2`, no added spacing), at every width, in the room and on a card set aside. The end card has no name, so its title
+keeps the kit's size. At 359px and under, a card set aside sets the name at line-height 1.1 with 8px between its parts, so a 120-character name
+still leaves her question and two lines in sight.
+Forgetting a lens of the newest reading brings it back as a card to decide, and the page says so ("Forgotten. It is back among your
+lenses to decide."); one from an older reading stays gone ("Forgotten.").
 The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower only, no tab bar, app bar, Yumi button or
 capture layer (`body.dc-sky`). Undo stands at the top of this room and nowhere else. A quoted title is never put in quotation
 marks on a card. Tokens only; at computer width the kit's centred panel holds the whole card, and no other layout is drawn.

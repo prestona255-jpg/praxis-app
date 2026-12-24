@@ -2745,8 +2745,8 @@ function applyLensOffersLoad(uid, loResult) {
     var loRemote = (loData.offers && typeof loData.offers === 'object') ? loData.offers : {};
     // Y3 (ruled 23 Dec 2026; state.js has the rule, a b c): this device's marks are folded into the cloud's copy of each
     // reading both hold, before the readings join as today. A deep lens forgotten here stays out of the list unless another
-    // device decided it again after this device's own mark (loOwn, read before the fold); one undone here has no mark, so
-    // a decision the cloud still holds wins (rule b).
+    // device decided it again after this device's own mark (loOwn, read before the fold; one forgotten or undone here since
+    // v3.363 has an 'open' mark, so its own date counts too).
     var loRemR = Array.isArray(loData.readings) ? loData.readings : [], loOwn = {}, lm, ln, lq, lo;
     for (lm = 0; lm < loDoc.readings.length; lm++) {
       lq = loDoc.readings[lm];

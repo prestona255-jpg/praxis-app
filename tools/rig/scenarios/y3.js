@@ -212,7 +212,7 @@ rigSuite(async function () {
   const undoAt = () => ev(P, 'var u = document.querySelector(".dc-undo"), b = u && u.querySelector("button"), r = b && b.getBoundingClientRect(), h = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return u ? [Math.round(u.getBoundingClientRect().top) < 60, h === b, document.querySelectorAll(".dc-undo").length, r.height >= 44, u.parentNode.classList.contains("kit-card")] : null;');
   check('E Not this: remembered in the cloud, and Undo at the top of the room, tappable, inside the card for Tab', [marks(U)[2], ((cloudOffers(U).offers || {})['loff_d_' + RID + '_2'] || {}).state, await undoAt()], ['declined', 'declined', [true, true, 1, true, true]]);
   check('E Undo: the card is back, undecided here and in the cloud', [await press(P, 'Undo'), await cardUp(P), await cardName(P)], ['ok', true, 'Endings that stay open']); await P.wait(700);
-  check('E Undo: no mark, no offer, Undo gone', [marks(U)[2], !!(cloudOffers(U).offers || {})['loff_d_' + RID + '_2'], await undoAt()], ['', false, null]);
+  check('E Undo: an open mark (v3.363; no mark before), no offer, Undo gone', [marks(U)[2], !!(cloudOffers(U).offers || {})['loff_d_' + RID + '_2'], await undoAt()], ['open', false, null]);
   // B4: Not this, Undo, Not this: remembered, after a reload too
   await press(P, 'Not this'); await cardUp(P); await P.wait(700);
   const t10 = Date.now(); await reload(P);
@@ -342,11 +342,11 @@ rigSuite(async function () {
   // forgotten offline: the cloud still holds the offer when the device comes back
   await go(P, '#lenses'); rig.cloud.offline.add('phone');
   const FG = await ev(P, 'var a = document.getElementById("app"), b = [].filter.call(a.querySelectorAll("button"), function (x) { return x.textContent.indexOf("Remembered as not this") !== -1; })[0]; b.click(); a = document.getElementById("app"); var fine = a.textContent.indexOf("Forgetting lets her") !== -1; [].filter.call(a.querySelectorAll("button"), function (x) { return x.textContent === "Let her forget this"; })[0].click(); return [fine, document.body.textContent.indexOf("She may offer Whoever the story leaves out again") !== -1, document.body.textContent.indexOf("Forgotten.") !== -1];');
-  check('N forgetting a deep lens promises no new offer of it', FG, [false, false, true]);
+  check('N forgetting a deep lens of the newest reading: the fold says it lets her, and no "She may offer" (v3.363)', FG, [true, false, true]);
   await P.wait(300); P.close(); rig.cloud.offline.delete('phone'); await P.open(); await ready(P); await P.wait(900);
-  check('N forgotten stays forgotten though the cloud still held the offer; the card stays decided', await ev(P, 'var u = getCurrentUser().uid; return [!!lensOfferById(u, "loff_d_" + ' + J(NRID) + ' + "_0"), lensDeepState(u, ' + J(NRID) + ', 0)];'), [false, 'declined']);
+  check('N forgotten stays forgotten though the cloud still held the offer; the card is undecided again (v3.363)', await ev(P, 'var u = getCurrentUser().uid; return [!!lensOfferById(u, "loff_d_" + ' + J(NRID) + ' + "_0"), lensDeepState(u, ' + J(NRID) + ', 0)];'), [false, '']);
   await ND(3, 'later'); await P.wait(700);
-  check('N and this device\'s next save takes it out of the cloud (a delete waits for the next save, as for every offer today)', [!!(cloudOffers(U).offers || {})['loff_d_' + NRID + '_0'], !!(cloudOffers(U).offers || {})['loff_d_' + NRID + '_1']], [false, true]);
+  check('N and it is out of the cloud', [!!(cloudOffers(U).offers || {})['loff_d_' + NRID + '_0'], !!(cloudOffers(U).offers || {})['loff_d_' + NRID + '_1']], [false, true]);
   // set aside, its offer lost: made again with every book and what it rests on, and not before the shelf and the notebook are in
   const LOST = 'var u = getCurrentUser().uid, id = "loff_d_" + ' + J(NRID) + ' + "_1", r = [], b = booksLoaded, n = notebookLoaded, o; delete lensOffersDoc(u).offers[id]; ' +
     'booksLoaded = false; lensDeepSettle(u); r.push(!!lensOfferById(u, id)); booksLoaded = b; notebookLoaded = false; lensDeepSettle(u); r.push(!!lensOfferById(u, id)); notebookLoaded = n; lensDeepSettle(u); o = lensOfferById(u, id); r.push(!!o, o && o.state, o && o.bookIds.length, o && o.deep.ideas.length, o && o.deep.x === __y3.X[1]); return r;';
