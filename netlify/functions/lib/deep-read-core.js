@@ -71,7 +71,7 @@ function drMarkOf(body) {
   if (!body || typeof body !== 'object' || drIsArray(body)) { return null; }
   var m = body.praxis_deep_read;
   if (!m || typeof m !== 'object' || drIsArray(m)) { return null; }
-  if (m.op === 'start') { return { op: 'start' }; }
+  if (m.op === 'start') { return (m.key === undefined) ? { op: 'start' } : { op: 'start', key: (typeof m.key === 'string') ? m.key : '' }; }
   if (m.op === 'pickup') { return { op: 'pickup', job: (typeof m.job === 'string') ? m.job : '' }; }
   if (m.op === 'confirm') { return { op: 'confirm', job: (typeof m.job === 'string') ? m.job : '' }; }
   return null;
@@ -116,6 +116,15 @@ function drCheckRequest(body) {
 // A held job's id: the uid, two underscores, a random part. Firestore ids may not
 // hold '/', and the random part is [A-Za-z0-9]; a uid is [A-Za-z0-9] in Firebase.
 function drJobId(uid, rand) { return uid + '__' + rand; }
+// lost-send (v3.362): the app may name the random part itself (the request's key), so a send whose answer was lost can
+// be sent again and find the same job. The same shape as the server's own.
+function drValidKey(key) { return typeof key === 'string' && /^[A-Za-z0-9]{16,64}$/.test(key); }
+// What a start with a key does when its job is already there: 'gone' (stale, or already picked up and confirmed),
+// 'wake' (still queued: the background call is made again; its claim allows one paid call) or 'held' (running or finished).
+function drAgain(doc, nowMs) {
+  if (doc.status === 'confirmed' || drIsStale(doc.createdAt, nowMs)) { return 'gone'; }
+  return doc.status === 'queued' ? 'wake' : 'held';
+}
 function drValidJobId(jobId) {
   return (typeof jobId === 'string') && /^[A-Za-z0-9_-]{1,128}__[A-Za-z0-9]{16,64}$/.test(jobId);
 }
@@ -138,6 +147,7 @@ function drIsStale(createdAt, nowMs) {
 // The caller has ALREADY established that uid owns jobId (drOwns).
 function drPickup(doc, nowMs) {
   if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
+  if (doc.status === 'confirmed') { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }   // the empty marker (drConfirm)
   if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
   if (doc.status === 'queued' || doc.status === 'running') { return { http: 200, body: { status: doc.status }, del: false }; }
   if (doc.status === 'done') {
@@ -155,15 +165,19 @@ function drPickup(doc, nowMs) {
 
 // Y1b THE CONFIRM DECISION: the app says it has the reply. Same owner rule as a
 // pickup (the caller has ALREADY checked drOwns) and, like a pickup, never counted.
-// Only a finished job (done or error) is deleted by a confirm: a queued or running
+// Only a finished job (done or error) is emptied by a confirm: a queued or running
 // job is refused untouched, so a confirm can never cut a model call short.
+// lost-send (v3.362): mark: true -- the doc is replaced by an empty marker { status: 'confirmed', createdAt }, with no
+// reply and no numbers, so a copy of the start that lands late cannot make a second paid call. The 15-minute sweep
+// takes the marker.
 function drConfirm(doc, nowMs) {
   if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
   if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
   if (doc.status === 'queued' || doc.status === 'running') {
     return { http: 409, body: { error: 'not finished', code: 'deep_read_not_finished' }, del: false };
   }
-  return { http: 200, body: { status: 'confirmed' }, del: true };
+  if (doc.status === 'confirmed') { return { http: 200, body: { status: 'confirmed' }, del: false }; }
+  return { http: 200, body: { status: 'confirmed' }, del: false, mark: true };
 }
 
 // The ONLY fields a held job may carry (ruling 1: Yumi's reply, the API's usage
@@ -244,7 +258,7 @@ if (typeof module === 'object' && module && module.exports) {
     STALE_MS: DR_STALE_MS, COLLECTION: DR_COLLECTION,
     utf8Bytes: drUtf8Bytes, parseUids: drParseUids, listed: drListed, markOf: drMarkOf,
     checkRequest: drCheckRequest, jobId: drJobId, validJobId: drValidJobId, owns: drOwns,
-    isStale: drIsStale, pickup: drPickup, confirm: drConfirm, docFields: drDocFields, sigInput: drSigInput,
+    validKey: drValidKey, again: drAgain, isStale: drIsStale, pickup: drPickup, confirm: drConfirm, docFields: drDocFields, sigInput: drSigInput,
     sseStart: drSseStart, sseFeed: drSseFeed, sseResult: drSseResult
   };
 }

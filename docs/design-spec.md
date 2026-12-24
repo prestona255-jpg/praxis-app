@@ -181,6 +181,8 @@ touch kit's card as it stands: the label (From what you said / From your books a
 beside her question, her explanation upright in one full `--ink` (no dimmer tail), the covers with authors and the count, the
 fold "What this rests on" closed at first, and the pinned foot (Keep it, Later, Not this, "Lens n of N", the dots). On a phone
 it rises to half height with two lines of the explanation; "Read more" or a pull on the grabber opens the rest.
+Her sentences (explanation, tie, question, ideas) are always drawn through `lensCodeFree` (js/deep-read.js; lost-send, v3.362), so an
+answer code such as a3.5 is never shown; a new place that draws them calls it too.
 The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower only, no tab bar, app bar, Yumi button or
 capture layer (`body.dc-sky`). Undo stands at the top of this room and nowhere else. A quoted title is never put in quotation
 marks on a card. Tokens only; at computer width the kit's centred panel holds the whole card, and no other layout is drawn.

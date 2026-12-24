@@ -27,8 +27,12 @@
 //      job must belong to the caller (else 403, the doc untouched); done or error
 //      is handed over and the doc LEFT in place (Y1b); queued / running says so.
 //      CONFIRM (Y1b): the app says it has the reply; the same uid gate and owner
-//      rule, never counted; a finished job is then deleted. An unconfirmed reply
+//      rule, never counted; a finished job is then emptied to a marker (lost-send:
+//      { status: 'confirmed', createdAt }, nothing of the reply). An unconfirmed reply
 //      can be picked up again (the same reply) until the 15-minute rule takes it.
+//   4b. SENT AGAIN (lost-send, v3.362): a start may carry a key, and the job's id is then
+//      <uid>__<key>. The job is looked up BEFORE the count, so the same start sent twice
+//      is one count and one model call. No key (an older page): a random id, as before.
 //   5. A leftover is deleted once it is 15 minutes old: by the sweep at every
 //      start, and by the scheduled function deep-read-sweep (every 5 minutes).
 //
@@ -172,18 +176,51 @@ async function handle(event, nowMs) {
   if (listed !== 'listed') { return _json(403, { error: 'not a deep-read account', code: 'deep_read_not_listed' }); }
   if (mark.op === 'pickup') { return _held(sa, uid, mark.job, nowMs, core.pickup, 'pickup'); }
   if (mark.op === 'confirm') { return _held(sa, uid, mark.job, nowMs, core.confirm, 'confirm'); }
-  return _start(event, sa, uid, body, nowMs);
+  return _start(event, sa, uid, body, mark.key, nowMs);
 }
 
-async function _start(event, sa, uid, body, nowMs) {
+// The background call. True when it was taken.
+async function _wake(event, sa, jobId, request, requestJson) {
+  try {
+    var res = await fetch(_host(event) + '/.netlify/functions/deep-read-background', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job: jobId, sig: _sign(sa, jobId, requestJson), request: request })
+    });
+    return res.status === 202 || res.status === 200;
+  } catch (e) { return false; }
+}
+function _notStarted() { return _json(502, { error: 'deep read did not start', code: 'deep_read_start_failed' }); }
+// lost-send (v3.362): the same request sent again (its key names a job that is there): never counted, never a second
+// paid call. A job still queued has its background call made again; the claim in runJob lets one of them through.
+async function _again(event, sa, jobId, doc, request, requestJson, nowMs) {
+  var what = core.again(doc, nowMs);
+  if (what === 'gone') { return _json(410, { error: 'job expired', code: 'deep_read_expired' }); }
+  if (what === 'wake' && !(await _wake(event, sa, jobId, request, requestJson))) { return _notStarted(); }
+  return _json(202, { job: jobId });
+}
+
+async function _start(event, sa, uid, body, key, nowMs) {
   var chk = core.checkRequest(body);
   if (!chk.ok) { return _json(400, { error: 'deep read request refused', code: chk.code }); }
+  var keyed = key !== undefined;
+  if (keyed && !core.validKey(key)) { return _json(400, { error: 'deep read request refused', code: 'deep_read_bad_request' }); }
+  var projectId = sa.project_id, access, got, jobId = core.jobId(uid, keyed ? key : _random());
+  var requestJson = JSON.stringify(chk.request);
+  if (keyed) {                                              // looked up BEFORE the count
+    try {
+      access = await ceiling.saAccessToken(sa, nowMs);
+      got = await _getJob(projectId, access, jobId);
+    } catch (e0) {
+      console.error('deep-read: look', e0 && e0.message);
+      return _json(503, { error: 'deep read unavailable', code: 'deep_read_unavailable' });
+    }
+    if (got) { return _again(event, sa, jobId, got.doc, chk.request, requestJson, nowMs); }
+  }
   // The ONE count: the ceiling's allowlist, ghost-doc and daily limit, exactly as
   // every other call. Pickups never reach this line.
   var gate = await ceiling.enforce(event, nowMs);
   if (gate) { return gate; }
-  var projectId = sa.project_id, access, jobId = core.jobId(uid, _random());
-  var requestJson = JSON.stringify(chk.request);
   try {
     access = await ceiling.saAccessToken(sa, nowMs);
     try { await sweep(projectId, access, nowMs); } catch (es) { console.error('deep-read: sweep', es && es.message); }
@@ -191,29 +228,25 @@ async function _start(event, sa, uid, body, nowMs) {
       update: { name: _docName(projectId, jobId), fields: _toFields({ status: 'queued', createdAt: nowMs }) },
       currentDocument: { exists: false }
     } ]);
-    if (!made) { return _json(503, { error: 'deep read unavailable', code: 'deep_read_unavailable' }); }
+    if (!made) {
+      got = keyed ? await _getJob(projectId, access, jobId) : null;   // two copies crossed: the other one made it
+      if (got) { return _again(event, sa, jobId, got.doc, chk.request, requestJson, nowMs); }
+      return _json(503, { error: 'deep read unavailable', code: 'deep_read_unavailable' });
+    }
   } catch (e) {
     console.error('deep-read: start', e && e.message);
     return _json(503, { error: 'deep read unavailable', code: 'deep_read_unavailable' });
   }
-  var started = false;
-  try {
-    var res = await fetch(_host(event) + '/.netlify/functions/deep-read-background', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ job: jobId, sig: _sign(sa, jobId, requestJson), request: chk.request })
-    });
-    started = (res.status === 202 || res.status === 200);
-  } catch (e2) { started = false; }
-  if (!started) {
-    try { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); } catch (e3) {}
-    return _json(502, { error: 'deep read did not start', code: 'deep_read_start_failed' });
+  if (!(await _wake(event, sa, jobId, chk.request, requestJson))) {
+    // with a key the job stays queued: the same request, sent again, starts it (the sweep takes one nobody comes back for)
+    if (!keyed) { try { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); } catch (e3) {} }
+    return _notStarted();
   }
   return _json(202, { job: jobId });
 }
 
-// A pickup or (Y1b) a confirm: the owner rule, then core.pickup / core.confirm
-// decides what is answered and whether the held doc is deleted. Never counted.
+// A pickup or (Y1b) a confirm: the owner rule, then core.pickup / core.confirm decides
+// what is answered and whether the held doc is deleted or emptied. Never counted.
 async function _held(sa, uid, jobId, nowMs, decide, what) {
   if (!core.owns(uid, jobId)) { return _json(403, { error: 'not your job', code: 'deep_read_not_yours' }); }
   var projectId = sa.project_id;
@@ -222,6 +255,12 @@ async function _held(sa, uid, jobId, nowMs, decide, what) {
     var got = await _getJob(projectId, access, jobId);
     var d = decide(got ? got.doc : null, nowMs);
     if (d.del) { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); }
+    if (d.mark) {                                           // no updateMask: every other field goes
+      await _commit(projectId, access, [ {
+        update: { name: _docName(projectId, jobId), fields: _toFields({ status: 'confirmed', createdAt: got.doc.createdAt }) },
+        currentDocument: { exists: true }
+      } ]);
+    }
     return _json(d.http, d.body);
   } catch (e) {
     console.error('deep-read: ' + what, e && e.message);

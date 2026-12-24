@@ -19,7 +19,7 @@
 //       server: 413 before any count or call; on the client: before any network)
 //   Y6  the client's deepReadSendStep end to end through the real proxy and background function: the reply, its usage;
 //       nothing written to the device's storage or the rig's cloud
-//   Y7  the three instruction texts in js/deep-read.js equal the file's STEP 1, 2 and 3 (2,701 / 2,386 / 5,940; 5,560 until Y3's x)
+//   Y7  the three instruction texts in js/deep-read.js equal the file's STEP 1, 2 and 3 (2,701 / 2,386 / 6,053; 5,560 until Y3's x, 5,940 until lost-send)
 //   Y8  the hidden #deepread page (Y1b: the test page replaced the timing page; its full proof is suite y1b): no link to
 //       it in any room; Run on screen; Show what would be sent makes no call; a shelf under five makes no call; an
 //       unlisted account is told so
@@ -173,10 +173,10 @@ rigSuite(async function () {
     const s = await proxy(START(), A);
     await ev('await __y1.settle(80); return 1;');
     const p = await proxy({ praxis_deep_read: { op: 'pickup', job: s.json && s.json.job } }, A);
-    await proxy({ praxis_deep_read: { op: 'confirm', job: s.json && s.json.job } }, A);   // Y1b: deleted at the confirm, not the pickup
-    return [p.json && p.json.status, p.json && (p.json.code || p.json.stop), await W('__y1.jobs().length')];
+    await proxy({ praxis_deep_read: { op: 'confirm', job: s.json && s.json.job } }, A);   // Y1b: emptied at the confirm, not the pickup
+    return [p.json && p.json.status, p.json && (p.json.code || p.json.stop), await W('__y1.held().length')];
   };
-  check('Y5 an upstream HTTP failure is a named error, the doc gone after the confirm', await runOne({ http: 529 }), ['error', 'deep_read_upstream_http_529', 0]);
+  check('Y5 an upstream HTTP failure is a named error, nothing held after the confirm', await runOne({ http: 529 }), ['error', 'deep_read_upstream_http_529', 0]);
   check('Y5 a stream that breaks before its end is a named error, not an empty reply', await runOne({ text: '{"books":[', broken: true }), ['error', 'deep_read_stream_broken', 0]);
   check('Y5 a cut-off reply comes back with its stop reason (the client names it)', await runOne({ text: '{"books":[{"i":1', stop: 'max_tokens' }), ['done', 'max_tokens', 0]);
   await ev(reset + 'return 1;');
@@ -192,7 +192,7 @@ rigSuite(async function () {
   await P.wait(1500);
   const lsBefore = await P.ev(snap), cloudBefore = rig.cloud.log.length;
   const ok = await ev(reset + "__y1.anthropicScript.push({ text: 'REPLY', stop: 'end_turn', inTok: 2000, outTok: 3000 }); " +
-    "const seen = []; const res = await deepReadSendStep({ system: DEEP_READ_STEP1, user: 'u', maxTokens: 32000, effort: 'medium' }, { pollMs: 40, onStatus: (w) => seen.push(w) }); return { res: res, seen: seen, enforce: __y1.enforceCalls, jobs: __y1.jobs().length };");
+    "const seen = []; const res = await deepReadSendStep({ system: DEEP_READ_STEP1, user: 'u', maxTokens: 32000, effort: 'medium' }, { pollMs: 40, onStatus: (w) => seen.push(w) }); return { res: res, seen: seen, enforce: __y1.enforceCalls, jobs: __y1.held().length };");
   check('Y6 the client gets the reply and its usage', [ok.res.text, ok.res.stop, J(ok.res.usage)], ['REPLY', 'end_turn', '{"input":2000,"output":3000,"cacheRead":0,"cacheWrite":0}']);
   check('Y6 ... counted once however many pickups; nothing left held', [ok.enforce, ok.jobs, ok.seen[0], ok.seen[ok.seen.length - 1]], [1, 0, 'sending', 'done']);
   const flaky = await ev(reset + "__y1.failPickups = 2; __y1.anthropicScript.push({ text: 'AFTER-503', stop: 'end_turn', inTok: 1, outTok: 1 }); " +
@@ -224,7 +224,7 @@ rigSuite(async function () {
     "return [1, 2, 3].map((n) => [cut(n) && cut(n).length, have(n) && have(n).length, cut(n) !== null && cut(n) === have(n)]);");
   check('Y7 STEP 1: 2,701 characters, equal to the file', texts[0], [2701, 2701, true]);
   check('Y7 STEP 2: 2,386 characters, equal to the file', texts[1], [2386, 2386, true]);
-  check('Y7 STEP 3: 5,940 characters, equal to the file', texts[2], [5940, 5940, true]);
+  check('Y7 STEP 3: 6,053 characters, equal to the file', texts[2], [6053, 6053, true]);
 
   // ---------------------------------------------------------------- Y8 the hidden page
   await stage('Y8', 'the hidden #deepread page (Y1b: the test page)');

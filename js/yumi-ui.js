@@ -1805,7 +1805,7 @@ function openLensSayBack(target) {
   yumiPanelEl.classList.add('yumi-panel-open');
   yumiSayBack = {
     target: target,
-    first: { name: rec.name, lead: rec.lead, close: rec.close, q: rec.q, look: rec.look, n: rec.bookIds.length },
+    first: { name: rec.name, lead: lensHers(rec, rec.lead), close: rec.close, q: lensHers(rec, rec.q), look: rec.look, n: rec.bookIds.length },
     prior: Math.max(0, (typeof rec.round === 'number' ? rec.round : 1) - 1),   // re-readings already kept
     rounds: [], busy: false, err: '', naming: false
   };

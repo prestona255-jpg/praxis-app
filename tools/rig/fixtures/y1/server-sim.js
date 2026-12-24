@@ -132,6 +132,7 @@
       return new Response('{}', { status: 400 });
     }
     if (/\/\.netlify\/functions\/deep-read-background$/.test(url)) {
+      if (W.failBg > 0) { W.failBg--; W.bgRefused++; return new Response('', { status: 500 }); }   // lost-send: the background call refused
       W.bgInvocations.push({ url: url, body: opts.body });
       const body = opts.body;
       setTimeout(() => { W.runBackground(body); }, 0);
@@ -175,6 +176,18 @@
     return { missing: W.missing };
   };
   W.mod = function (f) { return makeRequire('')('./' + f); };
+  // lost-send: the jobs that still hold something: from v3.362 a confirmed job leaves an empty marker (a status and a clock value)
+  W.held = function () { return W.jobs().filter((id) => { const d = W.job(id); return !(d && d.status && d.status.stringValue === 'confirmed' && Object.keys(d).length === 2); }); };
+  // lost-send: a broken copy of one server file (every part must be there exactly once); W.unpatch() puts the tree's own back
+  const OWN = {};
+  W.patch = function (f, from, to) {
+    const t = String(W.files[f] || '').replace(/\r\n/g, '\n').split(from);
+    if (t.length !== 2) { return 'the part is there ' + (t.length - 1) + ' times'; }
+    if (OWN[f] === undefined) { OWN[f] = W.files[f]; }
+    W.files[f] = t.join(to); Object.keys(MOD).forEach((k) => { delete MOD[k]; });
+    return 'broken';
+  };
+  W.unpatch = function () { Object.keys(OWN).forEach((f) => { W.files[f] = OWN[f]; delete OWN[f]; }); Object.keys(MOD).forEach((k) => { delete MOD[k]; }); };
   W.env.PRAXIS_CLIENT_KEY = 'rig-client-key';
   W.env.PRAXIS_SA_KEY = 'rig-sa';
   W.env.ANTHROPIC_API_KEY = 'rig-anthropic';
@@ -204,6 +217,10 @@
   // the device's own fetch: claude-proxy goes to the simulated proxy, as the signed-in client.
   const realFetch = window.fetch.bind(window);
   W.clientCalls = [];
+  // lost-send: W.onStart(parsed, n) says what happens to the n-th start the device sends: 'fail' (it never leaves the
+  // phone: WebKit's own words), 'drop' (the server gets it, the answer is lost), 'hang' (the server gets it, no answer ever
+  // comes), 'off' (it never arrives and never answers); anything else goes through. W.starts counts them.
+  W.onStart = null; W.starts = 0; W.failBg = 0; W.bgRefused = 0;
   W.routeClient = function (on) {
     window.fetch = !on ? realFetch : async function (url, opts) {
       if (/\/\.netlify\/functions\/claude-proxy$/.test(String(url))) {
@@ -212,6 +229,15 @@
         hdr.host = 'rig.test';
         const parsed = JSON.parse(opts.body);
         W.clientCalls.push(parsed);
+        const start = !!(parsed.praxis_deep_read && parsed.praxis_deep_read.op === 'start');
+        const fate = start && typeof W.onStart === 'function' ? W.onStart(parsed, ++W.starts) : '';
+        if (fate === 'fail') { throw new TypeError('Load failed'); }
+        if (fate === 'off') { return new Promise(function () {}); }
+        if (fate === 'drop' || fate === 'hang') {
+          await W.mod('claude-proxy.js').handler({ httpMethod: 'POST', headers: hdr, body: opts.body, isBase64Encoded: false });
+          if (fate === 'hang') { return new Promise(function () {}); }
+          throw new TypeError('Load failed');
+        }
         if (W.failPickups > 0 && parsed.praxis_deep_read && parsed.praxis_deep_read.op === 'pickup') {   // a passing 503
           W.failPickups--;
           return new Response(JSON.stringify({ code: 'deep_read_unavailable' }), { status: 503 });

@@ -134,6 +134,13 @@ syntax. Guard the seams:
 Praxis: vanilla-JS theory-publishing platform with an AI persona, Yumi. Pure static site on Netlify; Firebase/Firestore backend. Live: praxis-reading.netlify.app. Work on `main` by default. Use worktrees only for parallel lanes, and only via the Worktree & Merge Protocol below — never freehand.
 
 ## How we work
+- **ONE RECON PASS, THEN BUILD** (ruled 23 Dec 2026). A build opens with one read-only recon pass that runs Stage 0
+  and the plan's red-team together and brings back every question at once. After Preston answers, the build runs to
+  the commit stop without another gate, unless a mechanical halt or a new fork stops it. "commit" and "push" stay
+  two separate words from Preston.
+- **LOOK-ONLY BUILDS** (ruled 23 Dec 2026). For a LOOK-ONLY build, a PASS from `.claude/agents/praxis-reviewer.md`
+  stands in for the chat's diff read; a DATA build still brings the staged diff to the chat.
+
 Two tools: a Claude chat is the design partner and brief author; you (Claude Code) are the executor. Engineering mode — lead with the conclusion, work in staged briefs with PASS/FAIL checkpoints, never bundle unrelated changes into one commit.
 
 ## MODEL LAW v2 — ratified 2026-07-16 · SONNET CHECKS · OPUS EXECUTES · FABLE DESIGNS
@@ -144,8 +151,9 @@ handoff states its model explicitly, every time.
 1. **SONNET CHECKS.** Gate agents — `fix-red-team`, `praxis-reviewer`, `repo-mapper`, `praxis-recon` —
    run **Sonnet, frontmatter-pinned, regardless of the driver/session model.** Measurement and
    verification do not need the deeper model; the evidence standard is identical either way.
-2. **OPUS EXECUTES.** Sessions executing **already-ruled** work — banded slices, fix sessions, sweeps,
-   close-outs — run **Opus 4.8 at default effort.**
+2. **OPUS EXECUTES.** Build sessions — any session executing **already-ruled** work: banded slices, fix
+   sessions, sweeps, close-outs — run **Opus 5.6** (Preston's word of 21 Dec 2026; it was Opus 4.8). The gate
+   agents keep their pinned model (1).
 3. **FABLE DESIGNS.** Deep rounds carrying **substantial UNRULED judgment** run **Fable 5 at DEFAULT
    (high) effort — never ultracode or max on Fable.** Named Fable rounds: **R-ARC Wave C · R10
    Connections · R11 Social-Discovery**, and future rounds matching the profile.

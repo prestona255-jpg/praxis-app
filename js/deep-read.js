@@ -15,11 +15,12 @@
 // What this file holds:
 //   - the three instruction texts, character for character from
 //     tools/rig/fixtures/y1/y1-yumi-instructions.md (STEP 1 2,701 · STEP 2 2,386 ·
-//     STEP 3 5,940 characters, Y3's explanation x in it; the rig suite y1a compares them);
+//     STEP 3 6,053 characters, Y3's explanation x in it; the rig suite y1a compares them);
 //   - deepReadSendStep (Y1a): sends ONE request through the long-step path
 //     (claude-proxy -> a background function -> the reply held for pickup), waits
 //     for the reply (at most 6 minutes, Y1b) and confirms it has it (Y1b: only then
-//     does the server delete the held reply);
+//     does the server drop the held reply). lost-send (v3.362): a dropped send is sent
+//     again under the same key, and is never paid twice;
 //   - the engine (Y1b): deepReadGather (the shelf, the notes Yumi may see, the lens
 //     names, the values), deepReadSplit (the answers into thoughts), and deepReadRun
 //     (step 1 map, step 2 one request a group three at a time, step 3 lenses), with
@@ -124,13 +125,13 @@ var DEEP_READ_STEP3 =
   '- q: one question the lens would hold for the reader, at most 110 characters, ending in a question mark. The question is about the idea the books hold. Across all your lenses, at most one question may be set in the reader\'s job or school. If a question uses a fact the reader told you about their life, the id of that sentence must be in said.\n' +
   '\n' +
   'What you may say about the reader:\n' +
-  '- You may point to what they said, by id. The app prints their exact words, exactly as they wrote them, mistakes included. Never correct, complete or reword them.\n' +
+  '- You may point to what they said by putting its id in said. The app prints their exact words, exactly as they wrote them, mistakes included. Never correct, complete or reword them.\n' +
   '- You may ask them a question.\n' +
   '- You may not claim anything about their inner life, habits, feelings or motives: never "you keep circling", "you seem drawn to", "you love", "you tend to". You never tell the reader what kind of person they are.\n' +
   '\n' +
   'Never:\n' +
   '- write a quotation from any book, or put quotation marks around an author\'s words;\n' +
-  '- put the reader\'s sentences or notes into tie, q or x. Cite ids instead. The lens name is the one place a few of their words may appear;\n' +
+  '- put the reader\'s sentences or notes into tie, q or x. Their ids go in said and notes and nowhere else: never write an id such as a1.2 or n3 in the name, tie, q or x. The lens name is the one place a few of their words may appear;\n' +
   '- propose a lens that repeats or lightly rewords one they keep, have set aside or have turned down, or a value they have declared;\n' +
   '- name a book that is not on the shelf, or give a book to an author other than the one listed.\n' +
   '\n' +
@@ -235,7 +236,7 @@ function deepReadError(code, extra) {
 
 // THE ONE FUNCTION: send one request and wait for Yumi's reply.
 //   step = { system, user, maxTokens, effort }
-//   opts = { onStatus(word), pollMs, waitMs } (all optional)
+//   opts = { onStatus(word), pollMs, waitMs, hold, stopped() } (all optional)
 // Resolves { text, stop, usage: { input, output, cacheRead, cacheWrite }, ms, serverMs, confirmed }.
 // Rejects with a named error, never an empty result: deep_read_too_large (before
 // any network), consent_required / sign_in_required (aiProxyRequest, before any
@@ -243,11 +244,87 @@ function deepReadError(code, extra) {
 // server's own codes), deep_read_cut_off (stop max_tokens), deep_read_refusal,
 // deep_read_empty, deep_read_timeout (6 minutes), deep_read_network, and the
 // background function's named failures (deep_read_upstream_*, deep_read_stream_broken).
+//
+// lost-send (v3.362, Issues #64): THE SEND THAT CAN BE SENT AGAIN. Each request has one hold, made by deepReadAsk and
+// kept until its reply is in hand: { key, uid, first, job, guess, t0 }. The key goes with the start and names the job on
+// the server, so the same start sent again finds the job already there: no second paid call. A start that is
+// dropped, or unanswered for 30 s, or met by a passing 502 / 503 / 504, is sent again by itself (deepReadStart). Ten
+// minutes after the first send the app only asks for the reply, never sends that key again: the server forgets a job
+// after 15 minutes, and a start after that would be a new paid call.
+var DEEP_READ_START_MS  = 30000;
+var DEEP_READ_RESEND_MS = [ 2000, 5000, 10000, 20000 ];
+var DEEP_READ_RESEND_TO = 10 * 60 * 1000;
+function deepReadHold(uid) {
+  var hex = '0123456789abcdef', a = [], i, out = '', c = (typeof window !== 'undefined') ? (window.crypto || window.msCrypto) : null;
+  if (c && c.getRandomValues && typeof Uint8Array === 'function') { a = new Uint8Array(32); c.getRandomValues(a); }
+  else { for (i = 0; i < 32; i++) { a.push(Math.floor(Math.random() * 256)); } }
+  for (i = 0; i < 32; i++) { out = out + hex.charAt(a[i] % 16); }
+  return { key: out, uid: uid || '', first: 0, job: '', guess: false, t0: 0 };
+}
+function deepReadFbUid() {
+  var u = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  return (u && u.uid) ? u.uid : '';
+}
+// A start's failure that a second try may mend. The key makes the second try free of a second paid call.
+function deepReadPassing(status, code) {
+  if (status !== 502 && status !== 503 && status !== 504) { return false; }
+  return !code || code === 'deep_read_unavailable' || code === 'deep_read_start_failed';
+}
+// Send the start until the server answers it. Resolves the job's id. With the page in the back nothing is sent AGAIN; its
+// return to the front sends at once. Out of tries: deep_read_no_connection (kind 'lost'), which deepReadAsk turns into a pause.
+function deepReadStart(url, body, H, stopped) {
+  return new Promise(function (resolve0, reject0) {
+    var tries = 0, timer = null, ended = false;
+    function off() {
+      var w = deepReadAway.waiters, k;
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      for (k = w.length - 1; k >= 0; k--) { if (w[k] === wake) { w.splice(k, 1); } }
+    }
+    function finish(f, v) { if (!ended) { ended = true; off(); f(v); } }
+    function wake() { off(); send(); }
+    function due() { timer = null; if (deepReadHidden()) { return; } wake(); }   // in the back: the return wakes it
+    function missed(code, status) {
+      if (stopped() || tries > DEEP_READ_RESEND_MS.length) {
+        finish(reject0, deepReadError('deep_read_no_connection', { kind: 'lost', last: code, status: status || 0 }));
+        return;
+      }
+      deepReadAway.waiters.push(wake);
+      timer = setTimeout(due, DEEP_READ_RESEND_MS[tries - 1]);
+    }
+    function send() {
+      var over = false, cut, fb = deepReadFbUid(), now = new Date().getTime();
+      if (ended) { return; }
+      if (stopped()) { finish(reject0, deepReadError('deep_read_no_connection', { kind: 'lost', last: 'stopped' })); return; }
+      if (H.uid && fb && fb !== H.uid) { finish(reject0, deepReadError('deep_read_uid_mismatch')); return; }
+      if (H.first && Math.abs(now - H.first) >= DEEP_READ_RESEND_TO) { H.guess = true; finish(resolve0, H.uid + '__' + H.key); return; }
+      if (!H.first) { H.first = now; }
+      tries++;
+      cut = setTimeout(function () { if (!over) { over = true; missed('no answer', 0); } }, DEEP_READ_START_MS);
+      aiProxyRequest(url, body).then(function (r) {
+        var j = r.json || {}, code = (typeof j.code === 'string') ? j.code : '';
+        if (over) { return; }
+        over = true; clearTimeout(cut);
+        if (r.status === 202 && typeof j.job === 'string') { finish(resolve0, j.job); return; }
+        if (deepReadPassing(r.status, code)) { missed(code || ('http ' + r.status), r.status); return; }
+        if (r.status === 410 && code === 'deep_read_expired') { finish(reject0, deepReadError('deep_read_reply_gone', { status: 410, server: code, away: 0 })); return; }
+        finish(reject0, deepReadError(code || ('deep_read_http_' + r.status), { status: r.status, resetAt: j.resetAt || null }));
+      }, function (err) {
+        var code = (err && typeof err.code === 'string') ? err.code : '';
+        if (over) { return; }
+        over = true; clearTimeout(cut);
+        if (code === 'consent_required' || code === 'sign_in_required' || (code.indexOf('auth/') === 0 && code !== 'auth/network-request-failed')) { finish(reject0, err); return; }
+        missed((err && err.message) || 'dropped', 0);
+      });
+    }
+    send();
+  });
+}
 function deepReadSendStep(step, opts) {
   var o = opts || {};
   var s = step || {};
+  var H = o.hold || deepReadHold(deepReadFbUid());
   var body = {
-    praxis_deep_read: { op: 'start' },
+    praxis_deep_read: { op: 'start', key: H.key },
     model:         DEEP_READ_MODEL,
     max_tokens:    s.maxTokens,
     system:        s.system,
@@ -258,23 +335,22 @@ function deepReadSendStep(step, opts) {
   var bytes = deepReadUtf8Bytes(JSON.stringify(body));
   if (bytes > DEEP_READ_MAX_BYTES) { return Promise.reject(deepReadError('deep_read_too_large', { bytes: bytes })); }
   var url = PRAXIS_API_BASE + DEEP_READ_PROXY_PATH;
-  var t0 = new Date().getTime(), away0 = deepReadAwayMs();   // Y2b: time in the back is counted from here
   var pollMs = (typeof o.pollMs === 'number') ? o.pollMs : DEEP_READ_POLL_MS;
   var waitMs = (typeof o.waitMs === 'number') ? o.waitMs : DEEP_READ_WAIT_MS;
   function say(w) { if (typeof o.onStatus === 'function') { try { o.onStatus(w); } catch (e) {} } }
-  say('sending');
-  return aiProxyRequest(url, body).then(function (r) {
-    var j = r.json || {};
-    if (r.status !== 202 || typeof j.job !== 'string') {
-      throw deepReadError((typeof j.code === 'string') ? j.code : ('deep_read_http_' + r.status),
-                          { status: r.status, resetAt: j.resetAt || null });
-    }
+  if (!H.t0) { H.t0 = new Date().getTime(); }
+  // The 6 minutes (time in front, Y2b) start when the server has the request, and again each time the reader waits on.
+  function wait(job) {
+    H.job = job;
     say('queued');
-    return deepReadWaitFor(url, j.job, t0, pollMs, waitMs, say, away0);
-  });
+    return deepReadWaitFor(url, job, new Date().getTime(), pollMs, waitMs, say, deepReadAwayMs(), H);
+  }
+  if (H.job) { return wait(H.job); }   // paused while waiting: only ask for the reply, nothing is sent
+  say('sending');
+  return deepReadStart(url, body, H, (typeof o.stopped === 'function') ? o.stopped : function () { return false; }).then(wait);
 }
 
-// Y1b: tell the server the app has the reply, so it deletes it. Resolves true or
+// Y1b: tell the server the app has the reply, so it drops it (from lost-send, an empty marker stays until the sweep). Resolves true or
 // false, never rejects: a lost confirm never fails a step (the 15-minute rule and
 // the scheduled sweep remove the held reply then). A confirm that hangs is given up
 // after DEEP_READ_CONFIRM_MS (red-team N6), so it can never hold a step past its limit.
@@ -297,8 +373,10 @@ function deepReadConfirm(url, job) {
 // the page's return to the front asks at once (deepReadAway.waiters); a reply the server no
 // longer holds (410 deep_read_expired, 404 deep_read_no_job) is the named error
 // deep_read_reply_gone, which deepReadAsk turns into a pause.
-function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0) {
-  var a0 = (typeof away0 === 'number') ? away0 : deepReadAwayMs();
+// lost-send (v3.362): so do three misses in a row (kind 'lost') and the 6-minute limit (kind 'slow'): the reply may
+// still be held, so the reader can go on asking for it (hold: the request's own record).
+function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0, hold) {
+  var a0 = (typeof away0 === 'number') ? away0 : deepReadAwayMs(), sent = (hold && hold.t0) ? hold.t0 : t0;
   return new Promise(function (resolve0, reject0) {
     var misses = 0, timer = null;
     function off() {
@@ -312,14 +390,14 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0) {
     function front() { return new Date().getTime() - t0 - (deepReadAwayMs() - a0); }
     deepReadAway.waiters.push(wake);
     function later() {
-      if (front() > waitMs) { reject(deepReadError('deep_read_timeout', { ms: new Date().getTime() - t0 })); return; }
+      if (front() > waitMs) { reject(deepReadError('deep_read_timeout', { kind: 'slow', ms: new Date().getTime() - sent })); return; }
       timer = setTimeout(ask, pollMs);
     }
     function settle(j) {
       var u = j.usage || {};
       var res = { text: (typeof j.reply === 'string') ? j.reply : '', stop: (typeof j.stop === 'string') ? j.stop : '',
                   usage: { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0 },
-                  ms: new Date().getTime() - t0, serverMs: j.ms || 0, confirmed: false };
+                  ms: new Date().getTime() - sent, serverMs: j.ms || 0, confirmed: false };
       deepReadConfirm(url, job).then(function (ok) {
         res.confirmed = ok;
         if (j.status === 'error') { reject(deepReadError((typeof j.code === 'string' && j.code) ? j.code : 'deep_read_failed', res)); return; }
@@ -332,19 +410,24 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0) {
       });
     }
     function ask() {
+      var over = false, cut;
       timer = null;
+      // lost-send: an ask that is never answered is a miss after 30 s, or the read would wait on it for ever
+      cut = setTimeout(function () { if (!over) { over = true; missed(); } }, DEEP_READ_START_MS);
       aiProxyRequest(url, { praxis_deep_read: { op: 'pickup', job: job } }).then(function (r) {
         var j = r.json || {};
+        if (over) { return; }
+        over = true; clearTimeout(cut);
         // A passing 502 / 503 / 504 (the host, or the store a moment unavailable) is
         // a miss like a dropped connection: the job may still be running.
         if (r.status === 502 || r.status === 503 || r.status === 504) {
           misses = misses + 1;
-          if (misses >= 3) { reject(deepReadError((typeof j.code === 'string') ? j.code : ('deep_read_http_' + r.status), { status: r.status })); return; }
+          if (misses >= 3) { reject(deepReadError((typeof j.code === 'string') ? j.code : ('deep_read_http_' + r.status), { kind: 'lost', status: r.status })); return; }
           later();
           return;
         }
         if ((r.status === 410 && j.code === 'deep_read_expired') || (r.status === 404 && j.code === 'deep_read_no_job')) {
-          reject(deepReadError('deep_read_reply_gone', { status: r.status, server: j.code, ms: new Date().getTime() - t0, away: deepReadAwayMs() - a0 }));
+          reject(deepReadError('deep_read_reply_gone', { status: r.status, server: j.code, guess: !!(hold && hold.guess), ms: new Date().getTime() - sent, away: deepReadAwayMs() - a0 }));
           return;
         }
         if (!r.ok) {
@@ -354,13 +437,18 @@ function deepReadWaitFor(url, job, t0, pollMs, waitMs, say, away0) {
         misses = 0;
         if (j.status === 'queued' || j.status === 'running') { say(j.status); later(); return; }
         if (j.status === 'done' || j.status === 'error') { settle(j); return; }
-        reject(deepReadError('deep_read_failed', { ms: new Date().getTime() - t0 }));
+        reject(deepReadError('deep_read_failed', { ms: new Date().getTime() - sent }));
       }, function (err) {
+        if (over) { return; }
+        over = true; clearTimeout(cut);
         if (err && (err.code === 'consent_required' || err.code === 'sign_in_required')) { reject(err); return; }
-        misses = misses + 1;                      // a dropped connection: try again; three in a row ends it
-        if (misses >= 3) { reject(deepReadError('deep_read_network')); return; }
-        later();
+        missed();
       });
+    }
+    function missed() {
+      misses = misses + 1;                        // a dropped connection: try again; three in a row ends it
+      if (misses >= 3) { reject(deepReadError('deep_read_network', { kind: 'lost' })); return; }
+      later();
     }
     timer = setTimeout(ask, pollMs);
   });
@@ -779,6 +867,41 @@ function deepReadXWhy(x) {
   return '';
 }
 
+// lost-send (v3.362, Issues #90, ruled 23 Dec 2026): AN ANSWER CODE IS NEVER SHOWN. Yumi is given the reader's answers and
+// notes by id (a1.2, n3), and wrote the ids into her sentences. This is the one door her words pass on the way to a
+// screen or back to her: the saved text is never changed. A sentence of the short list below that only points ("They sit
+// beside a3.5.") is left out, unless nothing would be left; anywhere else a code, or a list of them, reads "your
+// answer" or "your note". Text without a code comes back as it is, and so do the words inside a quoted line (curly marks): after a talk
+// her reading quotes the reader, whose words are never touched. lensHers: only a lens from a deep read was given ids.
+var LENS_CODE = '(?:[aA][1-3]\\.\\d{1,2}|n\\d{1,3})';
+var LENS_CODES = LENS_CODE + '(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or|to)\\s+|\\s*[&/' + String.fromCharCode(0x2013) + '-]\\s*)' + LENS_CODE + ')*';
+var LENS_CODE_ANY = new RegExp('\\b' + LENS_CODE + '\\b');
+var LENS_CODE_POINTER = new RegExp('(^|[.!?]["\')' + String.fromCharCode(0x201D, 0x2019) + ']*\\s+)(?:(?:They|These|These books|Both) (?:sit|stand|are) (?:beside|next to|near|with)|See) ' + LENS_CODES + '\\s*[.!?](?:\\s+|$)', 'g');
+var LENS_CODE_AFTER = new RegExp('\\b((?:(?:[Yy]our|[Tt]heir|[Tt]he reader\'s) (?:answers?|sentences?|thoughts?|notes?|words)|[Tt]he (?:answer|sentence|thought|note)))\\s+' + LENS_CODES + '\\b', 'g');
+var LENS_CODE_LIST = new RegExp('\\b(' + LENS_CODES + ')\\b(\'s|' + String.fromCharCode(0x2019) + 's)?', 'g');
+function lensCodeQuoted(s, at) {
+  var o = String.fromCharCode(0x201C), z = String.fromCharCode(0x201D);
+  return at > 0 && s.lastIndexOf(o, at) > s.lastIndexOf(z, at) && s.indexOf(z, at) !== -1;
+}
+function lensHers(rec, text) { return (rec && rec.deep) ? lensCodeFree(text) : text; }
+function lensCodeFree(text) {
+  var s = text, was, cut = false;
+  if (typeof s !== 'string' || !LENS_CODE_ANY.test(s)) { return text; }
+  do { was = s; s = s.replace(LENS_CODE_POINTER, function (all, lead, at) { return lensCodeQuoted(was, at + lead.length) ? all : lead; }); cut = cut || s !== was; } while (s !== was);
+  if (cut) { s = s.replace(/\s+$/, ''); }
+  if (s === '') { s = text; }
+  s = s.replace(LENS_CODE_AFTER, function (all, words, at) { return lensCodeQuoted(s, at) ? all : words; });   // "your answer a2.1" is not "your answer your answer"
+  return s.replace(LENS_CODE_LIST, function (all, codes, own, at) {
+    var w = [], before = s.substring(0, at), t, first = /^\s*$/.test(before) || /[.!?]["')\u201D\u2019]*\s+$/.test(before);
+    if (lensCodeQuoted(s, at)) { return all; }
+    if (/[aA]\d/.test(codes)) { w.push('your answer'); }
+    if (/n\d/.test(codes)) { w.push('your note'); }
+    t = w.join(' and ');
+    if (first) { t = 'Y' + t.substring(1); }
+    return t + (own || '');
+  });
+}
+
 // STEP 3: each lens is kept or dropped (with its reason); at most eight kept, the
 // first five shown. Returns { ok:false, why } only when the reply is not a JSON list.
 function deepReadCheckStep3(text, g, run, given) {
@@ -837,8 +960,18 @@ function deepReadCheckStep3(text, g, run, given) {
     if (why) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm || '(no name)'), why: why }); continue; }
     if (kept.length >= 8) { drops.push({ step: 3, what: 'lens ' + JSON.stringify(nm), why: 'over eight lenses' }); continue; }
     for (j = 0; j < books.length; j++) { if (run.known[books[j]] !== 'known') { thin.push(books[j]); } }
-    kept.push({ name: nm, source: L.source, said: said, notes: lnotes, books: books, ideas: ideas, thin: thin, tie: tie, x: L.x, q: q,
-                shown: kept.length < 5 });
+    // lost-send: every rule above judged what Yumi wrote; a code that slipped through is taken out now, never the lens
+    var clean = [], coded = [];
+    for (j = 0; j < ideas.length; j++) {
+      clean.push({ i: ideas[j].i, idea: lensCodeFree(ideas[j].idea) });
+      if (clean[j].idea !== ideas[j].idea) { coded.push('the idea for book ' + ideas[j].i); }
+    }
+    if (lensCodeFree(nm) !== nm) { coded.push('the name'); }
+    if (lensCodeFree(tie) !== tie) { coded.push('the tie'); }
+    if (lensCodeFree(L.x) !== L.x) { coded.push('the explanation'); }
+    if (lensCodeFree(q) !== q) { coded.push('the question'); }
+    kept.push({ name: lensCodeFree(nm), source: L.source, said: said, notes: lnotes, books: books, ideas: clean, thin: thin, tie: lensCodeFree(tie), x: lensCodeFree(L.x), q: lensCodeFree(q),
+                coded: coded, shown: kept.length < 5 });
   }
   return { ok: true, lenses: kept, drops: drops };
 }
@@ -853,13 +986,18 @@ function deepReadCheckStep3(text, g, run, given) {
 // reader taps "Run step N again" (run.again: the same request, once more, a new paid request) or
 // "End the read" (run.endGone: the read ends and keeps nothing). Its siblings carry on; once
 // another request of the run has failed, a waiting one ends with that failure (red-team N5).
+// lost-send (v3.362, ruled 23 Dec): a request whose send never got through, or whose pickups fail three times, or that is
+// unanswered after 6 minutes, waits the same way (kind 'lost' or 'slow'), but going on uses THE SAME hold (`was`): the
+// same key, or only the pickup, so it never pays twice. Only a reply that is gone, and the one re-ask after a failed
+// check, are new requests with a new hold.
 function deepReadAsk(run, stepNo, label, req, check) {
-  function one(attempt, again) {
+  function one(attempt, again, was) {
     run.active++; if (run.active > run.maxActive) { run.maxActive = run.active; }
-    var rec = { step: stepNo, label: label, attempt: attempt, again: !!again, ms: 0, serverMs: 0, usage: null, stop: '', text: '', error: '' };
-    run.calls.push(rec);
+    var hold = was ? was.hold : deepReadHold(run.uid);
+    var rec = was ? was.rec : { step: stepNo, label: label, attempt: attempt, again: !!again, ms: 0, serverMs: 0, usage: null, stop: '', text: '', error: '' };
+    if (was) { rec.error = ''; } else { run.calls.push(rec); }
     run.say(stepNo, label + (attempt > 1 ? ' (asked again)' : '') + (again ? ' (sent again)' : ''));
-    return deepReadSendStep(req, { pollMs: run.pollMs, waitMs: run.waitMs }).then(function (res) {
+    return deepReadSendStep(req, { pollMs: run.pollMs, waitMs: run.waitMs, hold: hold, stopped: function () { return !!(run.failed || run.ended); } }).then(function (res) {
       run.active--;
       rec.ms = res.ms; rec.serverMs = res.serverMs; rec.usage = res.usage; rec.stop = res.stop; rec.text = res.text;
       var c = check(res.text);
@@ -879,9 +1017,10 @@ function deepReadAsk(run, stepNo, label, req, check) {
       if (typeof e.text === 'string') { rec.text = e.text; }
       if (typeof e.stop === 'string') { rec.stop = e.stop; }
       if (!e.step) { e.step = stepNo; e.label = label; }
-      if (e.code === 'deep_read_reply_gone' && typeof run.onGone === 'function' && !run.failed && !run.ended) {
+      if ((e.code === 'deep_read_reply_gone' || e.kind === 'lost' || e.kind === 'slow') && typeof run.onGone === 'function' && !run.failed && !run.ended) {
         return new Promise(function (res, rej) {
-          run.gone.push({ step: stepNo, label: label, err: e, again: function () { res(one(attempt, true)); }, end: function () { rej(e); } });
+          run.gone.push({ step: stepNo, label: label, err: e, kind: (e.code === 'deep_read_reply_gone') ? 'gone' : e.kind, end: function () { rej(e); },
+            again: function () { res((e.code === 'deep_read_reply_gone') ? one(attempt, true) : one(attempt, again, { hold: hold, rec: rec })); } });
           try { run.onGone(run); } catch (x) {}
         });
       }
@@ -1066,6 +1205,7 @@ function deepReadResultText(run, err) {
     L.push('   tie: ' + x.tie);
     L.push('   explanation: ' + x.x);   // Y3
     L.push('   question: ' + x.q);
+    if (x.coded && x.coded.length) { L.push('   an answer code was taken out of ' + x.coded.join(', ')); }   // lost-send
   }
   L.push('');
   L.push('DROPPED (' + run.drops.length + ')');
@@ -1198,9 +1338,9 @@ function deepReadKeptText(uid) {
       L.push('   book ' + x.books[j] + '. ' + b.title + (b.author ? ' -- ' + b.author : '') + (b.know === 'known' ? '' : ' (thin)') +
         (on.hasOwnProperty('b:' + b.id) ? '' : ' (no longer on your shelf)'));
     }
-    L.push('   tie: ' + x.tie);
-    if (typeof x.x === 'string' && x.x) { L.push('   explanation: ' + x.x); }   // Y3; a reading made before it has none
-    L.push('   question: ' + x.q);
+    L.push('   tie: ' + lensCodeFree(x.tie));   // lost-send: her sentences without codes; the ids beside the reader's own words stay
+    if (typeof x.x === 'string' && x.x) { L.push('   explanation: ' + lensCodeFree(x.x)); }   // Y3; a reading made before it has none
+    L.push('   question: ' + lensCodeFree(x.q));
   }
   L.push('');
   L.push('THE MAP (step 1)');
@@ -1217,15 +1357,43 @@ function deepReadKeptText(uid) {
   return L.join('\n');
 }
 
-// The plain words for a paused read (ruled F8).
+// The waiting requests of one kind: 'gone' (going on is a new paid request), 'lost' or 'slow' (going on is free).
+function deepReadGoneOf(run, kind) {
+  var g = (run && run.gone) ? run.gone : [], out = [], k;
+  for (k = 0; k < g.length; k++) { if (g[k].kind === kind) { out.push(g[k]); } }
+  return out;
+}
+// The button that goes on: the paid words win when a pause holds both kinds.
+function deepReadGoLabel(run) {
+  if (deepReadGoneOf(run, 'gone').length) { return 'Run step ' + run.gone[0].step + ' again'; }
+  return deepReadGoneOf(run, 'lost').length ? 'Try again' : 'Keep waiting';
+}
+// The plain words for a paused read (ruled F8; the 'lost' and 'slow' words, lost-send, ruled 23 Dec 2026).
 function deepReadGoneLine(run) {
-  var g = run && run.gone && run.gone.length ? run.gone : [], f = g[0], k, mins = 0, expired = false;
-  if (!f) { return ''; }
+  var g = deepReadGoneOf(run, 'gone'), lost = deepReadGoneOf(run, 'lost'), slow = deepReadGoneOf(run, 'slow'), kept = ' The steps already done are kept while this page stays open. ', s = '';
+  if (g.length) { s = deepReadReplyGoneLine(g) + (lost.length || slow.length ? ' The other waiting requests of this step go on without a new payment.' : ''); }
+  else if (lost.length) {
+    s = 'The connection dropped at step ' + lost[0].step + ', so this page could not reach the server.' + kept +
+      'Try again does not pay twice: if Yumi has already answered, the page picks that answer up. "End the read" ends it and keeps nothing.';
+  } else if (slow.length) {
+    s = 'Yumi has not answered step ' + slow[0].step + ' after 6 minutes.' + kept +
+      '"Keep waiting" goes on waiting for the same answer and pays nothing new. "End the read" ends it and keeps nothing.';
+  }
+  return s;
+}
+function deepReadReplyGoneLine(g) {
+  var f = g[0], k, mins = 0, expired = false, guess = true;
   for (k = 0; k < g.length; k++) {
     if (g[k].err && g[k].err.server === 'deep_read_expired') { expired = true; }
     if (g[k].err && typeof g[k].err.away === 'number' && g[k].err.away > mins) { mins = g[k].err.away; }
+    if (!g[k].err || !g[k].err.guess) { guess = false; }
   }
   mins = Math.round(mins / 60000);
+  // lost-send: the send was never answered, and ten minutes on the server has nothing under its key
+  if (guess) {
+    return 'The connection dropped at step ' + f.step + ', and the server holds no answer to it now (deep_read_reply_gone). ' +
+      'The steps already done are kept while this page stays open. "Run step ' + f.step + ' again" sends the request once more, which may be a new paid request. "End the read" ends it and keeps nothing.';
+  }
   return 'Yumi\'s reply ' + (g.length > 1 ? 'to ' + g.length + ' requests of step ' + f.step : 'for step ' + f.step + ' (' + f.label + ')') +
     ' is no longer on the server, so this page could not pick it up (deep_read_reply_gone). ' +
     (expired ? 'The server keeps a reply for 15 minutes from when the step was sent' + (mins > 0 ? ', and this page was in the background for about ' + mins + (mins === 1 ? ' minute' : ' minutes') : '') + '. '
@@ -1250,7 +1418,7 @@ function deepReadRefusalLine(err) {
   if (c === 'deep_read_not_loaded') { return 'Your shelf and notes are still loading. Try again in a moment.'; }
   if (c === 'deep_read_shelf_too_small') { return 'A deep read needs at least five books on the shelf. Nothing was sent.'; }
   if (c === 'deep_read_uid_mismatch') { return 'The signed-in account does not match this device\'s account. Nothing was sent.'; }
-  if (c === 'deep_read_reply_gone' && err.ended) { return 'You ended the read. Nothing was kept.'; }   // Y2b
+  if (err && err.ended) { return 'You ended the read. Nothing was kept.'; }   // Y2b; lost-send: any pause can be ended
   if (c === 'deep_read_too_large') { return 'One request is over the 240,000-byte limit. Nothing more was sent.'; }
   return '';
 }
@@ -1423,7 +1591,7 @@ function renderDeepReadPage() {
     var gone = el('p', 'book-review-sub deepread-gone', deepReadGoneLine(P.gone));
     gone.setAttribute('role', 'alert');
     var gActs = el('div', 'shelf-bulk-editor-actions');
-    var again = el('button', 'review-confirm deepread-again', 'Run step ' + P.gone.gone[0].step + ' again'); again.type = 'button';
+    var again = el('button', 'review-confirm deepread-again', deepReadGoLabel(P.gone)); again.type = 'button';
     var endBtn = el('button', 'review-mark-all deepread-end', 'End the read'); endBtn.type = 'button';
     again.addEventListener('click', function () { var r = P.gone; if (!r) { return; } P.gone = null; deepReadLockOn(false); r.again(); deepReadRepaint(); });
     endBtn.addEventListener('click', function () { var r = P.gone; if (!r) { return; } P.gone = null; r.endGone(true); deepReadRepaint(); });

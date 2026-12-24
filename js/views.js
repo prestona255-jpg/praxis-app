@@ -30245,7 +30245,7 @@ function lxCovers(ids, outIds, clauses, pick, onPick) {
 }
 function lxReading(rec) {
   var p = lxEl('p', 'lx-read'), i, id;
-  p.appendChild(document.createTextNode(rec.lead || ''));
+  p.appendChild(document.createTextNode(lensHers(rec, rec.lead || '')));   // lost-send: no answer code on a screen (deep-read.js)
   for (i = 0; i < rec.bookIds.length; i++) {
     id = rec.bookIds[i];
     if (rec.clauses && rec.clauses[id]) { p.appendChild(document.createTextNode(' ')); p.appendChild(lxEl('span', 'cl', rec.clauses[id])); }
@@ -30549,7 +30549,7 @@ function renderLensesPage() {
         r.appendChild(lxMark(o.look, o.name));
         var tx = lxEl('span', 'tx');
         tx.appendChild(lxEl('em', '', o.name));
-        tx.appendChild(lxEl('small', '', o.deep ? lxPlural(o.bookIds.length, 'book') + ' · ' + o.q : (o.lead ? o.lead + ' ' : '') + lxPlural(o.bookIds.length, 'book') + '.'));
+        tx.appendChild(lxEl('small', '', o.deep ? lxPlural(o.bookIds.length, 'book') + ' · ' + lensCodeFree(o.q) : (o.lead ? o.lead + ' ' : '') + lxPlural(o.bookIds.length, 'book') + '.'));
         r.appendChild(tx);
         r.appendChild(lxEl('span', 'chev', '›'));
         r.setAttribute('aria-label', o.name + ', set aside for later. Opens it.');
@@ -30570,7 +30570,7 @@ function renderLensesPage() {
       r.appendChild(lxMark(t.look, t.name));
       var tx = lxEl('span', 'tx');
       tx.appendChild(lxEl('em', '', t.name));
-      tx.appendChild(lxEl('small', '', (t.origin === 'hers' ? 'From Yumi · ' : 'Yours · ') + lxPlural(t.bookIds.length, 'book') + (t.q ? ' · ' + t.q : '')));
+      tx.appendChild(lxEl('small', '', (t.origin === 'hers' ? 'From Yumi · ' : 'Yours · ') + lxPlural(t.bookIds.length, 'book') + (t.q ? ' · ' + lensHers(t, t.q) : '')));
       r.appendChild(tx);
       r.appendChild(lxEl('span', 'chev', '›'));
       kc.appendChild(r);
@@ -30791,7 +30791,7 @@ function openLensSheet(themeId) {
     }
     sh.appendChild(lxEl('span', 'lx-cnt', (hers ? 'FROM YUMI' : 'YOURS') + ' · ' + lxPlural(t.bookIds.length, 'BOOK').toUpperCase() +
       ' · ' + readN + ' READ · ' + lxPlural(lxNotesOn(uid, t.bookIds.concat(t.leftOuts)), 'NOTE').toUpperCase()));
-    if (t.q) { sh.appendChild(lxQuestion('Yumi’s question · pinned to this lens', t.q)); }
+    if (t.q) { sh.appendChild(lxQuestion('Yumi’s question · pinned to this lens', lensHers(t, t.q))); }
     var rd = lxEl('div');
     rd.appendChild(lxQl('Her reading'));
     var floorN = lensShelfCount(uid), floorOk = floorN >= LENS_OFFER_FLOOR;   // no lens call under five books
@@ -31136,7 +31136,7 @@ function renderOpenLens(themeId) {
     if (t.q) {
       var q = lxEl('div', 'ol-q');
       q.appendChild(lxEl('span', 'ol-lbl', 'Yumi’s question'));
-      q.appendChild(lxEl('em', '', t.q));
+      q.appendChild(lxEl('em', '', lensHers(t, t.q)));
       top.appendChild(q);
     }
     if (!rested && read && floorOk) {
@@ -31229,7 +31229,7 @@ function renderOpenLens(themeId) {
   if (rested) {
     bk.appendChild(lxEl('p', 'ol-prose', 'A lens rests on at least two books, so her reading isn’t shown until it holds two again.'));
   } else if (full) {
-    bk.appendChild(lxEl('p', 'ol-passage', t.lead));
+    bk.appendChild(lxEl('p', 'ol-passage', lensHers(t, t.lead)));
   }
   if (shown.length) {
     bk.appendChild(olCovers(shown, t.leftOuts, pick, olSt.edit, n > 2,
@@ -31981,12 +31981,12 @@ function dcRests(deep, ids, lead) {
   for (i = 0; i < ideas.length && i < 4; i++) {
     t = lxEl('div', 'dc-line');
     if (ideas[i].author) { t.appendChild(lxEl('b', '', ideas[i].author)); }
-    t.appendChild(lxEl('p', '', ideas[i].idea));
+    t.appendChild(lxEl('p', '', lensCodeFree(ideas[i].idea)));
     t.appendChild(lxEl('small', '', ideas[i].title));
     inn.appendChild(t);
   }
-  if (deep.tie) { line('dc-tie', deep.tie, ''); }
-  if (typeof lead === 'string' && deep.x && lead !== deep.x) { inn.appendChild(lxEl('h4', '', 'What Yumi first wrote')); line('dc-xp', deep.x, ''); }
+  if (deep.tie) { line('dc-tie', lensCodeFree(deep.tie), ''); }
+  if (typeof lead === 'string' && deep.x && lead !== deep.x) { inn.appendChild(lxEl('h4', '', 'What Yumi first wrote')); line('dc-xp', lensCodeFree(deep.x), ''); }
   w.appendChild(btn);
   w.appendChild(inn);
   return w;
@@ -32013,10 +32013,10 @@ function dcCovers(ids) {
 }
 // A card's body: the mark and the name, the flower beside her question, her explanation, the books, the fold.
 function dcFill(body, c, look) {
-  var a = lxEl('div', 'dc-name'), h = lxEl('h3', '', c.name), q = lxEl('div', 'dc-q'), x = lxEl('p', 'dc-x', c.x), rest = lxEl('div', 'dc-rest'), qp;
+  var a = lxEl('div', 'dc-name'), h = lxEl('h3', '', c.name), q = lxEl('div', 'dc-q'), x = lxEl('p', 'dc-x', lensCodeFree(c.x)), rest = lxEl('div', 'dc-rest'), qp;
   h.setAttribute('dir', 'auto'); h.setAttribute('tabindex', '-1');
   a.appendChild(lxMark(look, c.name, true)); a.appendChild(h);
-  q.appendChild(lxSeed()); qp = lxEl('p'); qp.appendChild(lxEl('em', '', c.q)); q.appendChild(qp);
+  q.appendChild(lxSeed()); qp = lxEl('p'); qp.appendChild(lxEl('em', '', lensCodeFree(c.q))); q.appendChild(qp);
   body.appendChild(a); body.appendChild(q); body.appendChild(x);
   rest.appendChild(dcCovers(c.books));
   rest.appendChild(dcRests(c.deep || c, c.books, c.x));

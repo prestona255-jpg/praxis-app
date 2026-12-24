@@ -166,7 +166,7 @@ rigSuite(async function () {
     [cB.status, cB.json && cB.json.code, cC.status, cC.json && cC.json.code, cX.status, await W('__y1.jobs()')], [403, 'deep_read_not_yours', 403, 'deep_read_not_listed', 401, [job]]);
   const cA = await proxy({ praxis_deep_read: { op: 'confirm', job: job } }, A);
   const p3 = await proxy({ praxis_deep_read: { op: 'pickup', job: job } }, A);
-  check('Z7 the owner\'s confirm deletes it; a pickup after it finds nothing', [cA.status, cA.json && cA.json.status, await W('__y1.jobs()'), p3.status], [200, 'confirmed', [], 404]);
+  check('Z7 the owner\'s confirm empties it; a pickup after it finds nothing', [cA.status, cA.json && cA.json.status, await W('__y1.held()'), p3.status], [200, 'confirmed', [], 404]);
   check('Z7 neither pickups nor confirms moved the daily count; no model call beyond the one', [await W('__y1.enforceCalls'), await W('__y1.anthropicCalls.length')], [count0, 1]);
   const typo = await proxy({ praxis_deep_read: { op: 'confirm', job: 'nojob' } }, A);
   check('Z7 a confirm naming a job that is not the caller\'s shape is refused, uncounted', [typo.status, typo.json && typo.json.code, await W('__y1.enforceCalls')], [403, 'deep_read_not_yours', count0]);
@@ -178,11 +178,11 @@ rigSuite(async function () {
   check('Z7 a confirm that never answers is given up (20 s in the app; 0.3 s here): the step still resolves, unconfirmed', hung, ['IN-HAND', false, true]);
   check('Z7 the app gives up on a hanging confirm after 20 seconds', await W('DEEP_READ_CONFIRM_MS'), 20000);
   const ok1 = await ev("__fx.reset(); __y1.responder = null; __y1.anthropicScript.push({ text: 'GONE', stop: 'end_turn' }); " +
-    "const r = await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); return [r.text, r.confirmed, __y1.jobs().length];");
+    "const r = await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); return [r.text, r.confirmed, __y1.held().length];");
   check('Z7 the app confirms every reply it picks up; nothing is left held', ok1, ['GONE', true, 0]);
   const errC = await ev("__fx.reset(); __y1.responder = null; __y1.anthropicScript.push({ http: 500 }); " +
-    "try { await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); return 'resolved'; } catch (e) { return [e.code, e.confirmed, __y1.jobs().length]; }");
-  check('Z7 a held error is confirmed too, then deleted', errC, ['deep_read_upstream_http_500', true, 0]);
+    "try { await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); return 'resolved'; } catch (e) { return [e.code, e.confirmed, __y1.held().length]; }");
+  check('Z7 a held error is confirmed too, then emptied', errC, ['deep_read_upstream_http_500', true, 0]);
 
   await stage('Z8', 'the 6-minute limit');
   check('Z8 the app waits at most 6 minutes for a request', await W('typeof DEEP_READ_WAIT_MS === "number" ? DEEP_READ_WAIT_MS : null'), 360000);

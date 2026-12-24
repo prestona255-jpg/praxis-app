@@ -90,9 +90,10 @@ rigSuite(async function () {
   const FNV = 'function f(s) { var h = 2166136261, i; for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return s.length + ":" + h; } ';
   check('S steps 1 and 2 are v3.360\'s, byte for byte', await ev(P, FNV + 'return [f(DEEP_READ_STEP1), f(DEEP_READ_STEP2)];'), ['2701:1311689499', '2386:3781579305']);
   const XLINE = '- x: three to five sentences, at most 600 characters, in your own voice, on what these books do together and why they sit beside what the reader said. For a lens from the books alone, say that the reader did not speak about it. It explains the idea the books hold. It never states or implies a fact about the reader, and it follows every rule below.\n';
-  const UNDO = [[XLINE, ''], ['The name, the tie, the question and x still name an idea', 'The name and the tie still name an idea'], ['into tie, q or x', 'into tie or q'], ['"tie":"...","x":"...","q"', '"tie":"...","q"']];
+  const UNDO = [[XLINE, ''], ['The name, the tie, the question and x still name an idea', 'The name and the tie still name an idea'], ['into tie, q or x', 'into tie or q'], ['"tie":"...","x":"...","q"', '"tie":"...","q"'],
+    ['what they said by putting its id in said', 'what they said, by id'], [' Their ids go in said and notes and nowhere else: never write an id such as a1.2 or n3 in the name, tie, q or x.', ' Cite ids instead.']];   // lost-send (v3.362)
   const back = await ev(P, FNV + 'var t = DEEP_READ_STEP3, u = ' + J(UNDO) + ', n = [], i; for (i = 0; i < u.length; i++) { n.push(t.split(u[i][0]).length - 1); t = t.split(u[i][0]).join(u[i][1]); } return [n, f(t), DEEP_READ_STEP3.indexOf("as well.\\n- x") !== -1 || /\\n- tie: [^\\n]*\\n- x: /.test(DEEP_READ_STEP3)];');
-  check('S step 3: the four ruled changes, once each, x straight after the tie; with them undone it is v3.360\'s, byte for byte', back, [[1, 1, 1, 1], '5560:894490333', true]);
+  check('S step 3: the four ruled changes and lost-send\'s two, once each, x straight after the tie; with them undone it is v3.360\'s, byte for byte', back, [[1, 1, 1, 1, 1, 1], '5560:894490333', true]);
 
   // ======================================================================== X
   await stage('X', 'the explanation\'s checks, each with a broken copy');

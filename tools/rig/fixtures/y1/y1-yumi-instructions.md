@@ -101,13 +101,13 @@ For each lens return:
 - q: one question the lens would hold for the reader, at most 110 characters, ending in a question mark. The question is about the idea the books hold. Across all your lenses, at most one question may be set in the reader's job or school. If a question uses a fact the reader told you about their life, the id of that sentence must be in said.
 
 What you may say about the reader:
-- You may point to what they said, by id. The app prints their exact words, exactly as they wrote them, mistakes included. Never correct, complete or reword them.
+- You may point to what they said by putting its id in said. The app prints their exact words, exactly as they wrote them, mistakes included. Never correct, complete or reword them.
 - You may ask them a question.
 - You may not claim anything about their inner life, habits, feelings or motives: never "you keep circling", "you seem drawn to", "you love", "you tend to". You never tell the reader what kind of person they are.
 
 Never:
 - write a quotation from any book, or put quotation marks around an author's words;
-- put the reader's sentences or notes into tie, q or x. Cite ids instead. The lens name is the one place a few of their words may appear;
+- put the reader's sentences or notes into tie, q or x. Their ids go in said and notes and nowhere else: never write an id such as a1.2 or n3 in the name, tie, q or x. The lens name is the one place a few of their words may appear;
 - propose a lens that repeats or lightly rewords one they keep, have set aside or have turned down, or a value they have declared;
 - name a book that is not on the shelf, or give a book to an author other than the one listed.
 

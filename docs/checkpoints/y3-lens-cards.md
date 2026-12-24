@@ -280,3 +280,8 @@ LOCKED: hand.js 4000e9cc unchanged · lumen-amber.css 631bc2aa unchanged
 RED-TEAM (§9): plan twice, build once; every block and fix taken · REVIEWER: PASS
 RESIDUALS: the Known limits above; persistence on the real cloud unverified (the rig is a fake cloud)
 ```
+
+## Push record (23 Dec 2026)
+Pushed on Preston's word. main moved ca82e2c to 2b2f34b by tools/promote.ps1, never forced; GitHub run #57 green, 57 of 57. Netlify production
+deploy of 2b2f34b published 23 Dec 2026 21:37 UTC; the live sw.js read as praxis-v3.361. Preston's deep read and phone walk done 23 Dec;
+the second-device check is still open.

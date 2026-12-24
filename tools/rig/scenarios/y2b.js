@@ -112,9 +112,11 @@ rigSuite(async function () {
   // Y3 (23 Dec 2026) changed step 3's text in four ruled places and nothing else that is sent. They are undone here, each
   // found exactly once in the step 3 body and in no other, so what is compared is still v3.356's bytes.
   const Y3_UNDO = [['- x: three to five sentences, at most 600 characters, in your own voice, on what these books do together and why they sit beside what the reader said. For a lens from the books alone, say that the reader did not speak about it. It explains the idea the books hold. It never states or implies a fact about the reader, and it follows every rule below.\n', ''],
-    ['The name, the tie, the question and x still name an idea', 'The name and the tie still name an idea'], ['into tie, q or x', 'into tie or q'], ['"tie":"...","x":"...","q"', '"tie":"...","q"']];
-  const undone = await P.W('(function () { const u = ' + JSON.stringify(Y3_UNDO) + ', n = [0, 0, 0, 0]; const t = __fx.bodies().map((b) => { let s = JSON.stringify(b); u.forEach((p, i) => { const a = JSON.stringify(p[0]).slice(1, -1), z = JSON.stringify(p[1]).slice(1, -1), c = s.split(a); n[i] += c.length - 1; s = c.join(z); }); return s; }).sort().join("\\n"); return { n: n, hash: __fnv(t) }; })()');
-  check('K1 Y3\'s four changes are in what was sent, once each', undone.n, [1, 1, 1, 1]);
+    ['The name, the tie, the question and x still name an idea', 'The name and the tie still name an idea'], ['into tie, q or x', 'into tie or q'], ['"tie":"...","x":"...","q"', '"tie":"...","q"'],
+    // lost-send (v3.362): the two lines that tell Yumi where an id goes
+    ['what they said by putting its id in said', 'what they said, by id'], [' Their ids go in said and notes and nowhere else: never write an id such as a1.2 or n3 in the name, tie, q or x.', ' Cite ids instead.']];
+  const undone = await P.W('(function () { const u = ' + JSON.stringify(Y3_UNDO) + ', n = u.map(() => 0); const t = __fx.bodies().map((b) => { let s = JSON.stringify(b); u.forEach((p, i) => { const a = JSON.stringify(p[0]).slice(1, -1), z = JSON.stringify(p[1]).slice(1, -1), c = s.split(a); n[i] += c.length - 1; s = c.join(z); }); return s; }).sort().join("\\n"); return { n: n, hash: __fnv(t) }; })()');
+  check('K1 Y3\'s four changes and lost-send\'s two are in what was sent, once each', undone.n, [1, 1, 1, 1, 1, 1]);
   const send1 = undone.hash;
   print('K1 report head: ' + J(r1[0].split('\n').slice(0, 4)) + ' · status: ' + J(r1[1]));
   print('K1 what was sent (all request bodies, sorted): ' + send1);
@@ -427,7 +429,7 @@ rigSuite(async function () {
 
   // ======================================================================== K9
   await stage('K9', 'what the deep read sends to the model is unchanged, byte for byte');
-  check('K9 every request body of the K1 read is v3.356\'s, byte for byte, but for Y3\'s four changes in step 3 (undone; sorted bodies: length and hash)', send1, SEND_EXPECT);
+  check('K9 every request body of the K1 read is v3.356\'s, byte for byte, but for Y3\'s four and lost-send\'s two changes in step 3 (undone; sorted bodies: length and hash)', send1, SEND_EXPECT);
 
   // ======================================================================== K10
   await stage('K10', 'an older app\'s save drops the readings field; the device that kept them puts every one back');
