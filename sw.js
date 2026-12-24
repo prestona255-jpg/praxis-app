@@ -9,7 +9,7 @@
 // in APP_SHELL (same-origin), no longer loaded from third-party CDNs.
 // =====================================================================
 
-var CACHE_VERSION = 'praxis-v3.363';
+var CACHE_VERSION = 'praxis-v3.364';
 
 var APP_SHELL = [
   '/',
@@ -52,6 +52,7 @@ var APP_SHELL = [
   '/js/writing-canvas.js',
   '/js/hand.js',   // L4.4: the sky engine (PraxisHand), before views
   '/js/views.js',
+  '/js/talk.js',   // Y4a: the conversation (the door, the sheet, the room, the read)
   '/js/import-capture.js',
   '/js/app.js'
 ];

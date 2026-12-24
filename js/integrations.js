@@ -2128,7 +2128,8 @@ function deleteAccount(callback, progress) {
   phase('reauth');
   var provider = new firebase.auth.GoogleAuthProvider();
   authUser.reauthenticateWithPopup(provider).then(function () {
-    // 2+3. the atomic batch.
+    // 2+3. the atomic batch. Y4a: a deep read still going would write its reading, with the three answers, back after it.
+    if (typeof talkHalt === 'function') { talkHalt(); }
     phase('cloud');
     return deleteAccountCloudData(uid);
   }, function (err) {

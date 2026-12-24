@@ -193,6 +193,17 @@ The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower onl
 capture layer (`body.dc-sky`). Undo stands at the top of this room and nowhere else. A quoted title is never put in quotation
 marks on a card. Tokens only; at computer width the kit's centred panel holds the whole card, and no other layout is drawn.
 
+## The talk with Yumi (Y4a, ruled by Preston 24 Dec 2026) — governs
+
+The door stands above the shelves on Lenses. The sheet ("Before Yumi reads.") is the kit's card. The words of both are approved as written:
+no word changes without asking. The room (`#lenses/talk`, `assets/components.css` block "Y4a THE CONVERSATION") is full screen and sky in both moods:
+three dashes at the top (a question sent or skipped lights its own, and a dash goes back to it), the reader's flower at the centre of a soft light whose
+colour says what is happening (`--tk-hear` listening, `--tk-think` thinking, `--tk-say` Yumi speaking), one question or line at a time,
+one field at the foot that grows with its words, and one row of buttons. No tab bar, app bar, Yumi button, capture layer or update bar
+(`body.tk-on`). The room never scrolls or slides: at 320 by 568 and above a phone's keyboard everything is in sight. With reduced motion
+the light stands still. Yumi's line back never quotes and holds no "you" word but "your books" and "your shelf" (`talkSayWhy`,
+js/talk.js); a line that breaks this is replaced by the written one. Tokens only (`--tk-*`).
+
 # Part A — Design Tokens
 
 ## A.1 Fonts `[mockup]`

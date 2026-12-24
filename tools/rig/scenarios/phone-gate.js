@@ -244,6 +244,8 @@ rigSuite(async function () {
   }
 
   // ------------------------------------------------------------------ the states, each opened from its room
+  const TALK_ON = 'talkList = { uid: getCurrentUser().uid, st: "yes", at: Date.now(), since: 0, timer: null }; renderLensesPage();';
+  const TALK_OFF = 'talkDrop(getCurrentUser().uid); talkList = { uid: getCurrentUser().uid, st: "failed", at: Date.now(), since: 0, timer: null }; location.hash = "#lenses"; renderRoute(); return 1;';
   const STATES = [
     { state: 'Yumi', room: 'Home', open: async (d) => tapSel(d, '#yumi-bloom'), isOpen: 'return !!document.querySelector(".yumi-panel.yumi-panel-open");' },
     { state: 'Find a book', room: 'Shelf', open: async (d) => tapSel(d, '.shelf.sh3 .sh3-add'), isOpen: 'return !!document.getElementById("fb");' },
@@ -258,7 +260,14 @@ rigSuite(async function () {
       isOpen: 'return location.hash === "#lenses/sky" && !!document.querySelector(".kit-card.dc-half .dc-more");',
       then: async (d) => { const a = await tapSel(d, '.kit-card .dc-more'); await settle(d); const b = await tapSel(d, '.kit-card .dc-foldb'); await settle(d); return a + ' / ' + b; },
       isThen: 'return !!document.querySelector(".kit-card:not(.dc-half) .dc-foldb[aria-expanded=true]");',
-      after: 'location.hash = "#lenses"; var u = getCurrentUser().uid; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); renderRoute(); return 1;' }
+      after: 'location.hash = "#lenses"; var u = getCurrentUser().uid; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); renderRoute(); return 1;' },
+    // Y4a (24 Dec 2026): the talk's door on Lenses, then its sheet; and its room. The rig has no server to say who is on the
+    // deep-read list, so the answer is set here for these states and taken out after each; nothing is sent and nothing read.
+    // The door is a card on the Lenses page itself, so it and the sheet over it are measured as that page ("full").
+    { state: 'Talk door', as: 'full', room: 'Lenses', open: async (d) => ev(d, TALK_ON + ' return document.querySelector(".tk-door") ? "ok" : "no door";'), isOpen: 'return !!document.querySelector(".tk-door .pill");',
+      then: async (d) => tapSel(d, '.tk-door .pill'), isThen: 'return !!document.querySelector(".kit-card.tk-sheet");', after: TALK_OFF },
+    { state: 'Talk room', room: 'Lenses', open: async (d) => { await ev(d, TALK_ON + ' return 1;'); const a = await tapSel(d, '.tk-door .pill'); await settle(d); const b = await tapSel(d, '.tk-sheet .is-gold'); await d.waitFor('!!document.querySelector(".tk-room .tk-field") && !document.querySelector(".kit-card")', 8000).catch(() => {}); return a + ' / ' + b; },
+      isOpen: 'return location.hash === "#lenses/talk" && !!document.querySelector(".tk-room .tk-field");', after: TALK_OFF }
   ];
   // Capture in each way: the ways are read from the sheet itself (its .capdoor-mode buttons), as the moods are
   const CAP_TAB = '.tabbar-tab[data-tab="capture"]';
@@ -276,11 +285,11 @@ rigSuite(async function () {
     await settle(d);
     const open = await ev(d, s.isOpen);
     if (!open) { NOT_OPENED.push(s.state + ' at ' + w + ' ' + mood + ': ' + how); }
-    else { await measure(d, s.room, s.state, w, mood, true); }
+    else { await measure(d, s.room, s.as || s.state, w, mood, true); }
     if (open && s.then) {   // Y3: the same state opened further, measured again
       const more = await s.then(d);
       if (!(await ev(d, s.isThen))) { NOT_OPENED.push(s.state + ', opened further, at ' + w + ' ' + mood + ': ' + more); }
-      else { await measure(d, s.room, s.state, w, mood, true); }
+      else { await measure(d, s.room, s.as || s.state, w, mood, true); }
     }
     await closeAll(d);
     if (s.after) { await ev(d, s.after); await settle(d); }

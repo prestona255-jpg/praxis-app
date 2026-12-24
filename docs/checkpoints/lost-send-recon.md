@@ -406,3 +406,8 @@ LOCKED: lumen-amber.css, marks.js, hand.js, the kit block, deep-read.js, netlify
 RED-TEAM: plan two blocks folded, build no block · REVIEWER: HOLD, fixed, PASS
 RESIDUALS: the Known limits above, limit 1 accepted by Preston; the real cloud unverified (the rig is a fake cloud)
 ```
+
+## Build 2, pushed (record written with Y4a, 24 Dec 2026)
+- main e3075be, praxis-v3.363. GitHub run #61: 65 of 65. Deploy published 24 Dec 2026 20:31 UTC.
+- Preston's phone check of v3.363, 24 Dec 2026, on one device: PASSED. The forgotten lens back as a card, the name as the headline, Not this then
+  Undo, forget, a reload. The second-device check: NOT RUN (open).

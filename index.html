@@ -131,6 +131,7 @@
 <script src="/js/intros.js"></script>
 <script src="/js/hand.js"></script>
 <script src="/js/views.js"></script>
+<script src="/js/talk.js"></script>
 <script src="/js/import-capture.js"></script>
 <script src="/js/app.js"></script>
 
@@ -187,7 +188,8 @@
     if (refreshing) return;
     if (!hadController) return;
     refreshing = true;
-    location.reload();
+    // Y4a: a reload in the middle of a deep read would lose what is paid for, so it waits for the read's end
+    if (typeof deepReadWhenFree === 'function') { deepReadWhenFree(function() { location.reload(); }); } else { location.reload(); }
   });
 
   window.addEventListener('load', function() {

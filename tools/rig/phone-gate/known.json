@@ -105,6 +105,7 @@
     {"check":"layer","room":"Lenses","state":"full","thing":"div#capSheet"},
     {"check":"layer","room":"Lenses","state":"full","thing":"div#capToast"},
     {"check":"layer","room":"Lenses","state":"full","thing":"div#statusbar-scrim"},
+    {"check":"layer","room":"Lenses","state":"full","thing":"div.kit-card"},
     {"check":"layer","room":"Lenses","state":"full","thing":"nav#tabbar"},
     {"check":"layer","room":"Lens","state":"full","thing":"button#yumi-bloom"},
     {"check":"layer","room":"Lens","state":"full","thing":"div#capScrim"},

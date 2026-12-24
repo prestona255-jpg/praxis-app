@@ -578,6 +578,7 @@ function renderRoute() {
   // if the incoming route is #scan (same synchronous frame, so no flicker).
   document.body.classList.remove('scan-active');
   if (location.hash !== '#lenses/sky') { dcLeave(); }   // Y3: out of the sky room (its timers, its layers' hiding)
+  if (location.hash !== '#lenses/talk' && typeof talkLeave === 'function') { talkLeave(); }   // Y4a: out of the talk (talk.js)
 
   var rest = location.hash.replace(/^#/, '');
   var parts = rest.split('/');
@@ -28756,14 +28757,19 @@ function capScheduleDraftSave() {
 // --cap-kb (its bottom) and the visible height as --cap-room (its height limit);
 // components.css reads both. No visualViewport, a wide screen, or a closed sheet:
 // both properties are removed and the sheet is exactly as it was.
-function capKeyboardLift() {
-  var sh = capEl('capSheet'), vv = window.visualViewport;
-  if (!sh) { return; }
-  var inset = 0;
-  if (vv && sh.classList.contains('is-open') && window.matchMedia && window.matchMedia('(max-width: 759px)').matches) {
+// Y4a: the measuring is one function, which the talk's room (talk.js) reads too.
+function keyboardInset() {
+  var vv = window.visualViewport, inset = 0;
+  if (vv && window.matchMedia && window.matchMedia('(max-width: 759px)').matches) {
     inset = Math.round(window.innerHeight - vv.height - vv.offsetTop);
     if (inset < 120) { inset = 0; }   // a keyboard, not a browser toolbar sliding a few px
   }
+  return inset;
+}
+function capKeyboardLift() {
+  var sh = capEl('capSheet'), vv = window.visualViewport;
+  if (!sh) { return; }
+  var inset = sh.classList.contains('is-open') ? keyboardInset() : 0;
   if (inset > 0) {
     sh.style.setProperty('--cap-kb', inset + 'px');
     sh.style.setProperty('--cap-room', Math.max(200, Math.round(vv.height) - 8) + 'px');
@@ -30427,6 +30433,7 @@ function maybeAutoLensRead(uid, fromHome) {
   var g = lxGenFor(uid);
   if (!uid || g.autoTried || g.status === 'loading') { return false; }
   if (typeof mayAutoReRead !== 'function' || !mayAutoReRead(uid, fromHome)) { return false; }
+  if (typeof talkHoldsQuick === 'function' && talkHoldsQuick(uid)) { return false; }   // Y4a: never for a reader with the door, nor before that is known
   g.autoTried = true;
   return lensRunGeneration(uid);
 }
@@ -30476,6 +30483,7 @@ function renderLensesPage() {
   // Y3: #lenses/sky is the sky room. The hand-off stands HERE, so every caller of this page (a late load, a finished
   // read, an old toast's Undo) redraws the room and never paints the page over it (red-team B5, X5).
   if (location.hash === '#lenses/sky') { renderSkyRoom(); return; }
+  if (location.hash === '#lenses/talk') { renderTalkRoom(); return; }   // Y4a: the same hand-off for the talk (talk.js)
   host.innerHTML = '';
   var page = lxEl('section', 'lx lx-page');
   var col = lxEl('div', 'lx-pcol');
@@ -30503,10 +30511,14 @@ function renderLensesPage() {
   var yes = isYumiYesGranted(uid), n = lensShelfCount(uid), hers = yes && n >= LENS_OFFER_FLOOR;
   if (hers) { maybeAutoLensRead(uid, false); }   // the first read fires HERE (L4.4), never from the sky
   var open = lensOfferList(uid, 'open'), later = lensOfferList(uid, 'later'),
-      declined = lensOfferList(uid, 'declined'), kept = lensKeptThemes(uid), i, sect, card, deepOne = false;
+      declined = lensOfferList(uid, 'declined'), kept = lensKeptThemes(uid), i, sect, card, deepOne = false,
+      talk = (hers && typeof talkFor === 'function') ? talkFor(uid) : '', door = talk ? talkDoor(uid, talk) : null;   // Y4a: '' | 'wait' | 'yes'
   // L4 hotfix: the phone's timing instrument -- ONLY with ?lenstime=on in the URL.
   if (/[?&]lenstime=on\b/.test(location.search || '')) { body.appendChild(lxLensTimeLine(g)); }
 
+  // Y4a: the talk's door, above whatever Yumi has said already. With it, or while it is not known yet, "Ask Yumi again" and
+  // "Nothing new from me" are not drawn: for that reader the quick read is behind "Skip the questions" (ruling 6).
+  if (door) { body.appendChild(door); }
   // Her state, in her own voice, then From Yumi (S13).
   if (!yes) {
     if (!lxNotNow) { body.appendChild(lxConsentCard()); }
@@ -30518,7 +30530,7 @@ function renderLensesPage() {
   } else if (g.status === 'loading') {
     body.appendChild(lxStateBand('Reading across your shelf…', 'USUALLY UNDER HALF A MINUTE · ' + n + ' BOOKS'));
   } else if (g.status === 'error') {
-    body.appendChild(lxStateBand(lxErrLine(g.err), '', lxAskAgainBtn(uid)));
+    body.appendChild(lxStateBand(lxErrLine(g.err), '', talk ? null : lxAskAgainBtn(uid)));
   } else if (open.length) {
     sect = lxSect('From Yumi', lxPlural(open.length, 'offer'));
     if (g.status === 'done' && g.survived >= 1 && g.survived < LENS_NAMES_CAP) {   // L4 hotfix 2 (D-2): never at a full read; L4c: a read's cap is three
@@ -30533,8 +30545,8 @@ function renderLensesPage() {
     body.appendChild(sect);
   } else if (g.status === 'done' && g.survived === 0) {
     body.appendChild(lxStateBand('Yumi didn’t find clear lenses this time — your shelf may be small or wide-ranging.',
-      'NAME YOUR OWN BELOW · OR ASK HER AGAIN AS IT GROWS', lxAskAgainBtn(uid)));
-  } else {
+      'NAME YOUR OWN BELOW · OR ASK HER AGAIN AS IT GROWS', talk ? null : lxAskAgainBtn(uid)));
+  } else if (!talk) {
     body.appendChild(lxStateBand('Nothing new from me. Every thread I found is taken up, waiting, or remembered as not this.',
       'SHE READS AGAIN WHEN YOUR SHELF CHANGES', lxAskAgainBtn(uid)));
   }
@@ -30615,15 +30627,12 @@ function renderLensesPage() {
     body.appendChild(fold);
   }
 
-  // Name your own (the live create flow), then the door to Open Lens (L4b).
+  // Name your own (the live create flow).
   var own = lxEl('div', 'lx-acts');
   own.appendChild(lxBtn('ghost', 'Name your own', function () {
     if (window.PraxisLensPanel && typeof window.PraxisLensPanel.open === 'function') { window.PraxisLensPanel.open(); }
   }));
   body.appendChild(own);
-  var nx = lxEl('div', 'lx-next');
-  nx.appendChild(lxEl('div', '', 'Open Lens — one page per lens — opens with the Day Three rooms (L4b).'));
-  body.appendChild(nx);
 }
 
 // The offer card (ninth §A3): offer n of N, the covers with her clause on tap,
@@ -31654,7 +31663,7 @@ function lxWireSky(rec) {
 }
 function lxSkyGo(where, uid) {
   if (where === 'lenses') { location.hash = '#lenses'; return; }
-  if (where === 'ask') { lensRunGeneration(uid); location.hash = '#lenses'; return; }
+  if (where === 'ask') { if (!(typeof talkHoldsQuick === 'function' && talkHoldsQuick(uid))) { lensRunGeneration(uid); } location.hash = '#lenses'; return; }   // Y4a: a reader with the door goes to it
   if (where === 'own') { if (window.PraxisLensPanel && window.PraxisLensPanel.open) { window.PraxisLensPanel.open(); } }
 }
 function lxOrbOpen(src) {

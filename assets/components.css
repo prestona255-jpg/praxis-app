@@ -17565,9 +17565,7 @@ body.l3-gated .cap-create-door{ display:none !important; }
 .lx .lx-consent{background:var(--card-1);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--card-hi)}
 .lx .lx-consent h3{margin:0;font:500 22px/1.15 var(--font-serif);letter-spacing:-.01em;color:var(--ink)}
 .lx .lx-consent p{margin:0;font-size:14.5px;color:var(--ink-2);line-height:1.45}
-.lx .lx-next{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--ink-2);padding:2px}
-.lx .lx-next div{display:grid;grid-template-columns:16px 1fr;gap:6px}
-.lx .lx-next div::before{content:"→";color:var(--ink-3)}
+
 /* the offer card */
 .lx .lx-offer{background:var(--card-1);border-radius:20px;padding:16px;box-shadow:var(--card-hi);display:flex;flex-direction:column;gap:12px}
 .lx .lx-ln{display:flex;align-items:center;gap:12px;min-width:0}
@@ -18805,6 +18803,100 @@ html:not([data-mood="day"]) .about .model{--br-deep:var(--ink);--text-on-dark:va
 html:not([data-mood="day"]) :is(.pf-field,.intro-journey) :is(input,textarea)::placeholder{color:var(--ink-2)}
 /* Ruled 22 Dec: what the reader has typed in the Settings and delete-account fields is brighter than the hint above it. */
 html:not([data-mood="day"]) .pf-field :is(input,textarea){color:var(--ink)}
+
+/* === Y4a THE CONVERSATION -- begin ===
+   Y4a (v3.364; docs/checkpoints/y4-conversation.md; design/praxis-conversation.html). NEW rules, tokens only. .tk-* is the
+   talk's door on Lenses, its sheet (the kit's own card) and its room (#lenses/talk). In the room the app's own layers are not
+   drawn, so the room is the page itself, in the flow: no fixed layer. --tk-h is the height above the keyboard (talk.js). */
+body.tk-on #tabbar,body.tk-on #yumi-bloom,body.tk-on #capScrim,body.tk-on #capSheet,body.tk-on #capToast,
+body.tk-on #statusbar-scrim,body.tk-on .app-nav,body.tk-on .cap-create-door{display:none}
+/* the "new version" bar waits: a reload would lose a read, and the bar would cover the room's buttons */
+body.tk-on #praxis-update-banner,body.dr-reading #praxis-update-banner{display:none!important}
+html:has(body.tk-on),html body.tk-on{background:var(--sky-blue);overflow:hidden}
+body.tk-on #app{padding:0}
+.tk-door .tk-t,.tk-sheet .tk-t{margin:0;font:400 16px/1.45 var(--font-body);color:var(--ink)}
+.tk-door .tk-s,.tk-sheet .tk-s{margin:0;font:400 14px/1.4 var(--font-body);color:var(--ink-2)}
+.lx .tk-door .quiet{align-self:flex-start;color:var(--gold-ink);font-size:15px}
+.lx .tk-door .quiet:disabled{opacity:.5}
+.tk-sheet .tk-grp{border-radius:var(--r-card);background:var(--card-1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.tk-sheet .tk-row{padding:11px 16px}
+.tk-sheet .tk-row + .tk-row{border-top:1px solid var(--line)}
+.tk-sheet .tk-row b{display:block;font:600 16px/1.25 var(--font-body);color:var(--ink)}
+.tk-sheet .tk-row small{display:block;margin-top:2px;font:400 14px/1.4 var(--font-body);color:var(--ink-2)}
+.tk-room{position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;max-width:none;margin:0;padding:env(safe-area-inset-top, 0px) 0 0;height:100vh;height:100dvh;overflow:hidden;color:var(--tk-ink);background:linear-gradient(180deg,var(--tk-top) 0%,var(--sky-blue) 72%);--g:var(--tk-hear);--bl-edge:transparent}
+.tk-room.tk-kb{height:var(--tk-h, 100dvh)}
+.tk-room > *{position:relative}
+.tk-room > .tk-sun{position:absolute;left:0;right:0;bottom:0;height:340px;max-height:100%;pointer-events:none;background:var(--tk-sun)}
+.tk-dash{flex:none;display:flex;padding-top:10px}
+.tk-dash button{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;background:none;cursor:pointer}
+.tk-dash button:disabled{cursor:default}
+.tk-dash button::before{content:'';width:26px;height:3px;border-radius:2px;background:var(--tk-off);transition:background-color .5s}
+.tk-dash button.is-on::before{background:var(--tk-ink)}
+.tk-light{--d:min(280px, 32vh);flex:none;width:var(--d);height:var(--d);margin-top:6px}
+.tk-light i{position:absolute;display:block;border-radius:50%}
+.tk-light .tk-r{top:3%;right:3%;bottom:3%;left:3%;border:1px solid rgba(var(--g),.6)}
+.tk-light .tk-r:nth-child(1){transform:scale(.3);opacity:.7}
+.tk-light .tk-r:nth-child(2){transform:scale(.52);opacity:.5}
+.tk-light .tk-r:nth-child(3){transform:scale(.76);opacity:.32}
+.tk-light .tk-r:nth-child(4){opacity:.16}
+.tk-light .tk-halo{top:31%;right:31%;bottom:31%;left:31%;background:radial-gradient(circle,rgba(var(--g),.3) 0%,rgba(var(--g),0) 70%)}
+.tk-light .tk-fl{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;filter:drop-shadow(0 0 16px rgba(var(--g),.75))}
+.tk-light .tk-fl svg{display:block;width:100%;height:100%}
+.tk-light.is-say{--g:var(--tk-say)}
+.tk-light.is-think,.tk-light.is-still{--g:var(--tk-think)}
+.tk-cap{flex:1 1 auto;min-height:0;box-sizing:border-box;display:grid;align-content:safe center;width:100%;max-width:620px;margin:0;padding:6px 30px;overflow-y:auto;text-align:center;font:600 21px/1.36 var(--font-display);letter-spacing:-.01em;color:var(--tk-ink);text-wrap:balance;overflow-wrap:anywhere;white-space:pre-wrap}
+.tk-cap:focus{outline:none}
+.tk-cap.is-mine{font:400 17px/1.5 var(--font-body);letter-spacing:normal}
+.tk-foot{flex:none;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:100%;max-width:620px;padding:8px 16px calc(18px + env(safe-area-inset-bottom, 0px))}
+.tk-kb .tk-foot{padding-bottom:10px}
+.tk-room textarea.tk-field{display:block;box-sizing:border-box;width:100%;min-height:68px;max-height:min(30vh, 150px);margin:0;padding:12px 14px;border:0;border-radius:var(--r-field);background:var(--tk-glass);box-shadow:inset 0 0 0 1px var(--tk-edge);font:400 17px/1.45 var(--font-body);color:var(--tk-ink);resize:none}
+.tk-room textarea.tk-field::placeholder{color:var(--tk-soft);opacity:1}
+.tk-row2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tk-row2 > :last-child{margin-left:auto}
+.tk-x,.tk-chip,.tk-go{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px;margin:0;border:0;cursor:pointer}
+.tk-x,.tk-chip{color:var(--tk-ink);background:var(--tk-glass);box-shadow:inset 0 0 0 1px var(--tk-edge);border-radius:999px}
+.tk-x{width:48px;padding:0}
+.tk-chip{padding:0 16px;font:600 15px/1.1 var(--font-body)}
+.tk-go{min-width:84px;padding:8px 18px;border-radius:12px;background:var(--gold);font:600 16px/1.15 var(--font-body);color:var(--on-gold)}
+.tk-go:disabled{opacity:.45;cursor:default}
+.tk-hint{margin:0;text-align:center;font:400 13px/1.4 var(--font-body);color:var(--tk-soft)}
+.tk-room button:focus-visible,.tk-room textarea.tk-field:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+@media (max-width: 360px){
+  .tk-row2{gap:6px}
+  .tk-chip{padding:0 12px}
+  .tk-go{min-width:64px;padding:8px 12px}
+  .tk-cap{padding:6px 20px;font-size:18px}
+}
+@media (max-height: 620px){
+  .tk-dash{padding-top:0}
+  .tk-light{--d:min(200px, 24vh)}
+  .tk-light .tk-fl{width:56px;height:56px;margin:-28px 0 0 -28px}
+  .tk-room textarea.tk-field{min-height:56px}
+}
+/* the keyboard is up: the words and the field have the room, the light steps back */
+.tk-kb .tk-dash{padding-top:0}
+.tk-kb .tk-light{--d:84px;margin-top:0}
+.tk-kb .tk-light .tk-fl{width:44px;height:44px;margin:-22px 0 0 -22px}
+.tk-kb .tk-cap{font-size:18px}
+.tk-kb .tk-hint{display:none}
+.tk-kb textarea.tk-field{max-height:120px}
+@media (max-height: 700px){.tk-kb .tk-light{display:none}}
+@media (prefers-reduced-motion: no-preference){
+  .tk-light .tk-r{animation:tk-rip 7s linear infinite}
+  .tk-light .tk-r:nth-child(2){animation-delay:-1.75s}
+  .tk-light .tk-r:nth-child(3){animation-delay:-3.5s}
+  .tk-light .tk-r:nth-child(4){animation-delay:-5.25s}
+  .tk-light.is-say .tk-r{animation-duration:2.4s}
+  .tk-light.is-think .tk-r{animation-duration:5s;animation-direction:reverse}
+  .tk-light .tk-fl{animation:tk-breathe 5s ease-in-out infinite}
+  .tk-light.is-say .tk-fl{animation-duration:1.6s}
+  .tk-light.is-think .tk-fl{animation:tk-turn 14s linear infinite}
+  .tk-light.is-still .tk-r,.tk-light.is-still .tk-fl{animation:none}
+  @keyframes tk-rip{0%{transform:scale(.1);opacity:0}14%{opacity:1}100%{transform:scale(1);opacity:0}}
+  @keyframes tk-breathe{0%,100%{transform:scale(.96) rotate(-4deg)}50%{transform:scale(1.06) rotate(4deg)}}
+  @keyframes tk-turn{to{transform:rotate(360deg)}}
+}
+/* === Y4a THE CONVERSATION -- end === */
 
 /* === Y3 THE LENS CARDS AND THE SKY ROOM -- begin ===
    Y3 (v3.361; docs/checkpoints/y3-lens-cards.md). NEW rules, tokens only. .dc-* is the deep lens's card and the sky room

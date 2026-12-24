@@ -78,6 +78,18 @@
   --on-sky-3:   #D6E3F5;
   --spill:     linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
   --star-glow: drop-shadow(0 0 5px rgba(232,178,58,.85));
+  /* Y4a: the talk's room (.tk-room, js/talk.js). The room is sky in both moods; Evening changes its top and its sun. */
+  --tk-top:    #123B73;
+  --tk-ink:    #FBF4E6;
+  --tk-soft:   rgba(255,255,255,.88);
+  --tk-glass:  rgba(255,255,255,.1);
+  --tk-edge:   rgba(255,255,255,.5);
+  --tk-off:    rgba(251,244,230,.34);
+  --tk-ring:   #F2C460;
+  --tk-say:    242,196,96;     /* Yumi speaking: the light's own colour, as r,g,b */
+  --tk-hear:   251,244,230;    /* listening */
+  --tk-think:  205,184,240;    /* thinking */
+  --tk-sun:    radial-gradient(92% 52% at 50% 112%,rgba(240,150,110,.28) 0%,rgba(196,84,110,.2) 26%,rgba(120,62,134,.1) 56%,rgba(0,0,0,0) 80%);
   --hi:        rgba(255,255,255,.55);
   --card-hi:   inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
   --grain-op:    .08;
@@ -459,6 +471,8 @@ html:not([data-mood="day"]) {
   --shadow-float: 0 10px 30px rgba(0,0,0,.5);
   --scrim:        rgba(15,9,4,.7);
   color-scheme: dark;
+  --tk-top:     #060F22;
+  --tk-sun:     radial-gradient(92% 52% at 50% 112%,rgba(240,150,110,.42) 0%,rgba(196,84,110,.3) 26%,rgba(120,62,134,.16) 56%,rgba(0,0,0,0) 80%);
   --sky-blue:   #0A1730;
   --sky-ground: linear-gradient(0deg, rgba(206,92,124,.92) 0, rgba(176,74,132,.62) 70px, rgba(120,60,132,.26) 140px, rgba(0,0,0,0) 205px);
   --band-fade:  var(--page) 0, #CF6B8E 24.32px, #7A3F88 38.4px, #2C2560 51.2px, #0A1730 64px;

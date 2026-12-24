@@ -266,9 +266,54 @@ function deepReadFbUid() {
   return (u && u.uid) ? u.uid : '';
 }
 // A start's failure that a second try may mend. The key makes the second try free of a second paid call.
+// Y4a (#103): so is the daily count's own short failure. It is answered before any job is made, so nothing was paid for.
 function deepReadPassing(status, code) {
   if (status !== 502 && status !== 503 && status !== 504) { return false; }
-  return !code || code === 'deep_read_unavailable' || code === 'deep_read_start_failed';
+  return !code || code === 'deep_read_unavailable' || code === 'deep_read_start_failed' || code === 'ceiling_unavailable';
+}
+// Y4a: ONE READ AT A TIME ON THIS PAGE, and one owner of it: the talk ('talk') or the #deepread test page ('page'). The owner
+// holds the screen lock, and hides the "new version" bar (body.dr-reading) while it reads. Any change of account ends the
+// run, mid-step too (opts.onStart hands it over): what its old promise still brings is refused here.
+var deepReadOwn = null, deepReadThen = [];
+function deepReadRelease(H) {
+  var t;
+  if (deepReadOwn !== H) { return; }
+  deepReadOwn = null;
+  deepReadLockOff();
+  if (document.body) { document.body.classList.remove('dr-reading'); }
+  t = deepReadThen; deepReadThen = [];
+  if (t.length) { setTimeout(function () { var i; for (i = 0; i < t.length; i++) { deepReadWhenFree(t[i]); } }, 3000); }   // time for the end of the read to be saved
+}
+// fn now, or once no read is going (index.html: the reload that follows a new version).
+function deepReadWhenFree(fn) { if (deepReadOwn) { deepReadThen.push(fn); } else { fn(); } }
+function deepReadEnd() {
+  var H = deepReadOwn;
+  if (!H) { return; }
+  H.over = true;
+  if (H.run) { H.run.endGone(true); }
+  deepReadRelease(H);
+}
+// Null when a read is already going. Else deepReadRun's own promise, the owner let go of before the caller hears of it.
+function deepReadBegin(who, answers, o) {
+  var H, p;
+  if (deepReadOwn) { return null; }
+  H = deepReadOwn = { who: who, uid: deepReadFbUid(), run: null, over: false };
+  if (document.body) { document.body.classList.add('dr-reading'); }
+  deepReadLockOn(who === 'page');
+  try {
+    p = deepReadRun(answers, { pollMs: o.pollMs, waitMs: o.waitMs, onStart: function (run) { H.run = run; },
+      onProgress: function (step, label) { if (!H.over) { o.onProgress(step, label); } },
+      onGone: function (run) { if (H.over) { run.endGone(true); return; } deepReadLockOff(); o.onGone(run); } });
+  } catch (x) { p = Promise.reject(x); }
+  return p.then(function (run) {
+    var e;
+    if (H.over) { e = deepReadError('deep_read_uid_mismatch'); e.run = run; throw e; }
+    deepReadRelease(H);
+    return run;
+  }, function (err) { deepReadRelease(H); throw err; });
+}
+if (typeof firebase !== 'undefined' && firebase.auth) {
+  firebase.auth().onAuthStateChanged(function (u) { if (deepReadOwn && deepReadOwn.uid !== ((u && u.uid) ? u.uid : '')) { deepReadEnd(); } });
 }
 // Send the start until the server answers it. Resolves the job's id. With the page in the back nothing is sent AGAIN; its
 // return to the front sends at once. Out of tries: deep_read_no_connection (kind 'lost'), which deepReadAsk turns into a pause.
@@ -1060,7 +1105,7 @@ function deepReadPool(items, limit, fn, onFail) {
 }
 
 // THE DEEP READ. answers = [{ q, text, how }] x3. opts = { onProgress(step, label),
-// pollMs, waitMs } (tests only shorten the polling). Resolves the result; rejects with
+// onGone(run), onStart(run), pollMs, waitMs } (tests only shorten the polling). Resolves the result; rejects with
 // a named error carrying .step, .label, .why and .run (what was spent so far).
 // Saves nothing: no state write, no saveState, no sv(), no cloud write.
 function deepReadRun(answers, opts) {
@@ -1091,6 +1136,7 @@ function deepReadRun(answers, opts) {
     if (byReader) { run.ended = true; }
     for (k = 0; k < g.length; k++) { if (byReader) { g[k].err.ended = true; } g[k].end(); }
   };
+  if (typeof o.onStart === 'function') { o.onStart(run); }   // Y4a: the owner can end it at any moment (deepReadEnd)
   run.say = function (step, label) {
     run.step = step; run.label = label;
     if (typeof o.onProgress === 'function') { try { o.onProgress(step, label); } catch (e) {} }
@@ -1305,7 +1351,7 @@ function deepReadKeep(run) {
   markLensOffersDirty();
   var saved;
   try { saved = saveState(); } catch (xs) { saved = false; }   // the reading is in the state now; the next save carries it
-  return { ok: true, rec: rec, line: 'Kept on your account: this reading (' + list.length + ' of ' + LENS_READINGS_KEEP + ' kept)' +
+  return { ok: true, rec: rec, saved: saved !== false, line: 'Kept on your account: this reading (' + list.length + ' of ' + LENS_READINGS_KEEP + ' kept)' +
            (saved === false ? '; this device could not save it to its own storage, the cloud copy is on its way' : '') + '.' };
 }
 
@@ -1550,6 +1596,8 @@ function renderDeepReadPage() {
   });
   runBtn.addEventListener('click', function () {
     if (P.busy) { return; }
+    if (deepReadOwn && deepReadOwn.who === 'page') { deepReadEnd(); }   // this page let go of its read (busy is false): so does the owner
+    if (deepReadOwn) { status.textContent = 'Yumi is already reading this shelf (Lenses, Talk with Yumi). Nothing was sent.'; return; }
     P.busy = true; runBtn.disabled = true; P.report = ''; out.value = ''; P.gone = null;
     var t0 = new Date().getTime(), cur = 'Starting';
     // Y2b: the status line is looked up each tick, so a page drawn again (a pause, a return) still shows it
@@ -1560,15 +1608,13 @@ function renderDeepReadPage() {
     for (var k = 0; k < 3; k++) { ans.push({ q: DEEP_READ_QUESTIONS[k], text: P.answers[k], how: 'typed' }); }
     function end(text, line2) {
       clearInterval(timer);
-      deepReadLockOff();   // Y2b: the screen lock is let go at the end, OK or not
       P.busy = false; P.gone = null;
       P.report = text; P.status = line2;
       deepReadRepaint();
     }
-    deepReadLockOn(true);   // Y2b: asked for on the Run tap
-    deepReadRun(ans, {
+    deepReadBegin('page', ans, {   // Y4a: the owner; it asks for the screen lock on this tap and lets go of it at the end (Y2b)
       onProgress: function (step, label) { cur = (step > 3) ? 'Done' : ('Step ' + step + ' of 3 · ' + label); tick(); },
-      onGone: function (run) { P.gone = run; deepReadLockOff(); cur = 'Paused at step ' + run.step; tick(); deepReadRepaint(); }   // Y2b (F8)
+      onGone: function (run) { P.gone = run; cur = 'Paused at step ' + run.step; tick(); deepReadRepaint(); }   // Y2b (F8)
     }).then(function (run) {
       var kept, text;
       // Y2b: Result OK, and only then, is kept. red-team N1: a throw here must still end the read (busy, the tick,

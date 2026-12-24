@@ -380,6 +380,8 @@ rigSuite(async function () {
     "return { takeItUp: a.indexOf('Take it up') !== -1, askAgain: a.indexOf('Ask Yumi again') !== -1, ready: a.indexOf('Your lenses are ready.') !== -1, later: a.indexOf('Quick later') !== -1, home: h.indexOf('Yumi has an offer for you') !== -1, homeAsk: /Ask Yumi again|ask Yumi to read/i.test(h), yourSky: sh };";
   await ev(Lp, QUICK);
   check('Q a reader without a deep reading sees today\'s page: the quick offer, Home and Your sky announce it', await ev(Lp, LOOK), { takeItUp: true, askAgain: false, ready: false, later: true, home: true, homeAsk: false, yourSky: true });
+  // Y4a: Lenses first asks whether this account is on the deep-read list; "Ask Yumi again" is not drawn until that is answered
+  await Lp.waitFor("typeof talkList === 'undefined' || (talkList.st !== '' && talkList.st !== 'asking')", 35000);
   check('Q and "Ask Yumi again" once nothing is open', await ev(Lp, "var u = getCurrentUser().uid, d = lensOffersDoc(u), o = d.offers.loff_q1; delete d.offers.loff_q1; location.hash = '#lenses'; lxGenFor(u).status = 'done'; renderRoute(); var r = document.getElementById('app').textContent.indexOf('Ask Yumi again') !== -1; d.offers.loff_q1 = o; return r;"), true);
   const AUTO = "var u = getCurrentUser().uid, d = lensOffersDoc(u), g = lxGenFor(u), o = d.offers; d.offers = {}; d.lastReadAt = 0; d.lastReadBookCount = 0; g.autoTried = false; g.status = 'idle'; __calls.length = 0; maybeAutoLensRead(u, false); lensRunGeneration(u); d.offers = o; g.status = 'idle'; return __calls.slice(0);";
   check('Q without cards the automatic quick read makes its request', (await ev(Lp, AUTO))[0], 'names');
