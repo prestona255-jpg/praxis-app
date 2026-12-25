@@ -198,3 +198,7 @@ with no single local `CHECKS:` line for all of them; that line is the branch run
 # RULING AT THE COMMIT STOP (Preston, 25 Dec 2026)
 The say-back measurement (Issues #115) no longer holds Y4b's commit. **OPEN: it is due before his dad's first read.** Reason: this computer cannot
 open the Praxis site, and the say-back is Y4a code that Y4b does not change. This replaces every earlier line here that says it holds the commit.
+
+# PUSH RECORD (25 Dec 2026)
+Pushed through tools/promote.ps1: Checks run #65, 74 of 74; main ea94ce0 to 31b1632; Netlify deploy published 25 Dec 17:47 UTC as praxis-v3.365.
+Figures from Preston's brief of 25 Dec; the main commit was also read from origin. Written with the next build (docs/checkpoints/lens-sky-return.md).

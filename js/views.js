@@ -30553,13 +30553,17 @@ function renderLensesPage() {
       'SHE READS AGAIN WHEN YOUR SHELF CHANGES', lxAskAgainBtn(uid)));
   }
 
+  // Issues #123: the way back into the sky, while no new lens waits there and at least one Later lens can be shown.
+  var again = (hers && later.length && !lensDeepWaiting(uid)) ? dcBackList(uid).length : 0;
+  if (again) { body.appendChild(dcAgainRow(uid, again)); }
+
   // Later (hers to decide only while the yes stands -- contract §4).
   if (hers && later.length) {
     sect = lxSect('Later', later.length + ' set aside · never expires');
     var lc = lxEl('div', 'lx-card');
     for (i = 0; i < later.length; i++) {
       (function (o) {
-        var r = lxBtn('lx-lrow', '', function () { if (o.deep) { dcAsideCard(uid, o.id, r); } else { lxLaterSheet(uid, o.id); } });   // Y3: a deep lens opens its card
+        var r = lxBtn('lx-lrow', '', function () { if (dcBackOffer(uid, o.id)) { dcGoBack(uid, o.id); } else { lxLaterSheet(uid, o.id); } });   // Issues #123: the sky, at this lens; one not yet read keeps its sheet
         r.appendChild(lxMark(o.look, o.name));
         var tx = lxEl('span', 'tx');
         tx.appendChild(lxEl('em', '', o.name));
@@ -30709,7 +30713,7 @@ function lxFillOffer(card, uid, o, idx, total) {
   card.appendChild(lxEl('p', 'lx-fine', 'Not this is remembered: she won’t offer it again while these books are on your shelf. Later never expires.'));
 }
 
-// A Later row's sheet: Take it up · Not this.
+// The sheet of a Later row whose reading is not written yet: Take it up · Not this. (A written one opens in the sky.)
 function lxLaterSheet(uid, id) {
   lxOpenSheet('Set aside for later', function (sh, api) {
     var o = lensOfferById(uid, id);
@@ -31955,9 +31959,12 @@ function lxSkySheet(rec) {
 // lenses are ready.", the sky room (#lenses/sky, a page of its own) lets each arrive as an orb and then shows its card,
 // the kit's own (kitCard), at half height. ONLY Done sets the undecided rest aside; Escape, Back and a pull down leave
 // them undecided. The kit and hand.js are used as they stand.
+// Issues #123 (v3.366): with no new lens waiting, or from a tap on a Later lens, the same room is a RETURN VISIT (R.back) over
+// the lenses set aside, deep and quick alike. There only Keep it, Not this and its Undo write; Later, Done, Escape and Back write nothing.
 // =====================================================================
-var DC_ORB_MS = 1500, DC_UNDO_MS = 10000;
-var dcRoom = null;   // { uid, rid, el, rec, api, i, look, timer, why, undo: { i, name, el, timer }, ended }
+var DC_ORB_MS = 1500, DC_UNDO_MS = 10000, DC_DOTS = 12;
+var dcRoom = null;   // { uid, rid, el, rec, api, i, look, timer, why, undo: { el, timer }, ended, back: null | { ids, at, kept } }
+var dcWant = null;   // the Later lens asked for on the way in: { uid, id }, id '' from the row. Read once, by renderSkyRoom
 
 function dcStill() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 function dcHere() { return location.hash === '#lenses/sky'; }
@@ -32025,15 +32032,17 @@ function dcCovers(ids) {
   w.appendChild(ul);
   return w;
 }
-// A card's body: the mark and the name, the flower beside her question, her explanation, the books, the fold.
+// A card's body: the mark and the name, the flower beside her question, her explanation, the books, the fold (a quick
+// read's lens, c.quick, has nothing to fold and cites no answers).
 function dcFill(body, c, look) {
-  var a = lxEl('div', 'dc-name'), h = lxEl('h3', '', c.name), q = lxEl('div', 'dc-q'), x = lxEl('p', 'dc-x', lensCodeFree(c.x)), rest = lxEl('div', 'dc-rest'), qp;
+  function own(t) { return c.quick ? t : lensCodeFree(t); }
+  var a = lxEl('div', 'dc-name'), h = lxEl('h3', '', c.name), q = lxEl('div', 'dc-q'), x = lxEl('p', 'dc-x', own(c.x)), rest = lxEl('div', 'dc-rest'), qp;
   h.setAttribute('dir', 'auto'); h.setAttribute('tabindex', '-1');
   a.appendChild(lxMark(look, c.name, true)); a.appendChild(h);
-  q.appendChild(lxSeed()); qp = lxEl('p'); qp.appendChild(lxEl('em', '', lensCodeFree(c.q))); q.appendChild(qp);
-  body.appendChild(a); body.appendChild(q); body.appendChild(x);
+  q.appendChild(lxSeed()); qp = lxEl('p'); qp.appendChild(lxEl('em', '', own(c.q))); q.appendChild(qp);
+  body.appendChild(a); if (c.q || !c.quick) { body.appendChild(q); } body.appendChild(x);
   rest.appendChild(dcCovers(c.books));
-  rest.appendChild(dcRests(c.deep || c, c.books, c.x));
+  if (!c.quick) { rest.appendChild(dcRests(c.deep || c, c.books, c.x)); }
   body.appendChild(rest);
   return h;
 }
@@ -32047,7 +32056,7 @@ function dcFoot(acts, at, of, more) {
   f.appendChild(r);
   if (of) {
     pg = lxEl('div', 'dc-pager'); ds = lxEl('span', 'dc-dots'); ds.setAttribute('aria-hidden', 'true');
-    for (i = 1; i <= of; i++) { d = lxEl('i', i === at ? 'is-on' : ''); ds.appendChild(d); }
+    for (i = 1; i <= of && of <= DC_DOTS; i++) { d = lxEl('i', i === at ? 'is-on' : ''); ds.appendChild(d); }
     pg.appendChild(ds); pg.appendChild(lxEl('span', '', 'Lens ' + at + ' of ' + of));
     f.appendChild(pg);
   }
@@ -32062,31 +32071,86 @@ function dcReadyCard() {
   c.appendChild(lxBtn('pill', 'See them', function () { location.hash = '#lenses/sky'; }));
   return c;
 }
-// A deep lens set aside: the same card, whole, with Keep it and Not this. The kit's own pull and Done close it.
-function dcAsideCard(uid, id, from) {
-  var o = lensOfferById(uid, id), c, ids = [], i, api, h;
-  if (!o || !o.deep) { return null; }
-  for (i = 0; i < o.bookIds.length; i++) { if (state.books[o.bookIds[i]]) { ids.push(o.bookIds[i]); } }
-  c = { name: o.name, source: o.deep.source, x: o.lead, q: o.q, books: ids, deep: o.deep };
-  api = kitCard({ title: dcLabel(c), label: o.name + ', set aside', cls: 'dc-card dc-aside', from: from, fill: function (body) { h = dcFill(body, c, o.look); } });
-  api.el.appendChild(dcFoot([['Keep it', function () {
-    var t = takeUpLensOffer(uid, id);
-    api.close();
-    renderLensesPage();
-    if (t) { lxToast('Kept. ' + t.name + ' is yours now; her question stays pinned to it.'); }
-  }], ['Not this', function () {
-    var prev = lensOfferNotThis(uid, id);
-    api.close();
-    renderLensesPage();
-    lxToast('Not this — remembered. She won’t offer ' + o.name + ' again while these books are on your shelf.', function () { undoLensOfferNotThis(uid, prev); renderLensesPage(); });
-  }]]));
-  dcFocus(h);
-  return api;
+// ---- the return visit (Issues #123) ----
+function dcBackYes(uid) { return !!uid && isYumiYesGranted(uid) && lensShelfCount(uid) >= LENS_OFFER_FLOOR; }
+// In Later, its reading written, and (a deep one) not already kept: an offer left behind by a merge is not asked again.
+function dcBackOk(o) { return !!o && o.state === 'later' && !lensOfferUnread(o) && !(o.deep && lensDeepTheme(o.userId, o.deep.reading, o.deep.i)); }
+// The lens with this id while it is still in Later and can be shown, or null: asked again before every draw and every write.
+function dcBackOffer(uid, id) { var o = dcBackYes(uid) ? lensOfferById(uid, id) : null; return dcBackOk(o) ? o : null; }
+// The Later lenses the sky can show, in the page's order. One whose reading is not written is left out: nothing here asks Yumi.
+function dcBackList(uid) {
+  var L = dcBackYes(uid) ? lensOfferList(uid, 'later') : [], out = [], i;
+  for (i = 0; i < L.length; i++) { if (dcBackOk(L[i])) { out.push(L[i].id); } }
+  return out;
+}
+function dcGoBack(uid, id) { dcWant = { uid: uid, id: id }; location.hash = '#lenses/sky'; }
+// The Lenses page's row: the way back to the sky.
+function dcAgainRow(uid, n) {
+  var w = lxEl('div', 'lx-card dc-again'), r = lxBtn('lx-lrow', '', function () { dcGoBack(uid, ''); }), tx = lxEl('span', 'tx'), ch = lxEl('span', 'chev', '›');
+  r.appendChild(lxSeed());
+  tx.appendChild(lxEl('b', '', 'See your Later lenses in the sky'));
+  tx.appendChild(lxEl('small', '', lxPlural(n, 'lens') + ' waiting in Later'));
+  r.appendChild(tx);
+  ch.setAttribute('aria-hidden', 'true'); r.appendChild(ch);
+  w.appendChild(r);
+  return w;
+}
+// This visit's lenses: the one asked for first, then the others.
+function dcBackIds(uid, first) {
+  var L = dcBackList(uid), at = L.indexOf(first);
+  if (at > 0) { L.splice(at, 1); L.unshift(first); }
+  return L;
+}
+function dcBackCard(o) {
+  var c = { id: o.id, name: o.name, quick: !o.deep, q: o.q, books: [], deep: o.deep || null }, i;
+  c.source = o.deep ? o.deep.source : '';
+  c.x = o.deep ? o.lead : lxReading(o).textContent;   // a quick read's lens: her whole reading, as its offer showed it
+  for (i = 0; i < o.bookIds.length; i++) { if (state.books[o.bookIds[i]]) { c.books.push(o.bookIds[i]); } }
+  return c;
+}
+// The next lens still in Later, from where the visit stands; the numbers stay those the visit began with.
+function dcBackNext(R) {
+  var B = R.back, o = null;
+  while (B.at < B.ids.length && !(o = dcBackOffer(R.uid, B.ids[B.at]))) { B.at++; }
+  if (!o) { dcEnd(R); return; }
+  R.ended = false;
+  dcBackDraw(R, o);
+}
+function dcBackDraw(R, o) {
+  var c = dcBackCard(o), B = R.back;
+  dcSky(R, c);
+  dcShut(R);
+  dcShow(R, c, o.look, B.at + 1, B.ids.length, function (api, st) { dcBackAct(R, api, o.id, st); });
+}
+// Keep it and Not this are the two writers a first arrival ends in. Later is no change, so nothing is written: a second
+// Later would be a newer decision than one made meanwhile on another device, and would undo it (ruling 4).
+function dcBackAct(R, api, id, st) {
+  var B = R.back, at = B.at, prev = null;
+  if (!dcSame(R)) { dcLeave(); renderRoute(); return; }
+  if (R.api !== api) { return; }
+  if (st !== 'later' && dcBackOffer(R.uid, id)) {
+    if (st === 'kept') { if (takeUpLensOffer(R.uid, id)) { B.kept++; } }
+    else { prev = lensOfferNotThis(R.uid, id); }
+  }
+  dcUndoOff(R);
+  dcShut(R);
+  B.at++;
+  if (prev) {
+    dcUndoOn(R, function () {
+      var o = lensOfferById(R.uid, id);
+      if (!o || o.state !== 'declined') { return; }
+      undoLensOfferNotThis(R.uid, prev);   // back to Later, where it was
+      B.at = at;
+      dcBackNext(R);
+    });
+  }
+  dcBackNext(R);
 }
 
 // ---- the room ----
 function dcLeave() {
   var R = dcRoom;
+  dcWant = null;
   document.body.classList.remove('dc-sky');
   if (!R) { return; }
   dcRoom = null;
@@ -32097,11 +32161,15 @@ function dcLeave() {
 // The same reader, the same reading, still in the room: asked before every write.
 function dcSame(R) { return !!R && dcRoom === R && dcHere() && lxUid() === R.uid; }
 function renderSkyRoom() {
-  var host = document.getElementById(APP_EL_ID), uid = lxUid(), D = uid ? lensDeepCards(uid) : null, R = dcRoom;
-  if (R && (!D || R.uid !== uid || R.rid !== D.reading.id)) { dcLeave(); R = null; }
-  if (!D || (!R && !lensDeepWaiting(uid))) { dcLeave(); location.replace('#lenses'); return; }
+  var host = document.getElementById(APP_EL_ID), uid = lxUid(), D = uid ? lensDeepCards(uid) : null, R = dcRoom, want = dcWant, ids = [], over = false, news;
+  dcWant = null;
+  if (R && (R.uid !== uid || (R.back ? !dcBackYes(uid) : (!D || R.rid !== D.reading.id)))) { dcLeave(); R = null; over = true; }
   if (!R) {
-    R = dcRoom = { uid: uid, rid: D.reading.id, el: lxEl('section', 'lx dc-room'), rec: lxSkyHost('room'), api: null, i: -1, look: null, timer: null, why: '', undo: null, ended: false };
+    news = !!D && lensDeepWaiting(uid) > 0;
+    want = (want && want.uid === uid) ? want : null;
+    if (!over && (want || !news)) { ids = dcBackIds(uid, want ? want.id : ''); }   // a visit this redraw has just cut short does not turn into a return visit
+    if (!ids.length && !news) { dcLeave(); location.replace('#lenses'); return; }
+    R = dcRoom = { back: ids.length ? { ids: ids, at: 0, kept: 0 } : null, uid: uid, rid: ids.length ? '' : D.reading.id, el: lxEl('section', 'lx dc-room' + (ids.length ? ' dc-back' : '')), rec: lxSkyHost('room'), api: null, i: -1, look: null, timer: null, why: '', undo: null, ended: false };
     R.el.setAttribute('aria-label', 'Your lenses, one at a time');
     R.rec.uid = uid;
     R.rec.host.setAttribute('inert', '');   // the sky is only looked at here
@@ -32112,19 +32180,26 @@ function renderSkyRoom() {
   host.appendChild(R.el);
   window.scrollTo(0, 0);
   if (R.ended) { dcSky(R, null); return; }
+  if (R.back) {   // a redraw under an open card leaves it; a lens answered elsewhere meanwhile gives way to the next
+    ids = R.api ? dcBackOffer(uid, R.back.ids[R.back.at]) : null;
+    if (ids) { dcSky(R, dcBackCard(ids)); } else { dcShut(R); dcBackNext(R); }
+    return;
+  }
   if (R.i !== -1 && !lensDeepState(uid, R.rid, R.i)) { dcSky(R, dcCardOf(D, R.i)); return; }   // a redraw under an open card or an arriving orb: both stay
   if (R.timer) { window.clearTimeout(R.timer); R.timer = null; }
   dcShut(R);
   dcNext(R);
 }
 function dcCardOf(D, i) { var j; for (j = 0; D && j < D.cards.length; j++) { if (D.cards[j].i === i) { return D.cards[j]; } } return null; }
-// The sky: the lenses kept, those set aside, and the one arriving or being decided. The flower wears the kept ones.
+// The sky: the lenses kept, those set aside, and the one arriving or being decided. The flower wears the kept ones. On a
+// return visit the one being decided is already there (c.id) and lights up in its place, and the sky keeps its ring at
+// every count (auto: false), so no lens stands behind the card (ruling 5).
 function dcSky(R, c) {
   var L = lxLensItems(R.uid), later = lensOfferList(R.uid, 'later'), i;
-  for (i = 0; i < later.length; i++) { L.items.push({ name: later[i].name, look: later[i].look, books: later[i].bookIds.length, state: 'later' }); }
-  if (c) { L.items.push({ name: c.name, look: R.look, books: c.books.length, state: 'deciding' }); }
+  for (i = 0; i < later.length; i++) { if (R.back && !dcBackOk(later[i])) { continue; } L.items.push({ name: later[i].name, look: later[i].look, books: later[i].bookIds.length, state: (c && c.id === later[i].id) ? 'deciding' : 'later' }); }
+  if (c && !c.id) { L.items.push({ name: c.name, look: R.look, books: c.books.length, state: 'deciding' }); }
   R.rec.S.set(L.items, L.shares, L.looks);
-  R.rec.S.toggles({ threads: false, names: true, auto: true, drift: false, stems: false });
+  R.rec.S.toggles({ threads: false, names: true, auto: !R.back, drift: false, stems: false });
   lxSkyMounted(R.rec);
 }
 function dcNext(R) {
@@ -32143,14 +32218,18 @@ function dcArrive(R, c, atOnce) {
 // Close the open card as the room's own step: it decides nothing and leaves the page where it is.
 function dcShut(R) { var a = R.api; if (a) { R.why = 'own'; a.close(true); } }
 function dcOpen(R) {
-  var D = lensDeepCards(R.uid), c = dcCardOf(D, R.i), n, api, h, more;
+  var D = lensDeepCards(R.uid), c = dcCardOf(D, R.i), n;
   if (!c || !dcSame(R)) { return; }
   dcShut(R);
   for (n = 0; D.cards[n] !== c; n++) {}
-  more = lxBtn('dc-more', 'Read more', function () { dcFull(api, true); dcFocus(h); });
-  api = dcCard(R, { title: dcLabel(c), label: dcLabel(c) + '. ' + c.name, cls: 'dc-half', fill: function (body) { h = dcFill(body, c, R.look); } });
-  function act(st) { return function () { dcAct(R, api, c, st); }; }
-  api.el.appendChild(dcFoot([['Keep it', act('kept')], ['Later', act('later')], ['Not this', act('declined')]], n + 1, D.cards.length, more));
+  dcShow(R, c, R.look, n + 1, D.cards.length, function (api, st) { dcAct(R, api, c, st); });
+}
+// One lens's card in the room, "Lens at of of", for a first arrival and a return visit alike. act(api, 'kept' | 'later' | 'declined').
+function dcShow(R, c, look, at, of, act) {
+  var api, h, more = lxBtn('dc-more', 'Read more', function () { dcFull(api, true); dcFocus(h); }), label = c.quick ? 'Set aside for later' : dcLabel(c);
+  function go(st) { return function () { act(api, st); }; }
+  api = dcCard(R, { title: label, label: label + '. ' + c.name, cls: 'dc-half', fill: function (body) { h = dcFill(body, c, look); } });
+  api.el.appendChild(dcFoot([['Keep it', go('kept')], ['Later', go('later')], ['Not this', go('declined')]], at, of, more));
   dcFocus(h);
 }
 // A kit card in the room. What closed it is told apart HERE (the kit has one close for all): the kit's Done button
@@ -32219,11 +32298,17 @@ function dcAct(R, api, c, st) {
   lensDeepDecide(R.uid, R.rid, c.i, st, R.look);
   dcUndoOff(R);
   dcShut(R);
-  if (st === 'declined' && lensDeepState(R.uid, R.rid, c.i) === 'declined') { dcUndoOn(R, c); }
+  if (st === 'declined' && lensDeepState(R.uid, R.rid, c.i) === 'declined') {
+    dcUndoOn(R, function () {
+      var back = dcCardOf(lensDeepCards(R.uid), c.i);
+      if (back && lensDeepUndecide(R.uid, R.rid, c.i)) { dcShut(R); dcArrive(R, back, true); }
+    });
+  }
   dcNext(R);
 }
 function dcDone(R) {
   var D = lensDeepCards(R.uid), i, c;
+  if (R.back) { return; }   // on a return visit they are in Later already
   for (i = 0; D && D.reading.id === R.rid && i < D.cards.length; i++) {
     c = D.cards[i];
     if (!lensDeepState(R.uid, R.rid, c.i)) { lensDeepDecide(R.uid, R.rid, c.i, 'later', c.i === R.i ? R.look : null); }
@@ -32235,20 +32320,26 @@ function dcUndoOff(R) {
   if (R.undo.el.parentNode) { R.undo.el.parentNode.removeChild(R.undo.el); }
   R.undo = null;
 }
-// Not this: ten seconds of Undo at the top of this room, and only here.
-function dcUndoOn(R, c) {
+// Not this: ten seconds of Undo at the top of this room, and only here. undo() is what the button does.
+function dcUndoOn(R, undo) {
   var el = lxEl('div', 'dc-undo');
   el.setAttribute('role', 'status');
   el.appendChild(lxEl('span', '', 'Not this — remembered.'));
   el.appendChild(lxBtn('', 'Undo', function () {
-    var D = lensDeepCards(R.uid), back = dcCardOf(D, c.i);
     if (!dcSame(R)) { return; }
     dcUndoOff(R);
     if (R.timer) { window.clearTimeout(R.timer); R.timer = null; }
-    if (back && lensDeepUndecide(R.uid, R.rid, c.i)) { dcShut(R); dcArrive(R, back, true); }
+    undo();
   }));
-  R.undo = { i: c.i, el: el, timer: window.setTimeout(function () { dcUndoOff(R); }, DC_UNDO_MS) };
+  R.undo = { el: el, timer: window.setTimeout(function () { dcUndoOff(R); }, DC_UNDO_MS) };
   R.el.appendChild(el);
+}
+// A return visit's last words: what this visit kept, else that the rest are where they were, else today's line.
+function dcBackEnd(R) {
+  var B = R.back, W = ['Two', 'Three', 'Four', 'Five'], left = 0, i;
+  if (B.kept) { return B.kept === 1 ? 'One more lens is yours.' : (W[B.kept - 2] || B.kept) + ' more lenses are yours.'; }
+  for (i = 0; i < B.ids.length; i++) { if (dcBackOffer(R.uid, B.ids[i])) { left++; } }
+  return left ? (left === 1 ? 'It is still in Later.' : 'They are still in Later.') : 'Nothing kept this time.';
 }
 // After the last: how many of this reading's lenses are the reader's now.
 function dcEnd(R) {
@@ -32256,7 +32347,7 @@ function dcEnd(R) {
   for (i = 0; D && i < D.cards.length; i++) { if (lensDeepTheme(R.uid, R.rid, D.cards[i].i)) { n++; } }
   R.i = -1; R.ended = true;
   dcSky(R, null);
-  dcCard(R, { title: n ? W[n] : 'Nothing kept this time.', label: 'The end of these lenses', cls: 'dc-end', fill: function (body) {
+  dcCard(R, { title: R.back ? dcBackEnd(R) : (n ? W[n] : 'Nothing kept this time.'), label: 'The end of these lenses', cls: 'dc-end', fill: function (body) {
     body.appendChild(lxBtn('kit-btn is-gold', 'Go to your lenses', function () { dcShut(R); location.hash = '#lenses'; }));
   } });
 }

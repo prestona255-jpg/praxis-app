@@ -184,9 +184,16 @@ it rises to half height with two lines of the explanation; "Read more" or a pull
 Her sentences (explanation, tie, question, ideas) are always drawn through `lensCodeFree` (js/deep-read.js; lost-send, v3.362), so an
 answer code such as a3.5 is never shown; a new place that draws them calls it too.
 The lens's name is the card's headline (lost-send build 2, v3.363): `.dc-name h3` at `--lk-book` (25px, 600); the label above it at
-`--lk-label` (11px, 600, `--ink-2`, no added spacing), at every width, in the room and on a card set aside. The end card has no name, so its title
-keeps the kit's size. At 359px and under, a card set aside sets the name at line-height 1.1 with 8px between its parts, so a 120-character name
-still leaves her question and two lines in sight.
+`--lk-label` (11px, 600, `--ink-2`, no added spacing), at every width, on a first arrival and a return visit. The end card has no name, so its title
+keeps the kit's size.
+**The return visit (Issues #123, v3.366, ruled 25 Dec 2026).** With no new lens waiting, the same room shows the lenses in Later, deep and quick alike.
+Two doors: the Lenses page's row (`.dc-again`, under Yumi's line and above LATER: "See your Later lenses in the sky" / "3 lenses waiting in Later", upright,
+hidden while "Your lenses are ready." stands) and a tap on any Later row, which opens that lens first as "Lens 1 of N". The card rises at once. Keep it and
+Not this decide; Later, Done, Escape and Back write nothing. The sky keeps its ring at every count (a first arrival keeps rows from seven), so no lens stands
+behind the card. A quick read's lens is labelled "Set aside for later" and has no fold. A lens whose reading is not written is not in this sky and keeps its
+sheet: nothing here asks Yumi. Past twelve lenses the dots go and "Lens n of N" stays. End card: "One more lens is yours." ("Two more lenses are yours."),
+"They are still in Later." ("It is still in Later."), or "Nothing kept this time." The lens its card is about is drawn at full strength, the others
+faint; the flower's button stays 44px however small the ring draws it.
 Forgetting a lens of the newest reading brings it back as a card to decide, and the page says so ("Forgotten. It is back among your
 lenses to decide."); one from an older reading stays gone ("Forgotten.").
 The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower only, no tab bar, app bar, Yumi button or

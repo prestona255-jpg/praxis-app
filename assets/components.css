@@ -18913,7 +18913,7 @@ html .dc-room > .sky.lx-sky .field{height:calc(min(50dvh, 100dvh - 440px) - env(
 html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .dc-room > .sky.lx-sky > .homecnt,html .dc-room > .sky.lx-sky > .door{display:none}
 
 /* the card's parts. The lens's name is the headline; the kit's title row holds only its label (v3.363). The end card keeps the kit's title. */
-.dc-card:is(.dc-in-sky,.dc-aside):not(.dc-end) h2{font:600 var(--lk-label)/1.3 var(--font-body);letter-spacing:normal;color:var(--ink-2)}
+.dc-card.dc-in-sky:not(.dc-end) h2{font:600 var(--lk-label)/1.3 var(--font-body);letter-spacing:normal;color:var(--ink-2)}
 .dc-name{display:flex;align-items:center;gap:12px}
 .dc-name .mark{display:block;flex:none;width:52px;height:52px}
 .dc-name .mark svg,.dc-q .seedbox svg{display:block;width:100%;height:100%}
@@ -18970,14 +18970,19 @@ html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .
 @media (max-width: 359px){
   /* the smallest phones: a taller half height, so the explanation's two lines are in sight */
   .dc-card.dc-in-sky.dc-half{--dc-top:min(50dvh, calc(100dvh - 460px))}
-  /* the set-aside card shows a long name whole: closer lines keep the question and the explanation's start in sight under it */
-  .dc-card.dc-aside .dc-name h3{line-height:1.1}
-  .dc-card.dc-aside :is(.dc-name,.dc-q,.dc-x){margin-bottom:-6px}
 }
 @media (min-width: 760px){
   .dc-card.dc-in-sky > .dc-undo{position:relative;order:-1;flex:none;top:auto;left:auto;right:auto}   /* its own row above the title, never over Done */
   .dc-foot{margin:0 -24px;padding:12px 24px 16px}
 }
+/* Issues #123 (v3.366): the Lenses page's row back into the sky */
+.lx .dc-again .seedbox{width:36px;height:36px}
+.dc-again .tx b{font:600 16px/1.25 var(--font-body);color:var(--ink)}
+.lx .dc-again .lx-lrow small{color:var(--ink-2);white-space:normal}
+/* on a return visit the ring draws the flower at 36px on the smallest phones: its button keeps 44, the drawing where it was */
+.dc-room.dc-back .sky .core{display:grid;place-items:center;min-width:44px;min-height:44px}
+/* and the lens its card is about is drawn full, so it is told from the others set aside */
+.dc-room.dc-back .sky .orb.deciding .body{opacity:1}
 /* === Y3 THE LENS CARDS AND THE SKY ROOM -- end === */
 
 /* === R2 FIND A BOOK -- begin ===

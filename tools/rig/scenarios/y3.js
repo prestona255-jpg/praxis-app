@@ -13,7 +13,7 @@
 //      Undo, Not this), B5 (a late load never paints over the room), B6 (only Done sets the rest aside), each with a broken
 //      copy caught. The closing card's words. A lens short of two books skipped without a gap (condition 8)
 //   F  after: a kept lens holds x after a talk rewrote "Her reading" and after a reload; the two false lines are gone from its
-//      page and stay on another lens; a set-aside lens opens its card
+//      page and stay on another lens; a set-aside lens opens in the sky (Issues #123)
 //   M  the merge's order (a, b, c), two devices, both directions, a clock a day behind, kept on one and refused on a stale one; the documents arriving
 //      before the page's scripts are all in
 //   N  the settle's other cases: forgotten stays forgotten, a lost offer made again whole, kept then let go, one name in two
@@ -239,7 +239,8 @@ rigSuite(async function () {
   check('E Done: pressed on the fourth', await press(P, 'Done'), 'ok'); await P.wait(900);
   check('E Done sets the undecided rest aside and goes to the Lenses page', [await hash(P), await st(P), marks(U)], ['#lenses', ['kept', 'later', 'declined', 'later', 'later'], ['kept', 'later', 'declined', 'later', 'later', '']]);
   await go(P, '#lenses/sky'); await P.wait(300);
-  check('E with nothing left to decide the room is not entered', await hash(P), '#lenses');
+  check('E with nothing left to decide the sky shows the lenses set aside, and decides nothing (Issues #123, v3.366; before, it was not entered)', [await hash(P), await ev(P, 'return document.querySelector(".kit-card:not(.kit-going) .dc-pager").textContent;'), await st(P)], ['#lenses/sky', 'Lens 1 of 3', ['kept', 'later', 'declined', 'later', 'later']]);
+  await go(P, '#lenses');
   // the ten seconds
   await fresh(P, U); await go(P, '#lenses/sky'); await cardUp(P); await press(P, 'Not this'); const u0 = Date.now(); await cardUp(P);
   await P.wait(Math.max(0, 9000 - (Date.now() - u0))); const at9 = !!(await undoAt()); await P.wait(1900);
@@ -275,8 +276,9 @@ rigSuite(async function () {
   check('F its sheet: the fold, no false line', sheet, [true, false, false]);
   await go(P, '#lenses');
   await ev(P, 'var l = document.querySelectorAll(".lx-lrow"), i; for (i = 0; i < l.length; i++) { if (l[i].textContent.indexOf("The house that will not empty") !== -1) { l[i].click(); } } return 1;'); await cardUp(P);
-  check('F the set-aside lens opens its card: the label, x whole, the fold, Keep it and Not this, no pager', await ev(P, VIS + 'return [q("h2").textContent, q(".dc-x").textContent === __y3.X[1], vis(q(".dc-rest")), !!q(".dc-foldb"), [].map.call(c.querySelectorAll(".dc-acts button"), function (b) { return b.textContent; }), !!q(".dc-pager")];'), ['From your books alone', true, true, true, ['Keep it', 'Not this'], false]);
-  check('F Keep it there keeps it', [await press(P, 'Keep it'), (await st(P))[1]], ['ok', 'kept']); await P.wait(700);
+  await press(P, 'Read more'); await P.wait(150);
+  check('F the set-aside lens opens in the sky (Issues #123, v3.366): the label, x whole, the fold, the three buttons, the pager', await ev(P, VIS + 'return [q("h2").textContent, q(".dc-x").textContent === __y3.X[1], vis(q(".dc-rest")), !!q(".dc-foldb"), [].map.call(c.querySelectorAll(".dc-acts button"), function (b) { return b.textContent; }), !!q(".dc-pager")];'), ['From your books alone', true, true, true, ['Keep it', 'Later', 'Not this'], true]);
+  check('F Keep it there keeps it', [await press(P, 'Keep it'), (await st(P))[1]], ['ok', 'kept']); await P.wait(700); await go(P, '#lenses');
   await ev(P, 'letGoLens(' + J(F0.t) + '); return 1;'); await P.wait(600); await reload(P);
   check('F a deep lens the reader lets go stays gone after a reload: no lens, no offer, its card not asked again', await ev(P, 'var u = getCurrentUser().uid, D = lensDeepCards(u); return [!!state.userThemes[' + J(F0.t) + '], lensOfferList(u, "later").length, lensDeepState(u, D.reading.id, 0), lensDeepWaiting(u)];'), [false, 0, 'kept', 3]);
 
@@ -419,7 +421,9 @@ rigSuite(async function () {
     await press(Lp, 'Undo'); await go(Lp, '#lenses');
   }
   const still = await ev(Lp, "location.hash = '#lenses/sky'; renderRoute(); var c = document.querySelector('.kit-card'), r = c && c.getBoundingClientRect(); return [!!c, parseFloat(getComputedStyle(c).transitionDuration) < 0.001];");
-  await Lp.wait(60);
+  // two drawn frames, not a flat 60 ms: on a busy machine none was drawn in that time and the card was read where it starts (25 Dec 2026). A card that rose would still be on its way
+  await ev(Lp, "window.__drawn = 0; requestAnimationFrame(function () { requestAnimationFrame(function () { window.__drawn = 1; }); }); return 1;");
+  for (let i = 0; i < 100 && !(await ev(Lp, 'return window.__drawn;')); i++) { await Lp.wait(20); }
   check('L reduced motion: the card is simply there, with no orb first and no rise', [still, await ev(Lp, "return Math.round(document.querySelector('.kit-card').getBoundingClientRect().top);")], [[true, true], 404]);
   // Undo at computer width: its own row, never over the next card's Done
   await go(Lp, '#lenses'); await size(Lp, 320, 568); await go(Lp, '#lenses/sky'); await cardUp(Lp);

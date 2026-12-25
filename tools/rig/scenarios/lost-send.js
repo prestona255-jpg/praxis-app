@@ -248,7 +248,7 @@ rigSuite(async function () {
   await q("[].filter.call(document.querySelectorAll('.lx-lrow'), function (b) { return b.textContent.indexOf('The house that will not empty') !== -1; })[0].click(); return 1;"); await up();
   check('B3 the set-aside lens\'s card, whole, with What this rests on', await look('.kit-card:not(.kit-going)'), CLEAN);
   check('B3 ... its tie and its ideas', await q("var c = document.querySelector('.kit-card:not(.kit-going)'); return [c.querySelector('.dc-tie').textContent, c.querySelector('.dc-in').textContent.indexOf(', as your note asks') !== -1];"), ['These books put in words the terrain your answer names.', true]);
-  await go('#lenses/sky'); await up();
+  await go('#lenses'); await go('#lenses/sky'); await up();   // v3.366: the set-aside lens above opened in the sky; out, then in to the waiting ones
   check('B3 the sky-room card: the mid-sentence code, the question, the tie, the ideas', [await look('.kit-card:not(.kit-going)'), await q("return document.querySelector('.kit-card:not(.kit-going) .dc-x').textContent;")],
     [CLEAN, 'Each book looks twice. None looks away. Together they treat a polished surface as a made thing, which places them beside your answer.']);
   await go('#lenses'); await q("openLensSheet(" + J(seed[1]) + "); return 1;"); await Q.wait(700);

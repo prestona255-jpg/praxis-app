@@ -1,6 +1,7 @@
 // Praxis rig -- suite card-title: THE LENS CARD'S TITLE (lost-send build 2, v3.363; docs/checkpoints/lost-send-recon.md, D).
 // The lens's name is the card's headline (25 px) and "From what you said" its label (11 px), in the room's card and in the
 // set-aside card, in both moods and at a computer's width; the end card keeps its own title. A 120-character name at 390 and
+// (the set-aside card is the sky's own on a return visit since v3.366, Issues #123)
 // at 320 leaves the question and two lines of the explanation in sight. On 0b4bc34 the size rows fail (20 under 26 px).
 // Run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/rig/run.ps1 -Suite card-title -Tree . -Label HEAD -Out <log>
 // Rig code, not app code: the app's ES3 rule does not bind it.
@@ -18,7 +19,7 @@ rigSuite(async function () {
   const READ = "function rgb(s) { var m = s.match(/[\\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; } function col(v) { var x = document.createElement('i'); x.style.color = v; document.body.appendChild(x); var c = rgb(getComputedStyle(x).color); x.remove(); return c; }" +
     " function lum(c) { return [c.r, c.g, c.b].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); } function over(f, b) { return { r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 }; }" +
     " var c = document.querySelector('.kit-card:not(.kit-going)'), page = col('var(--page)'), low = 99; [c.querySelector('h2'), c.querySelector('.dc-name h3')].forEach(function (e) { var a = e, stack = [], g = page, i; while (a && a !== c) { stack.push(rgb(getComputedStyle(a).backgroundColor)); a = a.parentElement; } for (i = stack.length - 1; i >= 0; i--) { g = over(stack[i], g); } var l1 = lum(over(rgb(getComputedStyle(e).color), g)), l2 = lum(g); low = Math.min(low, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)); }); return Math.round(low * 100) / 100;";
-  const aside = async (i) => { await K.go(P, '#lenses'); await K.ev(P, "var u = getCurrentUser().uid; dcAsideCard(u, 'loff_d_' + lensDeepCards(u).reading.id + '_" + i + "', null); return 1;"); return K.cardUp(P); };
+  const aside = async (i) => { await K.go(P, '#lenses'); await K.ev(P, "var u = getCurrentUser().uid; dcGoBack(u, 'loff_d_' + lensDeepCards(u).reading.id + '_" + i + "'); return 1;"); return K.cardUp(P); };
   const shut = async () => { await K.ev(P, "var c = document.querySelector('.kit-card:not(.kit-going) .kit-done'); if (c) { c.click(); } return 1;"); await P.wait(300); };
 
   for (const m of ['night', 'day']) {

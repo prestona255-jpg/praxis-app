@@ -246,6 +246,8 @@ rigSuite(async function () {
   // ------------------------------------------------------------------ the states, each opened from its room
   const TALK_ON = 'talkList = { uid: getCurrentUser().uid, st: "yes", at: Date.now(), since: 0, timer: null }; renderLensesPage();';
   const TALK_OFF = 'talkDrop(getCurrentUser().uid); talkList = { uid: getCurrentUser().uid, st: "failed", at: Date.now(), since: 0, timer: null }; location.hash = "#lenses"; renderRoute(); return 1;';
+  const ASIDE = "(async function () { if (!window.__y3) { (0, eval)(await (await fetch('/__rig/fixtures/y3/y3-fixtures.js', { cache: 'no-store' })).text()); } __y3.keep(); var u = getCurrentUser().uid, D = lensDeepCards(u); D.cards.forEach(function (c) { lensDeepDecide(u, D.reading.id, c.i, 'later'); }); renderRoute(); return 1; })()";
+  const ASIDE_OFF = 'location.hash = "#lenses"; var u = getCurrentUser().uid, d = lensOffersDoc(u); Object.keys(d.offers).forEach(function (k) { if (d.offers[k].deep) { removeLensOffer(u, k); } }); d.readings = []; markLensOffersDirty(); saveState(); renderRoute(); return 1;';
   const STATES = [
     { state: 'Yumi', room: 'Home', open: async (d) => tapSel(d, '#yumi-bloom'), isOpen: 'return !!document.querySelector(".yumi-panel.yumi-panel-open");' },
     { state: 'Find a book', room: 'Shelf', open: async (d) => tapSel(d, '.shelf.sh3 .sh3-add'), isOpen: 'return !!document.getElementById("fb");' },
@@ -261,6 +263,13 @@ rigSuite(async function () {
       then: async (d) => { const a = await tapSel(d, '.kit-card .dc-more'); await settle(d); const b = await tapSel(d, '.kit-card .dc-foldb'); await settle(d); return a + ' / ' + b; },
       isThen: 'return !!document.querySelector(".kit-card:not(.dc-half) .dc-foldb[aria-expanded=true]");',
       after: 'location.hash = "#lenses"; var u = getCurrentUser().uid; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); renderRoute(); return 1;' },
+    // Issues #123 (25 Dec 2026): the same reading with every lens set aside: the page with the row back into the sky (measured
+    // as that page, "full"), and the return visit (measured as the sky room it is). Taken out after each, offers and all.
+    { state: 'Later row', as: 'full', room: 'Lenses', open: async (d) => { await d.ev(ASIDE); return ev(d, 'return document.querySelector(".dc-again") ? "ok" : "no row";'); }, isOpen: 'return !!document.querySelector(".dc-again .lx-lrow");', after: ASIDE_OFF },
+    { state: 'Return visit', as: 'Sky room', room: 'Lenses', open: async (d) => { await d.ev(ASIDE); await settle(d); const a = await tapSel(d, '.dc-again .lx-lrow'); await d.wait(200); return a; },
+      isOpen: 'return location.hash === "#lenses/sky" && !!dcRoom.back && !!document.querySelector(".kit-card.dc-half .dc-more");',
+      then: async (d) => { const a = await tapSel(d, '.kit-card .dc-more'); await settle(d); const b = await tapSel(d, '.kit-card .dc-foldb'); await settle(d); return a + ' / ' + b; },
+      isThen: 'return !!document.querySelector(".kit-card:not(.dc-half) .dc-foldb[aria-expanded=true]");', after: ASIDE_OFF },
     // Y4a (24 Dec 2026): the talk's door on Lenses, then its sheet; and its room. The rig has no server to say who is on the
     // deep-read list, so the answer is set here for these states and taken out after each; nothing is sent and nothing read.
     // The door is a card on the Lenses page itself, so it and the sheet over it are measured as that page ("full").

@@ -72,7 +72,7 @@ jobs:
     needs: already-green
     if: ${{ !cancelled() && needs.already-green.outputs.run == '' }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       # The runner's git would otherwise turn every line ending into CRLF. The
       # checks read the files as they are committed and as Netlify serves them.
