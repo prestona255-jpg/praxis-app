@@ -13,7 +13,7 @@
 //       after pickup, a second pickup the same reply (the confirm itself is proved in suite y1b);
 //       pickups never counted; a retried / duplicate invocation makes no second model call; a forged signature makes no
 //       call; garbage never throws; only deepReadJobs is ever written
-//   Y4  leftovers: the scheduled sweep deletes a job 15 minutes old and keeps a fresh one; a start sweeps too; a pickup
+//   Y4  leftovers: the scheduled sweep deletes a job 24 hours old (Y4b; 15 minutes before) and keeps a younger one; a start sweeps too; a pickup
 //       of a stale job answers expired and deletes it (Y5 picks up, then confirms: Y1b)
 //   Y5  named errors: an upstream failure, a stream that breaks, a cut-off reply, a refusal, an over-size request (on the
 //       server: 413 before any count or call; on the client: before any network)
@@ -153,16 +153,16 @@ rigSuite(async function () {
   check('Y3 only deepReadJobs was ever written on the cloud store', await W('__y1.writes.filter((w) => String(w[1]).indexOf("/documents/deepReadJobs/") === -1).length'), 0);
 
   // ---------------------------------------------------------------- Y4 leftovers
-  await stage('Y4', 'leftovers are deleted after 15 minutes');
-  await ev(reset + "const n = Date.now(); __y1.putJob(" + J(A + '__' + 'a'.repeat(32)) + ", { status: { stringValue: 'done' }, createdAt: { integerValue: String(n - 16 * 60000) } }); " +
-    "__y1.putJob(" + J(A + '__' + 'b'.repeat(32)) + ", { status: { stringValue: 'queued' }, createdAt: { integerValue: String(n - 60000) } }); return 1;");
+  await stage('Y4', 'leftovers are deleted after 24 hours (Y4b, ruled 25 Dec 2026; 15 minutes before)');
+  await ev(reset + "const n = Date.now(); __y1.putJob(" + J(A + '__' + 'a'.repeat(32)) + ", { status: { stringValue: 'done' }, createdAt: { integerValue: String(n - 24 * 3600000 - 60000) } }); " +
+    "__y1.putJob(" + J(A + '__' + 'b'.repeat(32)) + ", { status: { stringValue: 'queued' }, createdAt: { integerValue: String(n - 24 * 3600000 + 600000) } }); return 1;");
   const swept = await ev('await __y1.sweepFn(); return __y1.jobs();');
-  check('Y4 the scheduled sweep deletes the 16-minute-old job and keeps the 1-minute-old one', swept, [A + '__' + 'b'.repeat(32)]);
-  await ev(reset + "__y1.putJob(" + J(B + '__' + 'c'.repeat(32)) + ", { status: { stringValue: 'running' }, createdAt: { integerValue: String(Date.now() - 20 * 60000) } }); __y1.hold(); return 1;");
+  check('Y4 the scheduled sweep deletes the job a minute past 24 hours and keeps the one ten minutes short of it', swept, [A + '__' + 'b'.repeat(32)]);
+  await ev(reset + "__y1.putJob(" + J(B + '__' + 'c'.repeat(32)) + ", { status: { stringValue: 'running' }, createdAt: { integerValue: String(Date.now() - 25 * 3600000) } }); __y1.hold(); return 1;");
   r = await proxy(START(), A);
   check('Y4 a start sweeps every account\'s leftover', await W('__y1.jobs()'), [r.json && r.json.job]);
   await ev('__y1.bgHold.release(); await __y1.settle(80); return 1;');
-  await ev(reset + "__y1.putJob(" + J(A + '__' + 'd'.repeat(32)) + ", { status: { stringValue: 'done' }, reply: { stringValue: 'old' }, createdAt: { integerValue: String(Date.now() - 15 * 60000 - 5) } }); return 1;");
+  await ev(reset + "__y1.putJob(" + J(A + '__' + 'd'.repeat(32)) + ", { status: { stringValue: 'done' }, reply: { stringValue: 'old' }, createdAt: { integerValue: String(Date.now() - 24 * 3600000 - 5) } }); return 1;");
   r = await proxy({ praxis_deep_read: { op: 'pickup', job: A + '__' + 'd'.repeat(32) } }, A);
   check('Y4 a stale job is not handed over: expired, and deleted', [r.status, r.json && r.json.code, r.json && r.json.reply, await W('__y1.jobs().length')], [410, 'deep_read_expired', undefined, 0]);
 

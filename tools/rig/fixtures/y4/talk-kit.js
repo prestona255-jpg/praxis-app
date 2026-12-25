@@ -41,8 +41,8 @@ window.TalkKit = async function () {
   K.hash = (d) => K.v(d, 'location.hash');
   // everything a talk leaves, taken out: the read, the draft, the readings here and in the cloud
   K.clear = async (d, uid) => {
-    await K.ev(d, "var s = document.getElementById('ij-skip'); if (s) { s.click(); } var p = document.querySelector('.intro-panel-wrap'); if (p) { p.remove(); } var u = getCurrentUser().uid; if (__y1.bgHold) { __y1.bgHold.release(); __y1.bgHold = null; } if (typeof deepReadEnd === 'function') { deepReadEnd(); } if (typeof talkRead !== 'undefined') { talkRead = null; talkDrop(u); } " +
-      "for (var c = kitCards.length - 1; c >= 0; c--) { kitCards[c].close(true); } __y1.onStart = null; __y1.failPickups = 0; __reset(); location.hash = '#about'; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); return 1;");
+    await K.ev(d, "var s = document.getElementById('ij-skip'); if (s) { s.click(); } var p = document.querySelector('.intro-panel-wrap'); if (p) { p.remove(); } var u = getCurrentUser().uid; if (__y1.bgHold) { __y1.bgHold.release(); __y1.bgHold = null; } if (typeof deepReadEnd === 'function') { deepReadEnd(); } if (typeof deepReadStoreClear === 'function') { deepReadStoreClear(u); localStorage.removeItem('praxis_drop_' + u); } if (typeof talkRead !== 'undefined') { talkRead = null; talkDrop(u); } " +
+      "for (var c = kitCards.length - 1; c >= 0; c--) { kitCards[c].close(true); } __y1.onStart = null; __y1.bgWait = null; __y1.bgWaiting = []; __y1.enforceAnswer = null; __y1.failPickups = 0; __reset(); location.hash = '#about'; lensOffersDoc(u).readings = []; markLensOffersDirty(); saveState(); return 1;");
     await d.wait(500); const c = rig.cloud.docs['userLensOffers/' + uid]; if (c) { c.readings = []; }
     await K.ev(d, 'var u = getCurrentUser().uid; lensOffersDoc(u).readings = []; lensOffersDoc(u).lastReadAt = 0; lxGen = { uid: null }; talkList = { uid: "", st: "", at: 0, since: 0, timer: null }; __quick = 0; return 1;');
   };

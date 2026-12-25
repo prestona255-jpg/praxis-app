@@ -204,6 +204,10 @@ one field at the foot that grows with its words, and one row of buttons. No tab 
 the light stands still. Yumi's line back never quotes and holds no "you" word but "your books" and "your shelf" (`talkSayWhy`,
 js/talk.js); a line that breaks this is replaced by the written one. Tokens only (`--tk-*`).
 
+Y4b (ruled 25 Dec 2026): she begins reading at Begin, but while a question is open the questions come first, in the room and on the door:
+no word about the read, its pause or its end shows until the last answer. "If the app closes, I can go on from where I stopped when you
+come back." shows only when the read is really kept on this phone; otherwise the Y4a line ("Keep the app open until I finish.") stays.
+
 # Part A — Design Tokens
 
 ## A.1 Fonts `[mockup]`

@@ -64,7 +64,8 @@
         W.store[name] = { fields: Object.assign({}, w.update.fields), updateTime: ut };
       }
     }
-    return [200, '{}'];
+    if (W.noTimes) { return [200, '{}']; }   // Y4b: an answer that does not say when
+    return [200, JSON.stringify({ writeResults: writes.map((w) => (w.delete ? {} : { updateTime: W.store[w.update.name].updateTime })) })];   // as Firestore answers
   }
   function fsQuery(q) {
     const sq = q.structuredQuery, col = sq.from[0].collectionId, ff = sq.where.fieldFilter;
@@ -135,6 +136,7 @@
       if (W.failBg > 0) { W.failBg--; W.bgRefused++; return new Response('', { status: 500 }); }   // lost-send: the background call refused
       W.bgInvocations.push({ url: url, body: opts.body });
       const body = opts.body;
+      if (typeof W.bgWait === 'function' && W.bgWait(W.bgInvocations.length)) { W.bgWaiting.push(body); return new Response('', { status: 202 }); }   // Y4b: it runs later, perhaps after the app was closed
       setTimeout(() => { W.runBackground(body); }, 0);
       return new Response('', { status: 202 });
     }
@@ -220,6 +222,11 @@
   // lost-send: W.onStart(parsed, n) says what happens to the n-th start the device sends: 'fail' (it never leaves the
   // phone: WebKit's own words), 'drop' (the server gets it, the answer is lost), 'hang' (the server gets it, no answer ever
   // comes), 'off' (it never arrives and never answers); anything else goes through. W.starts counts them.
+  // Y4b: the server outlives the page. W.pack() is what it holds; W.unpack(x) puts that into the page that opens next.
+  W.bgWait = null; W.bgWaiting = [];
+  W.pack = function () { return JSON.parse(JSON.stringify({ store: W.store, upd: W.upd, waiting: W.bgWaiting })); };
+  W.unpack = function (p) { W.store = p.store; W.upd = p.upd + 1000; W.bgWaiting = p.waiting; };
+  W.finish = async function () { const l = W.bgWaiting; W.bgWaiting = []; W.bgWait = null; for (const b of l) { await W.runBackground(b); } return l.length; };
   W.onStart = null; W.starts = 0; W.failBg = 0; W.bgRefused = 0;
   W.routeClient = function (on) {
     window.fetch = !on ? realFetch : async function (url, opts) {

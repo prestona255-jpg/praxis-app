@@ -172,7 +172,7 @@ rigSuite(async function () {
   check('Z7 a confirm naming a job that is not the caller\'s shape is refused, uncounted', [typo.status, typo.json && typo.json.code, await W('__y1.enforceCalls')], [403, 'deep_read_not_yours', count0]);
   const lost = await ev("__fx.reset(); __y1.responder = null; __y1.failConfirms = 1; __y1.anthropicScript.push({ text: 'KEPT', stop: 'end_turn' }); " +
     "const r = await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); return [r.text, r.confirmed, __y1.jobs().length];");
-  check('Z7 a lost confirm does not fail the step: the reply is in hand, marked unconfirmed, left for the 15-minute rule', lost, ['KEPT', false, 1]);
+  check('Z7 a lost confirm does not fail the step: the reply is in hand, marked unconfirmed, left for the 24-hour rule', lost, ['KEPT', false, 1]);
   const hung = await ev("__fx.reset(); __y1.responder = null; __y1.hangConfirms = true; DEEP_READ_CONFIRM_MS = 300; __y1.anthropicScript.push({ text: 'IN-HAND', stop: 'end_turn' }); " +
     "const t0 = Date.now(); const r = await deepReadSendStep({ system: 's', user: 'u', maxTokens: 100, effort: 'medium' }, { pollMs: 30 }); __y1.hangConfirms = false; DEEP_READ_CONFIRM_MS = 20000; return [r.text, r.confirmed, Date.now() - t0 < 5000];");
   check('Z7 a confirm that never answers is given up (20 s in the app; 0.3 s here): the step still resolves, unconfirmed', hung, ['IN-HAND', false, true]);

@@ -6,7 +6,10 @@
 //
 // THE RULES THIS FILE KEEPS
 //   - Nothing the reader types leaves before "Yes, read my shelf". Only a SENT answer is ever sent; it is sent exactly as typed.
-//   - No read starts without a tap, and every start goes through talkStart.
+//   - No read starts or goes on without a tap, and every start goes through talkStart.
+//   - Y4b (v3.365): she begins at Begin, with the shelf alone (step 1), while the reader answers; step 2 starts at the first sent
+//     answer; step 3 waits for all three. While a question is open the questions come first: nothing about the read is said, and
+//     nothing new is sent unless this room is on screen. Every finished step is kept on this phone (deep-read.js, praxis_read_<uid>).
 //   - The door's and the sheet's words are Preston's (approved 24 Dec 2026): change none without asking.
 //   - Yumi's own sentences never state a fact about the reader (talkSayWhy).
 // var/function only, no const, let, arrow, class or template literal.
@@ -63,6 +66,7 @@ function talkSave(D) {
 }
 function talkDrop(uid) { talkHeld = null; try { localStorage.removeItem(talkKey(uid)); } catch (e) {} }
 function talkOpenAt(D) { var i; for (i = 0; i < 3; i++) { if (!D.s[i]) { return i; } } return -1; }
+function talkAsking(uid) { var D = talkDraft(uid); return !!D && talkOpenAt(D) !== -1; }
 function talkSent(D) { var i, n = 0; for (i = 0; i < 3; i++) { if (D.s[i] === 'sent') { n++; } } return n; }
 // what goes to the engine: a skipped question goes as '', whatever is still in its field
 function talkAnswers(D) {
@@ -137,19 +141,20 @@ function talkDoor(uid, st) {
   function line(t) { c.appendChild(lxEl('p', 'tk-t', t)); }
   function go(t, fn) { c.appendChild(lxBtn('pill', t, fn)); }
   function room() { location.hash = '#lenses/talk'; }
-  if (T && (T.st === 'starting' || T.st === 'reading')) { say('Yumi is reading your shelf'); go('See how it’s going', room); return c; }
-  if (T && T.st === 'paused') { say('Yumi’s reading is paused'); go('Continue', room); return c; }
-  if (D && talkOpenAt(D) === -1) {
-    say('Your answers are ready');
-    if (T && T.st === 'end') { line(T.line); }   // a read that ended while the reader was elsewhere says how
-    go('Start the reading', function () { if (talkStart(uid)) { room(); } });
-    return c;
-  }
-  if (D) {
+  if (D && talkOpenAt(D) !== -1) {                 // the questions come first, whatever the read is doing
     n = 3 - (D.s[0] ? 0 : 1) - (D.s[1] ? 0 : 1) - (D.s[2] ? 0 : 1);
     say('Pick up where you left off');
     line(n + ' of 3 answered. Your answers so far are kept on this phone.');
-    go('Continue', room);
+    go('Continue', function () { room(); talkMore(uid); });
+    return c;
+  }
+  if (T && (T.st === 'starting' || T.st === 'reading')) { say('Yumi is reading your shelf'); go('See how it’s going', room); return c; }
+  if (T && T.st === 'paused') { say('Yumi’s reading is paused'); go('Continue', room); return c; }
+  if (D) {
+    n = deepReadStoreAny(deepReadStoreLoad(uid), false);   // Y4b: begun, and kept on this phone: it goes on from there
+    say(n ? 'Yumi’s reading is paused' : 'Your answers are ready');
+    if (T && T.st === 'end') { line(T.line); }   // a read that ended while the reader was elsewhere says how
+    go(n ? 'Continue' : 'Start the reading', function () { if (talkStart(uid)) { room(); } });
     return c;
   }
   say('Talk with Yumi');
@@ -201,7 +206,9 @@ function talkBegin(uid, from) {
       lxToast('This device could not save the talk, so it has not started.');
       return;
     }
+    talkForget(uid);                               // whatever an older read left
     location.hash = '#lenses/talk';
+    talkMore(uid);                                 // on this tap: her first step, the shelf alone
   }, function () {});
 }
 
@@ -286,8 +293,8 @@ function talkBackTo(R, k) { if (talkRoom === R && R.D && talkOpenAt(R.D) !== -1)
 // What the room shows when it opens, and each time it is drawn again while it still waits for the cloud.
 function talkEnter(R) {
   var uid = R.uid, st, D, k;
-  if (uid && talkRead && talkRead.uid === uid) { talkShowRead(R); return; }
   if (!uid) { talkToLenses(); return; }
+  if (talkRead && talkRead.uid === uid && !talkAsking(uid)) { talkShowRead(R); return; }
   st = talkFor(uid);
   if (st === 'wait' && Date.now() - R.since < TALK_ASK_LIMIT) {
     if (R.mode !== 'wait') { R.mode = 'wait'; R.D = null; talkPaint(R, 'think', ''); talkDashes(R); }
@@ -351,7 +358,7 @@ function talkAskQ(R, k) {
   row.appendChild(talkGlass('', 'Skip', function () {
     if (talkRoom !== R || !talkLive(R.uid)) { return; }
     D.s[k] = 'skip'; talkSave(D);
-    if (talkOpenAt(D) === -1 && !talkStart(R.uid)) { return; }
+    if (talkOpenAt(D) === -1 && !talkMore(R.uid)) { return; }
     talkNext(R);
   }));
   row.appendChild(send);
@@ -369,7 +376,7 @@ function talkNext(R) {
   if (k !== -1) { talkAskQ(R, k); return; }
   talkShowRead(R);   // the read was started by the tap that ended the talk, never here: a second start would pay twice
 }
-// Sent: the reader's words, then her line. After the last answer the read starts at once and does not wait for the line.
+// Sent: the reader's words, then her line. The read goes on at once and does not wait for the line.
 function talkSaid(R, k) {
   var uid = R.uid, text = R.D.t[k], t0 = Date.now(), last = talkOpenAt(R.D) === -1, tok;
   R.tok++; tok = R.tok;
@@ -377,7 +384,7 @@ function talkSaid(R, k) {
   R.foot.textContent = '';
   talkPaint(R, 'think', text, true);
   talkDashes(R);
-  if (last && !talkStart(uid)) { return; }
+  if (!talkMore(uid) && last) { return; }
   talkSayBack(uid, DEEP_READ_QUESTIONS[k], text).then(function (x) {
     if (talkRoom !== R || R.tok !== tok || lxUid() !== uid) { return; }   // gone on, gone back, left, or another account
     talkAfter(R, Math.max(0, TALK_PACE.think - (Date.now() - t0)), function () {
@@ -417,47 +424,80 @@ function talkSayBack(uid, q, text) {
 }
 
 // ---- the read -----------------------------------------------------------------------------
-// THE ONE START: the last Send, a last Skip, Start the reading, Try again. Returns true when a read is on its way (the caller
-// shows the room); false when it has already sent the reader somewhere else.
+// Begin, every Send, a last Skip, and Continue at the door: let her go on. A read already on its way is joined. One that ended for
+// good while the questions were open is told after the last answer, never started over behind them.
+function talkMore(uid) {
+  var D = talkDraft(uid), T = talkRead;
+  if (D && talkSent(D) && T && T.uid === uid) {
+    if (T.st !== 'end') { T.join = true; return true; }
+    if (T.kind === 'failed' || T.kind === 'changed') { return true; }
+  } else if (T && T.uid === uid && T.st !== 'end' && talkAsking(uid)) { T.join = true; return true; }
+  return talkStart(uid);
+}
+// THE ONE START (talkMore, Start the reading, Continue, Try again, Read it again). Returns true when a read is on its way (the
+// caller shows the room); false when it has already sent the reader somewhere else. With a question open it moves nobody.
 function talkStart(uid) {
-  var D = talkDraft(uid), T, over = false;
+  var D = talkDraft(uid), T, asking = !!D && talkOpenAt(D) !== -1;
   if (!D || !talkLive(uid)) { talkToLenses(); return false; }
-  if (!talkSent(D)) {                              // ruling 7: nothing said, so no deep reading, on any path: the quick read
-    talkDrop(uid); talkRead = null;
-    lensRunGeneration(uid);
+  if (!asking && !talkSent(D)) {                   // ruling 7: nothing said, so no deep reading, on any path: the quick read
+    talkForget(uid); talkDrop(uid);
+    if (!talkReadings(uid)) { lensRunGeneration(uid); }
     talkToLenses();
     return false;
   }
-  if (!isYumiYesGranted(uid)) { talkRead = null; talkToLenses(); return false; }
-  if (deepReadOwn) { lxToast('Yumi is already reading your shelf.'); talkToLenses(); return false; }
-  T = talkRead = { uid: uid, st: 'starting', stage: 1, group: '', run: null, kind: '', line: '', again: false };
+  if (!isYumiYesGranted(uid)) { talkForget(uid); if (!asking) { talkToLenses(); } return false; }
+  if (deepReadOwn) { if (!asking) { lxToast('Yumi is already reading your shelf.'); talkToLenses(); } return false; }
+  T = talkRead = { uid: uid, st: 'starting', stage: 1, group: '', run: null, kind: '', line: '', again: false, join: false, t0: 0 };
   deepReadLockOn(true);                            // on the tap itself: a browser may refuse it later
-  function mine() { return talkRead === T && talkLive(uid); }
-  function lost() { if (!over) { over = true; if (mine()) { talkEndRead(T, 'lost', 'I lost the connection. Nothing is lost yet.', true); } } }
-  window.setTimeout(lost, TALK_ASK_LIMIT);
-  // A fresh look at the lens document: another device may have read since this one signed in (the document is loaded once).
-  try {
-    firebase.firestore().collection('userLensOffers').doc(uid).get({ source: 'server' }).then(function (doc) {
-      if (over) { return; }
-      over = true;
-      if (!mine()) { return; }
-      if (!deepReadLoaded()) { over = false; lost(); return; }
-      applyLensOffersLoad(uid, (doc && doc.exists) ? { status: 'found', data: doc.data() } : { status: 'absent' });
-      if (mine()) { talkGo(T, D); }
-    }).then(null, function () { lost(); });
-  } catch (e) { lost(); }
+  talkLook(uid, function () { return talkRead === T && talkLive(uid); }).then(function () { if (talkRead === T && talkLive(uid)) { talkGo(T, talkDraft(uid) || D); } },
+    function (err) { if (talkRead === T && talkLive(uid)) { talkFailed(T, err); } });
   return true;
+}
+// A fresh look at the lens document: another device may have read since this one signed in (the document is loaded once).
+// Rejects with deep_read_already when it has, or with kind 'lost'. Y4b: asked again before each step that sends.
+function talkLook(uid, mine) {
+  return new Promise(function (resolve, reject) {
+    var over = false;
+    function lost() { if (!over) { over = true; reject(deepReadError('deep_read_no_connection', { kind: 'lost', look: true })); } }
+    window.setTimeout(lost, TALK_ASK_LIMIT);
+    try {
+      firebase.firestore().collection('userLensOffers').doc(uid).get({ source: 'server' }).then(function (doc) {
+        if (over) { return; }
+        if (!mine() || !deepReadLoaded()) { lost(); return; }
+        over = true;
+        applyLensOffersLoad(uid, (doc && doc.exists) ? { status: 'found', data: doc.data() } : { status: 'absent' }, true);
+        if (talkReadings(uid)) { reject(deepReadError('deep_read_already')); } else { resolve(true); }
+      }).then(null, function () { lost(); });
+    } catch (e) { lost(); }
+  });
+}
+// Y4b: how far the read may go now: past step 1 once an answer is sent, past step 2 once none is open; nowhere new while a
+// question is open and this room is not on screen.
+function talkUpto(uid) {
+  var D = talkDraft(uid);
+  if (!D) { return 0; }
+  if (talkOpenAt(D) === -1) { return talkSent(D) ? 3 : 0; }
+  if (!talkHere()) { return 0; }
+  return talkSent(D) ? 2 : 1;
+}
+// Asked before every send, a second try of the same one too: '' or the name of what forbids it.
+function talkMay(T, step) {
+  var S;
+  if (talkRead !== T || !talkLive(T.uid)) { return 'deep_read_uid_mismatch'; }
+  if (!isYumiYesGranted(T.uid)) { return 'consent_required'; }
+  S = deepReadStoreLoad(T.uid);
+  if (!S || S.t0 !== T.t0) { return 'deep_read_store_gone'; }   // stopped or finished in another tab
+  if (deepReadChanged(S)) { return 'deep_read_changed'; }
+  return (talkUpto(T.uid) < step) ? 'deep_read_parked' : '';
 }
 function talkCancel(T) { if (talkRead === T) { talkRead = null; } if (!deepReadOwn) { deepReadLockOff(); } }
 function talkGo(T, D) {
-  var uid = T.uid, p;
-  if (talkReadings(uid)) {                         // read already, here or elsewhere: nothing more is sent
-    talkCancel(T); talkDrop(uid);
-    if (talkHere()) { location.replace(lensDeepWaiting(uid) ? '#lenses/sky' : '#lenses'); } else { talkElsewhere(); }
-    return;
-  }
-  if (!isYumiYesGranted(uid)) { talkCancel(T); talkToLenses(); return; }
-  if (talkWider(D, talkIds(deepReadGather(uid)))) {
+  var uid = T.uid, p, S;
+  if (!isYumiYesGranted(uid)) { talkFailed(T, { code: 'consent_required' }); return; }
+  S = deepReadStoreLoad(uid);
+  if (deepReadStoreAny(S, false)) {                // begun before: it goes on with what it began with, or asks
+    if (deepReadChanged(S)) { talkFailed(T, { code: 'deep_read_changed' }); return; }
+  } else if (talkWider(D, talkIds(deepReadGather(uid)))) {
     deepReadLockOff();
     if (!talkHere()) { talkCancel(T); talkElsewhere(); return; }   // left before it could be asked: the door still says Start the reading
     talkSheet(uid, null, function (ids) {
@@ -467,7 +507,14 @@ function talkGo(T, D) {
     }, function () { talkCancel(T); talkToLenses(); });
     return;
   }
-  p = deepReadBegin('talk', talkAnswers(D), {
+  if (!deepReadStoreAny(S, false)) { S = deepReadStoreMake(uid); }
+  T.t0 = S.t0;
+  p = deepReadBegin('talk', function () { return talkAnswers(talkDraft(uid) || D); }, {
+    store: S,
+    may: function (step) { return talkMay(T, step); },
+    look: function () { return talkLook(uid, function () { return talkRead === T && talkLive(uid); }); },
+    upto: function () { return talkUpto(uid); },
+    mayPause: function () { return !talkAsking(uid); },
     onProgress: function (step, label) {
       var m = /^read group (\d+) of (\d+)/.exec(label);
       if (talkRead !== T || step > 3) { return; }
@@ -485,19 +532,45 @@ function talkGo(T, D) {
   function mineStill() { return talkRead === T && lxUid() === uid; }
 }
 function talkKeep(T, run) {
-  var k, i, any = false;
+  var k, i, any = false, S;
   for (i = 0; i < run.lenses.length; i++) { if (run.lenses[i].shown === true) { any = true; } }
-  if (!any) { talkEndRead(T, 'none', 'I read your whole shelf and didn’t find a lens I would stand behind.', false); return; }
+  if (!any) { deepReadStoreClear(T.uid); talkEndRead(T, 'none', 'I read your whole shelf and didn’t find a lens I would stand behind.', false); return; }
+  S = deepReadStoreLoad(T.uid);                    // Y4b: its room on this phone is given back first; it returns if the reading is not kept
+  if (S) { deepReadMem = S; try { localStorage.removeItem(DEEP_READ_STORE_KEY + T.uid); } catch (e0) {} }
   try { k = deepReadKeep(run); } catch (e) { k = { ok: false }; }
+  if (k.ok && k.saved) { deepReadStoreClear(T.uid); } else if (S) { deepReadStoreSave(S); }
   if (!k.ok) { talkEndRead(T, 'unsaved', 'I finished, but the reading could not be saved. Please tell Preston. Your answers are still on this phone.', false); return; }
   if (k.saved) { talkDrop(T.uid); }
   talkRead = null;
   if (talkHere()) { location.replace(lensDeepWaiting(T.uid) ? '#lenses/sky' : '#lenses'); } else { talkElsewhere(); }
 }
 function talkFailed(T, err) {
-  var c = err.code;
-  if (c === 'consent_required') { talkRead = null; talkToLenses(); return; }
-  if (c === 'daily_limit') { talkEndRead(T, 'limit', aiLimitMessage(err), false); return; }
+  var c = err.code, uid = T.uid, asking = talkAsking(uid), on, S, lost;
+  if (c === 'consent_required') { talkForget(uid); if (!asking) { talkToLenses(); } return; }
+  if (c === 'deep_read_already') {                 // read already, here or elsewhere: nothing more is sent
+    talkForget(uid);
+    if (asking) { return; }                        // told after the last answer, when the look says it again
+    talkDrop(uid);
+    if (talkHere()) { location.replace(lensDeepWaiting(uid) ? '#lenses/sky' : '#lenses'); } else { talkElsewhere(); }
+    return;
+  }
+  // Y4b: it stopped where it may not go yet, or what stopped it can wait behind the questions. Every finished step is kept; the
+  // next tap goes on from there, and a tap already made while it was stopping goes on now.
+  // A connection lost while a question was open could not pause then; if the last answer has come since, it goes on and pauses if it must.
+  lost = !err.look && (c === 'deep_read_reply_gone' || err.kind === 'lost' || err.kind === 'slow');
+  if (c === 'deep_read_parked' || c === 'deep_read_store_gone' || lost || (asking && (c === 'daily_limit' || err.look))) {
+    on = T.join && (asking ? (c === 'deep_read_parked' && talkHere()) : c !== 'deep_read_store_gone');
+    talkCancel(T);
+    if (on) { talkStart(uid); } else if (!asking) { talkToLenses(); }
+    return;
+  }
+  if (c === 'deep_read_changed') { talkEndRead(T, 'changed', 'Something I was reading has changed since I began. I would need to read your shelf again from the start.', false); return; }
+  if (c === 'daily_limit') {
+    S = deepReadStoreLoad(uid);
+    talkEndRead(T, 'limit', aiLimitMessage(err) + ((deepReadStoreAny(S, true) && S !== deepReadMem) ? ' What I’ve read so far is kept on this phone.' : ''), false);
+    return;
+  }
+  if (err.look) { talkEndRead(T, 'lost', 'I lost the connection. Nothing is lost yet.', true); return; }
   if (c === 'deep_read_not_listed' || c === 'not_listed' || c === 'deep_read_unconfigured') { talkEndRead(T, 'failed', 'I couldn’t finish this reading. Your three answers are still on this phone.', false); return; }
   talkEndRead(T, 'failed', 'I couldn’t finish this reading. Your three answers are still on this phone.', true);
 }
@@ -510,6 +583,7 @@ function talkEndRead(T, kind, line, again) {
 // may be typing there.
 function talkTold() {
   var R = talkRoom;
+  if (talkRead && talkAsking(talkRead.uid)) { return; }   // Y4b: told after the last answer
   if (R && talkHere()) { if (!R.saying || (talkRead && (talkRead.st === 'paused' || talkRead.st === 'end'))) { talkShowRead(R); } return; }
   talkElsewhere();
 }
@@ -524,11 +598,13 @@ function talkStage(T) {
   return (T.stage === 3) ? 'Finding your lenses' : 'Looking across your shelf';
 }
 function talkShowRead(R) {
-  var T = talkRead, row, g, gone = false, slow = true, i, sig;
+  var T = talkRead, row, g, gone = false, slow = true, i, sig, S, kept;
   if (!T || T.uid !== R.uid) { talkToLenses(); return; }
   R.saying = false;
   R.mode = 'read'; R.q = -1; R.D = null;
-  sig = T.st + '|' + T.kind;
+  S = deepReadStoreLoad(T.uid);
+  kept = !!S && S !== deepReadMem;                 // on this phone's own storage: only then may the words promise it
+  sig = T.st + '|' + T.kind + '|' + kept;
   row = lxEl('div', 'tk-row2');
   if (T.st === 'starting' || T.st === 'reading') {
     talkPaint(R, 'think', talkStage(T));
@@ -537,14 +613,14 @@ function talkShowRead(R) {
     row.appendChild(talkGlass('', 'Keep using Praxis', function () { location.hash = '#lenses'; }));
     R.foot.textContent = '';
     R.foot.appendChild(row);
-    R.foot.appendChild(lxEl('p', 'tk-hint', 'You can use the rest of Praxis. Keep the app open until I finish.'));
+    R.foot.appendChild(lxEl('p', 'tk-hint', kept ? 'You can use the rest of Praxis. If the app closes, I can go on from where I stopped when you come back.' : 'You can use the rest of Praxis. Keep the app open until I finish.'));
   } else if (T.st === 'paused') {
     g = (T.run && T.run.gone) || [];
     for (i = 0; i < g.length; i++) { if (g[i].kind === 'gone') { gone = true; } if (g[i].kind !== 'slow') { slow = false; } }
     R.tok++;
     talkPaint(R, 'still', gone ? 'One part of the reading didn’t reach this phone in time. I can read that part again.'
       : (slow ? 'This part is taking longer than usual. Nothing is lost yet.' : 'I lost the connection. Nothing is lost yet.'));
-    row.appendChild(talkGlass('', 'Stop the reading', function () { talkStop(T); }));
+    row.appendChild(talkGlass('', 'Stop the reading', function () { talkStop(T, true); }));
     row.appendChild(lxBtn('tk-go', gone ? 'Read it again' : (slow ? 'Keep waiting' : 'Try again'), function () {
       var run = T.run;
       if (talkRead !== T || T.st !== 'paused' || !run) { return; }
@@ -558,8 +634,9 @@ function talkShowRead(R) {
   } else {
     R.tok++;
     talkPaint(R, 'still', T.line);
-    if (T.kind === 'lost') { row.appendChild(talkGlass('', 'Stop the reading', function () { talkStop(T); })); }
+    if (T.kind === 'lost' || T.kind === 'changed') { row.appendChild(talkGlass('', 'Stop the reading', function () { talkStop(T, true); })); }
     else { row.appendChild(T.again ? talkGlass('', 'Back to Lenses', function () { talkStop(T); }) : lxBtn('tk-go', 'Back to Lenses', function () { talkStop(T); })); }
+    if (T.kind === 'changed') { row.appendChild(lxBtn('tk-go', 'Read it again', function () { if (talkRead === T) { talkForget(T.uid); if (talkStart(T.uid)) { talkTold(); } } })); }
     if (T.again) { row.appendChild(lxBtn('tk-go', 'Try again', function () { if (talkRead === T && talkStart(T.uid)) { talkTold(); } })); }
     R.foot.textContent = '';
     R.foot.appendChild(row);
@@ -567,15 +644,31 @@ function talkShowRead(R) {
   R.shown = sig;
   talkDashes(R);
 }
-// The reader ends it: the read stops, nothing is kept, the answers stay.
-function talkStop(T) {
+// The reader ends it: the read stops, the answers stay. for good ("Stop the reading"): its finished steps go too, here and on the
+// server. "Back to Lenses" keeps them.
+function talkStop(T, forGood) {
   if (talkRead !== T) { talkToLenses(); return; }
   talkRead = null;
   if (deepReadOwn && deepReadOwn.who === 'talk') { deepReadEnd(); }
+  if (forGood) { talkForget(T.uid); }
   talkToLenses();
 }
+// Y4b: this reader's read is over for good: ended, off this phone, and what the server still holds of it discarded. The draft is
+// not touched. Resolves when the server has been told (5 seconds at most).
+function talkForget(uid) {
+  if (talkRead && talkRead.uid === uid) { talkRead = null; }
+  if (deepReadOwn && deepReadOwn.who === 'talk') { deepReadEnd(); }
+  if (!deepReadOwn) { deepReadLockOff(); }
+  return deepReadStoreClear(uid);
+}
 // The account is about to be deleted (deleteAccount, after its sign-in): no read may finish and write its reading back.
-function talkHalt() { talkRead = null; deepReadEnd(); deepReadLockOff(); }
+function talkHalt(uid) { talkRead = null; deepReadEnd(); return talkForget(uid || deepReadFbUid()); }
+// Y4b: the app is open again: what the server holds is picked up, nothing is sent (deepReadCollect). It waits for the yes to load.
+function talkCollect(uid, n) {
+  if (!talkLive(uid) || deepReadOwn || (!deepReadStoreAny(deepReadStoreLoad(uid), false) && !deepReadDropAny(uid))) { return; }
+  if (isYumiYesGranted(uid)) { deepReadCollect(uid); deepReadDropAgain(uid); return; }
+  if (n < 30) { window.setTimeout(function () { talkCollect(uid, n + 1); }, 1000); }
+}
 // Another account, a sign-out or a deletion: everything here in memory goes (deep-read.js ends the run itself).
 if (typeof firebase !== 'undefined' && firebase.auth) {
   firebase.auth().onAuthStateChanged(function (u) {
@@ -584,5 +677,6 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
     if (talkHeld && talkHeld.uid !== uid) { talkHeld = null; }
     if (talkList.uid !== uid) { if (talkList.timer) { window.clearTimeout(talkList.timer); } talkList = { uid: '', st: '', at: 0, since: 0, timer: null }; }
     if (talkRoom && talkRoom.uid !== uid) { talkLeave(); if (talkHere()) { renderTalkRoom(); } }
+    if (uid) { window.setTimeout(function () { talkCollect(uid, 0); }, 0); }
   });
 }

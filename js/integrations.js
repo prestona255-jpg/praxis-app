@@ -2129,11 +2129,13 @@ function deleteAccount(callback, progress) {
   var provider = new firebase.auth.GoogleAuthProvider();
   authUser.reauthenticateWithPopup(provider).then(function () {
     // 2+3. the atomic batch. Y4a: a deep read still going would write its reading, with the three answers, back after it.
-    if (typeof talkHalt === 'function') { talkHalt(); }
-    phase('cloud');
-    return deleteAccountCloudData(uid);
+    // Y4b: and the server is told to drop what it still holds of one, while this login can still say so (5 seconds at most).
+    return (typeof talkHalt === 'function') ? talkHalt(uid) : null;
   }, function (err) {
     throw { phase: 'reauth', error: err };
+  }).then(function () {
+    phase('cloud');
+    return deleteAccountCloudData(uid);
   }).then(function () {
     // 4. the auth record.
     phase('login');
@@ -2712,7 +2714,8 @@ function loadLensOffersFromFirestore(uid, callback) {
 // local offers still pending sync (FX-1) and skipping pending deletes (FX-1c);
 // lastReadAt takes the later of the two. Rule 4: the latch opens on found or
 // absent ONLY -- on error it stays shut and the local copy waits.
-function applyLensOffersLoad(uid, loResult) {
+// quiet (Y4b): the talk's look before each step it sends. The reader may be typing in any room, so the page is not drawn again.
+function applyLensOffersLoad(uid, loResult, quiet) {
   if (!uid || !loResult || (loResult.status !== 'found' && loResult.status !== 'absent')) {
     console.warn('loadLensOffersFromFirestore: fetch failed; offers stay local, writes held (rule 4)', loResult ? loResult.error : null);
     // L4c flip (F1): an ERRORED load for the reader signed in now is remembered, and -- only when
@@ -2816,7 +2819,7 @@ function applyLensOffersLoad(uid, loResult) {
   pruneDeclinedOffers(uid);
   saveState();
   // L4c flip (F1): on 'absent' too, but only when local offers were kept (something to redraw).
-  if ((loResult.status === 'found' || loKeptLocal) && window.views && window.views.renderRoute) { window.views.renderRoute(); }
+  if (!quiet && (loResult.status === 'found' || loKeptLocal) && window.views && window.views.renderRoute) { window.views.renderRoute(); }
   console.log('loadLensOffersFromFirestore: ' + loResult.status);
   return true;
 }

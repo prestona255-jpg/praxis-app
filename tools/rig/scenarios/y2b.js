@@ -15,7 +15,7 @@
 //       survives an edit and a sync
 //   K7  a field-by-field compare: no book changed, no note changed beyond the new field
 //   K8  the page in the back: it asks at once on return; time in the back alone does not trip the 6-minute limit (a step
-//       in the back is bounded by the server's 15 minutes, which then shows as the pause below); a reply
+//       in the back is bounded by the server's own limits (Y4b), which then shows as the pause below); a reply
 //       the server no longer holds pauses the read (no model call by itself), Run again finishes it, End the read keeps
 //       nothing; the screen lock asked for at the start and let go at the end, on failure and on a pause; no lock is no error;
 //       two step-2 replies gone at once (only those two sent again, on the tap); a throw inside the keep still ends the
@@ -370,10 +370,10 @@ rigSuite(async function () {
   await P.run("__setVis('hidden'); __y1.bgHold.release(); return 1;");
   await P.wait(600);
   const st1 = await starts(P), paid1 = await P.W('__y1.anthropicCalls.length');
-  await P.run("for (const id of __y1.jobs()) { const f = __y1.job(id); f.createdAt = { integerValue: String(Date.now() - 16 * 60 * 1000) }; } __setVis('visible'); return 1;");
+  await P.run("for (const id of __y1.jobs()) { const f = __y1.job(id); f.createdAt = { integerValue: String(Date.now() - 24 * 60 * 60 * 1000 - 60000) }; } __setVis('visible'); return 1;");
   await P.waitFor('!!document.querySelector(".deepread-gone")', 10000).catch(() => {});
   const gone2 = await P.W('document.querySelector(".deepread-gone") ? document.querySelector(".deepread-gone").textContent : ""');
-  check('K8 an expired reply (410): paused, and the words say the server keeps a reply for 15 minutes', gone2.indexOf('The server keeps a reply for 15 minutes') !== -1, true);
+  check('K8 an expired reply (410): paused, and the words say how long the server keeps a reply', gone2.indexOf('The server keeps a finished reply for up to 24 hours from when the step was sent, and gives up on an unfinished one after 15 minutes') !== -1, true);
   await P.run('document.querySelector(".deepread-end").click(); return 1;');
   await readDone(P, 15000); await P.wait(300);
   check('K8 End the read: the read ends with deep_read_reply_gone, ended by the reader, nothing kept, nothing sent again',

@@ -3231,6 +3231,7 @@ function yumiYesAnswer(answer) {
   var u = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
   if (!u || !u.uid) { return; }
   var f = { yumiYes: answer, yumiYesAt: Date.now() };
+  if (answer !== 'granted') { talkForget(u.uid); }   // Y4b: before the yes goes, while the server can still be told
   if (answer === 'granted') { f.yumiReadsAlong = true; f.yumiReaderModel = true; }
   setProfile(u.uid, f);
   if (typeof saveProfileToFirestore === 'function') { saveProfileToFirestore(u.uid, getProfile(u.uid), function () {}); }
@@ -23281,6 +23282,7 @@ function buildTransparencyContent(snap, context) {
     ysw.setAttribute('aria-labelledby', yt.id);
     ysw.addEventListener('click', function () {
       if (!luid) { return; }
+      talkForget(luid);   // Y4b: a read's saved steps go with the yes
       setProfile(luid, { yumiYes: 'not-now', yumiYesAt: Date.now(), yumiReadsAlong: false, yumiReaderModel: false });
       if (typeof saveProfileToFirestore === 'function') { saveProfileToFirestore(luid, getProfile(luid), function () {}); }
       if (window.YumiUI && typeof YumiUI.syncYes === 'function') { YumiUI.syncYes(); }

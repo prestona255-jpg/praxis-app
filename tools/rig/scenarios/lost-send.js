@@ -116,7 +116,7 @@ rigSuite(async function () {
   check('L9 the confirm leaves an empty marker (a status and a clock value); a second pickup and confirm leave it; the late copy makes no call and no count', await run(late), ['done', 200, 404, 200, ['createdAt', 'status=confirmed'], 410, 'deep_read_expired', 1, 1]);
   const LL = await brokenSrv('lib/deep-read-core.js', "body: { status: 'confirmed' }, del: false, mark: true }", "body: { status: 'confirmed' }, del: true }", () => run(late));
   check('L9 a copy that deletes instead is caught (the late one is paid)', LL && LL.slice ? LL.slice(-2) : LL, [2, 2]);
-  check('L9 the sweep takes the marker at 15 minutes', await run("__y1.putJob(" + J(A + '__' + 'm'.repeat(32)) + ", { status: { stringValue: 'confirmed' }, createdAt: { integerValue: String(Date.now() - 16 * 60000) } }); await __y1.sweepFn(); return __y1.jobs().filter(function (i) { return i.indexOf('mmmm') !== -1; }).length;"), 0);
+  check('L9 the sweep takes the marker at 24 hours', await run("__y1.putJob(" + J(A + '__' + 'm'.repeat(32)) + ", { status: { stringValue: 'confirmed' }, createdAt: { integerValue: String(Date.now() - 24 * 3600000 - 60000) } }); await __y1.sweepFn(); return __y1.jobs().filter(function (i) { return i.indexOf('mmmm') !== -1; }).length;"), 0);
 
   await stage('L10', 'ten minutes after the first send');
   const TEN = "window.DEEP_READ_RESEND_MS = [400, 40, 40, 40]; ";

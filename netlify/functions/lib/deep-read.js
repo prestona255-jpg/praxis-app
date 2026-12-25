@@ -29,12 +29,15 @@
 //      CONFIRM (Y1b): the app says it has the reply; the same uid gate and owner
 //      rule, never counted; a finished job is then emptied to a marker (lost-send:
 //      { status: 'confirmed', createdAt }, nothing of the reply). An unconfirmed reply
-//      can be picked up again (the same reply) until the 15-minute rule takes it.
+//      can be picked up again (the same reply) until it is 24 hours old (Y4b, ruled 25 Dec 2026).
+//      DISCARD (Y4b): the app no longer wants the reply (the read stopped, the yes taken back,
+//      the account being deleted); the job is emptied to the marker at once, finished or not.
 //   4b. SENT AGAIN (lost-send, v3.362): a start may carry a key, and the job's id is then
 //      <uid>__<key>. The job is looked up BEFORE the count, so the same start sent twice
 //      is one count and one model call. No key (an older page): a random id, as before.
-//   5. A leftover is deleted once it is 15 minutes old: by the sweep at every
-//      start, and by the scheduled function deep-read-sweep (every 5 minutes).
+//   5. A leftover is deleted once it is 24 hours old: by the sweep at every start, and
+//      by the scheduled function deep-read-sweep (every 5 minutes). An unfinished job
+//      is given up after 15 minutes (it holds no reply); its record goes the same way.
 //
 // The held doc is server-only: firestore.rules has no match for deepReadJobs, so
 // every client read and write is denied; only the service account (REST) reaches it.
@@ -91,14 +94,17 @@ async function _getJob(projectId, access, jobId) {
   var data = await res.json();
   return { doc: _fromFields(data && data.fields), updateTime: data && data.updateTime };
 }
-// One commit. Returns true on success, false on a failed precondition; throws otherwise.
-async function _commit(projectId, access, writes) {
+// One commit. Returns true on success (o.at: the last write's own updateTime), false on a failed precondition; throws otherwise.
+async function _commit(projectId, access, writes, o) {
   var res = await fetch(_docsBase(projectId) + ':commit', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + access, 'Content-Type': 'application/json' },
     body: JSON.stringify({ writes: writes })
   });
-  if (res.ok) { return true; }
+  if (res.ok) {
+    if (o) { try { var done = (await res.json()).writeResults; o.at = done[done.length - 1].updateTime || ''; } catch (e0) { o.at = ''; } }
+    return true;
+  }
   if (res.status === 409 || res.status === 400 || res.status === 404) {
     var t = '';
     try { t = await res.text(); } catch (e) { t = ''; }
@@ -108,7 +114,7 @@ async function _commit(projectId, access, writes) {
 }
 function _deleteWrite(projectId, jobId) { return { delete: _docName(projectId, jobId) }; }
 
-// Delete every held job older than 15 minutes (at most 100 a pass). Returns the
+// Delete every held job older than 24 hours (at most 100 a pass). Returns the
 // number deleted. Throws on a store error (callers that only tidy catch it).
 async function sweep(projectId, access, nowMs) {
   var res = await fetch(_docsBase(projectId) + ':runQuery', {
@@ -117,7 +123,7 @@ async function sweep(projectId, access, nowMs) {
     body: JSON.stringify({ structuredQuery: {
       from: [ { collectionId: core.COLLECTION } ],
       where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'LESS_THAN',
-                              value: { integerValue: String(nowMs - core.STALE_MS) } } },
+                              value: { integerValue: String(nowMs - core.HOLD_MS) } } },
       limit: 100
     } })
   });
@@ -176,6 +182,7 @@ async function handle(event, nowMs) {
   if (listed !== 'listed') { return _json(403, { error: 'not a deep-read account', code: 'deep_read_not_listed' }); }
   if (mark.op === 'pickup') { return _held(sa, uid, mark.job, nowMs, core.pickup, 'pickup'); }
   if (mark.op === 'confirm') { return _held(sa, uid, mark.job, nowMs, core.confirm, 'confirm'); }
+  if (mark.op === 'discard') { return _held(sa, uid, mark.job, nowMs, core.discard, 'discard'); }
   return _start(event, sa, uid, body, mark.key, nowMs);
 }
 
@@ -245,7 +252,7 @@ async function _start(event, sa, uid, body, key, nowMs) {
   return _json(202, { job: jobId });
 }
 
-// A pickup or (Y1b) a confirm: the owner rule, then core.pickup / core.confirm decides
+// A pickup, (Y1b) a confirm or (Y4b) a discard: the owner rule, then core.pickup / .confirm / .discard decides
 // what is answered and whether the held doc is deleted or emptied. Never counted.
 async function _held(sa, uid, jobId, nowMs, decide, what) {
   if (!core.owns(uid, jobId)) { return _json(403, { error: 'not your job', code: 'deep_read_not_yours' }); }
@@ -257,8 +264,8 @@ async function _held(sa, uid, jobId, nowMs, decide, what) {
     if (d.del) { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); }
     if (d.mark) {                                           // no updateMask: every other field goes
       await _commit(projectId, access, [ {
-        update: { name: _docName(projectId, jobId), fields: _toFields({ status: 'confirmed', createdAt: got.doc.createdAt }) },
-        currentDocument: { exists: true }
+        update: { name: _docName(projectId, jobId), fields: _toFields({ status: 'confirmed', createdAt: (typeof d.at === 'number') ? d.at : got.doc.createdAt }) },
+        currentDocument: (typeof d.at === 'number') ? undefined : { exists: true }   // a discard also marks a job that is not there yet
       } ]);
     }
     return _json(d.http, d.body);
@@ -270,7 +277,7 @@ async function _held(sa, uid, jobId, nowMs, decide, what) {
 
 // ---------------------------------------------------------------- the background run
 // Never throws. Returns a short word for the log and the proof: 'bad_payload',
-// 'bad_sig', 'no_job', 'taken', 'stale', 'claim_lost', 'done', 'error', 'unconfigured'.
+// 'bad_sig', 'no_job', 'taken', 'stale', 'claim_lost', 'gone', 'done', 'error', 'unconfigured'.
 async function runJob(event, nowMs) {
   var payload;
   try { payload = JSON.parse((event && event.body) || ''); } catch (e) { return 'bad_payload'; }
@@ -291,13 +298,13 @@ async function runJob(event, nowMs) {
     try { await _commit(projectId, access, [ _deleteWrite(projectId, jobId) ]); } catch (e2) {}
     return 'stale';
   }
-  var claimed = false;
+  var claimed = false, claim = { at: '' };
   try {
     claimed = await _commit(projectId, access, [ {
       update: { name: _docName(projectId, jobId), fields: _toFields({ status: 'running', startedAt: nowMs }) },
       updateMask: { fieldPaths: [ 'status', 'startedAt' ] },
       currentDocument: { updateTime: got.updateTime }
-    } ]);
+    } ], claim);
   } catch (e3) { claimed = false; }
   if (!claimed) { return 'claim_lost'; }
 
@@ -312,11 +319,17 @@ async function runJob(event, nowMs) {
   var fields = _toFields(rec), mask = [], k;
   for (k in fields) { if (Object.prototype.hasOwnProperty.call(fields, k)) { mask.push(k); } }
   try {
-    // exists:true -- a job swept or confirmed meanwhile is not brought back.
+    // Only onto the job exactly as it was claimed (Y4b): one swept or discarded meanwhile is not brought back. If the claim's own
+    // answer did not say when it was, the job is read again: still running, or nothing is written.
+    if (!claim.at) {
+      var still = await _getJob(projectId, access, jobId);
+      if (!still || still.doc.status !== 'running' || !still.updateTime) { return 'gone'; }
+      claim.at = still.updateTime;
+    }
     await _commit(projectId, access, [ {
       update: { name: _docName(projectId, jobId), fields: fields },
       updateMask: { fieldPaths: mask },
-      currentDocument: { exists: true }
+      currentDocument: { updateTime: claim.at }
     } ]);
   } catch (e5) { console.error('deep-read-background: write', e5 && e5.message); }
   return result.status === 'done' ? 'done' : 'error';

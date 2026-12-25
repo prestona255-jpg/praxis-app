@@ -52,7 +52,8 @@ rigSuite(async function () {
   check('B BROKEN one field more than the sheet names is caught', await K.broken(P, 'deepReadStep1Message', "' | notes: ' + b.notes", "' | notes: ' + b.notes + ' | shelf: ' + b.id", async () => { await read(); return J(await labels()) !== J(ALLOWED); }), true);
 
   await stage('W', 'more than the sheet said');
-  const later = async (js) => { await K.clear(P, A); await K.begin(P); await K.answer(P, 0, T[0]); await K.answer(P, 1, T[1]); await K.ev(P, js + ' return 1;'); await K.answer(P, 2, T[2]); const up = await K.until(P, "document.querySelector('.kit-card.tk-sheet') || __left().start > 0", 8000); await P.wait(300); return [up, words(await K.sheet(P)), (await K.left(P)).start]; };
+  // Y4b: she starts at Begin, so this can only be while nothing at all has gone (here the look at the cloud fails until the last answer)
+  const later = async (js) => { await K.clear(P, A); fail_user_reads(rig, 'phone', true, ['userLensOffers']); await K.begin(P); await K.answer(P, 0, T[0]); await K.answer(P, 1, T[1]); fail_user_reads(rig, 'phone', false); await K.ev(P, js + ' return 1;'); await K.answer(P, 2, T[2]); const up = await K.until(P, "document.querySelector('.kit-card.tk-sheet') || __left().start > 0", 8000); await P.wait(300); return [up, words(await K.sheet(P)), (await K.left(P)).start]; };
   const ADD = (n) => "var u = getCurrentUser().uid, b = JSON.parse(JSON.stringify(state.books.bk_y2b_3)); b.id = 'bk_new_" + n + "'; b.title = 'A New Book " + n + "'; state.books[b.id] = b; state.userBooks[u].bookIds.push(b.id); saveState();";
   check('W a book added during the talk: the sheet again with the new number, before anything goes', await later(ADD(1)), [true, SHEET(145, 3), 0]);
   check('W Not now there: nothing goes, the answers are ready on Lenses', [await K.press(P, 'Not now'), await K.until(P, "location.hash === '#lenses' && document.querySelector('.tk-door')"), (await K.door(P))[0], (await K.left(P)).start], ['ok', true, 'Your answers are ready', 0]);
@@ -63,6 +64,12 @@ rigSuite(async function () {
   check('W a book taken away: no second sheet, it reads (nine starts)', (await later("var u = getCurrentUser().uid; state.userBooks[u].bookIds.splice(30, 1); saveState();")).slice(1), ['no sheet', 9]);
   check('W BROKEN no comparison at the start is caught', await K.broken(P, 'talkGo', 'talkWider(D, talkIds(deepReadGather(uid)))', 'false', async () => (await later(ADD(3)))[2] > 0), true);
   check('W BROKEN a comparison by number alone is caught', await K.broken(P, 'talkWider', 'return more(D.books, now.books) || more(D.notes, now.notes);', 'return now.books.length > D.books.length || now.notes.length > D.notes.length;', async () => (await later(ADD(4) + ' state.userBooks[u].bookIds.splice(40, 1); saveState();'))[2] > 0), true);
+
+  // Y4b, ruled 25 Dec: once her first step has gone, what is added is left out of this reading, and nobody is asked
+  await K.clear(P, A);
+  const added = async () => { await K.clear(P, A); await K.begin(P); await K.until(P, '__left().start === 1', 8000); await K.answer(P, 0, T[0]); await K.answer(P, 1, T[1]); await K.ev(P, ADD(9) + " state.books.bk_new_9.title = 'SENTINEL-ADDED'; var p = state.notebookEntries[__priv]; p.isPrivate = false; saveState(); return 1;"); await K.answer(P, 2, T[2]); const k = await K.until(P, "location.hash === '#lenses/sky'", 30000), b = await bodies(); const r = [k, await K.sheet(P), ['SENTINEL-ADDED', 'SENTINEL-PRIVATE'].map((s) => b.filter((x) => x.indexOf(s) !== -1).length), await K.v(P, "(function () { var r = lensOffersDoc(getCurrentUser().uid).readings[0]; return r ? r.books.filter(function (x) { return x.id === 'bk_new_9'; }).length : 'no reading'; })()")];
+    await K.ev(P, "var u = getCurrentUser().uid, b = state.userBooks[u].bookIds, i = b.indexOf('bk_new_9'); if (i !== -1) { b.splice(i, 1); } delete state.books.bk_new_9; var p = state.notebookEntries[__priv]; p.isPrivate = true; saveState(); return 1;"); return r; };
+  check('W a book added and a note opened after she began: no sheet, left out of every body and of the reading', await added(), [true, 'no sheet', [0, 0], 0]);
 
   await stage('Y', 'reads-along off');
   await K.clear(P, A);

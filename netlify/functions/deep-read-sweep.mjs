@@ -1,5 +1,5 @@
-// deep-read-sweep.mjs -- Y1a: deletes every held deep-read job older than 15
-// minutes (ruling 1: "A leftover is deleted after 15 minutes"). Scheduled in
+// deep-read-sweep.mjs -- Y1a: deletes every held deep-read job older than 24 hours
+// (ruled 25 Dec 2026, Y4b; 15 minutes before that). Scheduled in
 // netlify.toml (every 5 minutes) -- the toml schedule is documented for this
 // function style, and it needs no package. It cannot be called by URL, and it runs
 // only on the published deploy. The work is ./lib/deep-read.js sweepNow, which

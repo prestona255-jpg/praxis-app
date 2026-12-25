@@ -6,9 +6,11 @@
 //   - who may ask for a deep read (PRAXIS_DEEP_READ_UIDS, fail closed);
 //   - what a deep-read request may contain (Opus 5.5 only, max_tokens <= 32,000);
 //   - the held job: its id (uid + '__' + random), who may pick it up, when it is
-//     stale (15 minutes), the ONLY fields it may hold;
+//     stale (Y4b: a finished reply after 24 hours, an unfinished job after 15
+//     minutes), the ONLY fields it may hold;
 //   - Y1b: a reply is handed over at pickup and LEFT in place; it is deleted only
-//     when the app confirms it has it (op 'confirm'), or at 15 minutes;
+//     when the app confirms it has it (op 'confirm') or no longer wants it (Y4b, op
+//     'discard'), or at 24 hours;
 //   - reading Anthropic's streamed reply (server-sent events) into text, usage
 //     and a stop reason, and the named error when the stream did not finish.
 //
@@ -20,7 +22,10 @@ var DR_MAX_OUTPUT        = 32000;
 // the background function { job, sig, request }; 240,000 B of request leaves room
 // for the wrapper. A larger request is refused BEFORE any count or call.
 var DR_MAX_REQUEST_BYTES = 240000;
+// Y4b (ruled 25 Dec 2026, replacing the 15 minutes of 4 Dec): a reply nobody has collected is held 24 hours. An
+// UNFINISHED job is given up after 15 minutes, as before: no background function lives longer.
 var DR_STALE_MS          = 15 * 60 * 1000;
+var DR_HOLD_MS           = 24 * 60 * 60 * 1000;
 var DR_EFFORTS           = { low: true, medium: true, high: true, xhigh: true, max: true };
 var DR_COLLECTION        = 'deepReadJobs';
 
@@ -65,8 +70,8 @@ function drListed(uid, envStr) {
 function drIsArray(a) { return Object.prototype.toString.call(a) === '[object Array]'; }
 
 // The deep-read mark: a TOP-LEVEL praxis_deep_read object with op 'start',
-// 'pickup' or (Y1b) 'confirm'. Anything else is not a deep read (the ordinary
-// path answers it).
+// 'pickup', (Y1b) 'confirm' or (Y4b) 'discard'. Anything else is not a deep read (the
+// ordinary path answers it).
 function drMarkOf(body) {
   if (!body || typeof body !== 'object' || drIsArray(body)) { return null; }
   var m = body.praxis_deep_read;
@@ -74,6 +79,7 @@ function drMarkOf(body) {
   if (m.op === 'start') { return (m.key === undefined) ? { op: 'start' } : { op: 'start', key: (typeof m.key === 'string') ? m.key : '' }; }
   if (m.op === 'pickup') { return { op: 'pickup', job: (typeof m.job === 'string') ? m.job : '' }; }
   if (m.op === 'confirm') { return { op: 'confirm', job: (typeof m.job === 'string') ? m.job : '' }; }
+  if (m.op === 'discard') { return { op: 'discard', job: (typeof m.job === 'string') ? m.job : '' }; }
   return null;
 }
 
@@ -122,7 +128,7 @@ function drValidKey(key) { return typeof key === 'string' && /^[A-Za-z0-9]{16,64
 // What a start with a key does when its job is already there: 'gone' (stale, or already picked up and confirmed),
 // 'wake' (still queued: the background call is made again; its claim allows one paid call) or 'held' (running or finished).
 function drAgain(doc, nowMs) {
-  if (doc.status === 'confirmed' || drIsStale(doc.createdAt, nowMs)) { return 'gone'; }
+  if (doc.status === 'confirmed' || drIsOver(doc, nowMs)) { return 'gone'; }
   return doc.status === 'queued' ? 'wake' : 'held';
 }
 function drValidJobId(jobId) {
@@ -138,17 +144,22 @@ function drOwns(uid, jobId) {
 function drIsStale(createdAt, nowMs) {
   return typeof createdAt !== 'number' || nowMs - createdAt >= DR_STALE_MS;
 }
+// Y4b: is this held job past its own limit? 15 minutes for one not finished, 24 hours for a reply (or a marker).
+function drIsOver(doc, nowMs) {
+  if (doc.status === 'queued' || doc.status === 'running') { return drIsStale(doc.createdAt, nowMs); }
+  return typeof doc.createdAt !== 'number' || nowMs - doc.createdAt >= DR_HOLD_MS;
+}
 
 // THE PICKUP DECISION. doc = { status, createdAt, ... } or null. Returns
 // { http, body, del } -- del: delete the held doc (stale only).
 // Y1b: a done or error reply is handed over and LEFT in place (del: false); the app
 // confirms it has it and the confirm deletes it (drConfirm). An unconfirmed reply
-// can be picked up again, the same reply, until it is 15 minutes old.
+// can be picked up again, the same reply, until it is 24 hours old (Y4b).
 // The caller has ALREADY established that uid owns jobId (drOwns).
 function drPickup(doc, nowMs) {
   if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
   if (doc.status === 'confirmed') { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }   // the empty marker (drConfirm)
-  if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
+  if (drIsOver(doc, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
   if (doc.status === 'queued' || doc.status === 'running') { return { http: 200, body: { status: doc.status }, del: false }; }
   if (doc.status === 'done') {
     return { http: 200, del: false, body: { status: 'done', reply: doc.reply || '', stop: doc.stop || '',
@@ -168,11 +179,11 @@ function drPickup(doc, nowMs) {
 // Only a finished job (done or error) is emptied by a confirm: a queued or running
 // job is refused untouched, so a confirm can never cut a model call short.
 // lost-send (v3.362): mark: true -- the doc is replaced by an empty marker { status: 'confirmed', createdAt }, with no
-// reply and no numbers, so a copy of the start that lands late cannot make a second paid call. The 15-minute sweep
-// takes the marker.
+// reply and no numbers, so a copy of the start that lands late cannot make a second paid call. The sweep takes the
+// marker at 24 hours.
 function drConfirm(doc, nowMs) {
   if (!doc) { return { http: 404, body: { error: 'no such job', code: 'deep_read_no_job' }, del: false }; }
-  if (drIsStale(doc.createdAt, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
+  if (drIsOver(doc, nowMs)) { return { http: 410, body: { error: 'job expired', code: 'deep_read_expired' }, del: true }; }
   if (doc.status === 'queued' || doc.status === 'running') {
     return { http: 409, body: { error: 'not finished', code: 'deep_read_not_finished' }, del: false };
   }
@@ -180,8 +191,16 @@ function drConfirm(doc, nowMs) {
   return { http: 200, body: { status: 'confirmed' }, del: false, mark: true };
 }
 
+// Y4b THE DISCARD (ruled 25 Dec 2026): the reader stopped the read, took back the yes or is deleting the account, so the
+// reply is not wanted, finished or not. The job becomes the empty marker at once, whatever it held; runJob's last write
+// then finds it changed and keeps nothing. With no job there the marker is made all the same: a start still on its way
+// then finds it and pays for nothing. Same owner rule as a pickup; never counted.
+function drDiscard(doc, nowMs) {
+  return { http: 200, body: { status: 'confirmed' }, del: false, mark: true, at: (doc && typeof doc.createdAt === 'number') ? doc.createdAt : nowMs };
+}
+
 // The ONLY fields a held job may carry (ruling 1: Yumi's reply, the API's usage
-// numbers and a status -- plus the two clock values the 15-minute rule needs).
+// numbers and a status -- plus the two clock values the two limits need).
 // Never the request, the notes or the answers.
 var DR_DOC_FIELDS = { status: 's', code: 's', reply: 's', stop: 's', inTok: 'i', outTok: 'i',
                       cacheRead: 'i', cacheWrite: 'i', ms: 'i', createdAt: 'i', startedAt: 'i' };
@@ -255,10 +274,10 @@ function drSseResult(st) {
 if (typeof module === 'object' && module && module.exports) {
   module.exports = {
     MODEL: DR_MODEL, MAX_OUTPUT: DR_MAX_OUTPUT, MAX_REQUEST_BYTES: DR_MAX_REQUEST_BYTES,
-    STALE_MS: DR_STALE_MS, COLLECTION: DR_COLLECTION,
+    STALE_MS: DR_STALE_MS, HOLD_MS: DR_HOLD_MS, COLLECTION: DR_COLLECTION,
     utf8Bytes: drUtf8Bytes, parseUids: drParseUids, listed: drListed, markOf: drMarkOf,
     checkRequest: drCheckRequest, jobId: drJobId, validJobId: drValidJobId, owns: drOwns,
-    validKey: drValidKey, again: drAgain, isStale: drIsStale, pickup: drPickup, confirm: drConfirm, docFields: drDocFields, sigInput: drSigInput,
+    validKey: drValidKey, again: drAgain, isStale: drIsStale, pickup: drPickup, confirm: drConfirm, discard: drDiscard, docFields: drDocFields, sigInput: drSigInput,
     sseStart: drSseStart, sseFeed: drSseFeed, sseResult: drSseResult
   };
 }
