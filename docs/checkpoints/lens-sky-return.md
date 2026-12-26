@@ -97,9 +97,41 @@ Broken copies caught: the way in emptied, a Later that writes (twice: alone, and
 ring, a write that does not ask again, a sky with rows. Nobody has seen it on a phone.
 
 ## The full checks
-- First full run: 79 of 80. y3's "reduced motion: the card is simply there" read the card at 844, where it starts, not 404. Cause: a timing race in that older
-  check, which waited a flat 60 ms; before any frame is drawn the card is at 844 (measured). The app is unchanged by it. The check now waits for two drawn
-  frames, and a card that really rises still fails it (a one-off trial, 697; not a copy kept in the suite). Repeats of y3: before the change 2 of 2 clean, after it 1 of 1.
-- Second full run, on the finished app files and suites: `CHECKS: 80 of 80 passed, 0 failed`. Only docs changed after it (this file, design-spec, the rig README).
+- First full run: 79 of 80. y3's "reduced motion: the card is simply there" read 844, not 404. The first fix (wait for two drawn frames, in 2114d75) took the
+  cause to be a frame not yet drawn. It did not solve it: the same check failed on GitHub (run #67). Which cause this first 844 had was never shown. See "Run #67" below.
+- Second full run, on the finished app files and suites: `CHECKS: 80 of 80 passed, 0 failed`. Before the commit 2114d75 only docs and the time-limit line changed after it. The y3 fix below
+  changes tools/rig/scenarios/y3.js since: the full 80 have not run on it here, and run on GitHub at the push (Preston's brief, 26 Dec).
 - The time limit: Checks run #65 (74 checks) took 57 min 15 s; the job on GitHub is stopped at 60 (`.github/workflows/checks.yml`). The six new suites took
   5.2 minutes here. This build would probably be stopped by the limit. Ruled on 25 Dec (above).
+
+## Run #67 and the y3 check (26 Dec 2026; tests and docs only, on top of 2114d75)
+Checks run #67 on 2114d75: `CHECKS: 79 of 80 passed, 1 failed -- failed: rig y3`, 62 min 19 s. The failing line: "L reduced motion: the card is simply there, with
+no orb first and no rise", 844 where 404 was wanted. Main was not moved (31b1632).
+
+**The cause seen here: the check read the wrong card.** A card that is closing stays on the page, under the screen (844 here), for its 480 ms (`KIT_GO_MS`). The suite left the sky,
+waited 350 ms and entered it again; `querySelector('.kit-card')` then found the leaving card first, while the new card stood at 404. No trial showed a fault in the app.
+Throwaway trials (stages S and L of y3 alone, with prints), the check as in 2114d75:
+
+| Trial | The reading | What was on the page |
+|---|---|---|
+| A, the old card kept 3000 ms | 844 | the old card at 844 (`kit-going kit-out`), the new one at 404 with no movement left |
+| B, `requestAnimationFrame` held back | 404 | the wait ran out in silence, then measured |
+| B, the page's frame moved out of the window, so no frame is drawn | 844 | the new card alone, its movement still pending |
+| C, the new card's movement paused | 844 | the new card alone, 0.01 ms, paused |
+| Nothing forced, one run at a time, 6 runs | 844 in 5, 404 in 1 | in the 5 the old card was still there, read 452 to 472 ms after leaving; in the 1 it was gone, read at 520 |
+| Nothing forced, four to six runs at once, 6 runs | 404 in 6 | the old card gone, read 629 to 863 ms after leaving: a busy machine hides the fault |
+| The NEW check, nothing forced, one run at a time, 5 runs | 404 in 5 | the old card still there at 844 in all 5, read 430 to 476 ms after leaving |
+
+So A is seen unforced here; B and C give 844 only when forced. On GitHub the cause is NOT proven: run #67's log does not say which card was read, and A, B and C all give
+its reading. If no frame was drawn there, the new check fails there again, and its words will say so.
+
+**The check now** reads the new card only (`.kit-card:not(.kit-going)`), asks that every movement of that card and its two drawn layers takes under 1 ms, waits for the
+movement to end without forcing it, and fails in words, measuring nothing, when no frame is drawn or the movement has not ended in 5 seconds. Still 404.
+With A forced it passes. B (both ways): "no frame was drawn in 5 seconds". C: "the movement never ended". A real 0.48 s rise: fails, naming the movement. An orb first: fails,
+"no new card at once"; with an old card still leaving, the old check's half on that ("is there a card") passed on the old card.
+No other reading in y3.js can meet a closing card: the other bare `.kit-card` readings are taken with one card only, or ask that no card is left.
+Not seen by the check, before or now: a movement of something inside the card, or of what holds it.
+
+y3 in full on this fix: 131 / 131 in 5 runs alone and in 7 beside other runs (in two of the 7 only the other y3 was still running at this check). Beside them: phone-gate
+35 / 35 twice, lens-return 30 / 30, lens-return-more 26 / 26, lost-send 69 / 69, card-title 21 / 21, y4-read 57 / 57. Parse, self checks and the motion guard: 27 of 27.
+fix-red-team: no BLOCK. praxis-reviewer: HOLD on this file's wording (the cause claimed too widely, one stale line), the test passed; corrected here.

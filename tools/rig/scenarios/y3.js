@@ -420,11 +420,14 @@ rigSuite(async function () {
     check('L ' + (m === 'day' ? 'Day' : 'Evening') + ': every text at 4.5 to 1 or better, at half and at full height', [h1.n > 8, h1.bad, f1.n > 14, f1.bad], [true, [], true, []]);
     await press(Lp, 'Undo'); await go(Lp, '#lenses');
   }
-  const still = await ev(Lp, "location.hash = '#lenses/sky'; renderRoute(); var c = document.querySelector('.kit-card'), r = c && c.getBoundingClientRect(); return [!!c, parseFloat(getComputedStyle(c).transitionDuration) < 0.001];");
-  // two drawn frames, not a flat 60 ms: on a busy machine none was drawn in that time and the card was read where it starts (25 Dec 2026). A card that rose would still be on its way
-  await ev(Lp, "window.__drawn = 0; requestAnimationFrame(function () { requestAnimationFrame(function () { window.__drawn = 1; }); }); return 1;");
-  for (let i = 0; i < 100 && !(await ev(Lp, 'return window.__drawn;')); i++) { await Lp.wait(20); }
-  check('L reduced motion: the card is simply there, with no orb first and no rise', [still, await ev(Lp, "return Math.round(document.querySelector('.kit-card').getBoundingClientRect().top);")], [[true, true], 404]);
+  // the NEW card only: the one just left stays on the page, under the screen (844), for its 480 ms, and comes first. The new card's movement
+  // must take under 1 ms and is waited out, never forced; no frame drawn in 5 s, or a movement with no end, fails in words with nothing measured
+  const still = await ev(Lp, "location.hash = '#lenses/sky'; renderRoute(); var c = document.querySelector('.kit-card:not(.kit-going)'), drawn = false, t0 = performance.now(), slow = []; if (!c) { return 'no new card at once: an orb came first'; }" +
+    " function moves() { return c.getAnimations({ subtree: true }).filter(function (a) { return a.effect.target === c; }); } function say(a) { return (a.effect.pseudoElement || '') + ' ' + (a.transitionProperty || a.animationName || 'a movement') + ' ' + a.effect.getComputedTiming().endTime + ' ms'; }" +
+    " ['', '::before', '::after'].forEach(function (p) { var s = getComputedStyle(c, p || null); (s.transitionDuration + ',' + s.transitionDelay).split(',').forEach(function (v) { if (!(parseFloat(v) < 0.001)) { slow.push(p + ' transition ' + v.trim()); } }); }); moves().forEach(function (a) { if (!(a.effect.getComputedTiming().endTime < 1)) { slow.push(say(a)); } });" +
+    " requestAnimationFrame(function () { drawn = true; }); while (!drawn || moves().length) { if (performance.now() - t0 > 5000) { return drawn ? 'the movement never ended: ' + moves().map(say).join(', ') : 'no frame was drawn in 5 seconds'; } await new Promise(function (r) { setTimeout(r, 10); }); }" +
+    " return { slow: slow, open: !c.classList.contains('kit-going'), top: Math.round(c.getBoundingClientRect().top) };");
+  check('L reduced motion: the card is simply there, with no orb first and no rise', still, { slow: [], open: true, top: 404 });
   // Undo at computer width: its own row, never over the next card's Done
   await go(Lp, '#lenses'); await size(Lp, 320, 568); await go(Lp, '#lenses/sky'); await cardUp(Lp);
   check('L at 320 by 568 the label, the name, the question and both lines of the explanation are in sight at half height', await ev(Lp, VIS + 'var f = q(".dc-foot").getBoundingClientRect().top, x = q(".dc-x").getBoundingClientRect(); return [c.classList.contains("dc-half"), Math.round(x.height / parseFloat(getComputedStyle(q(".dc-x")).lineHeight)), x.bottom <= f, q("h2").getBoundingClientRect().height < 30];'), [true, 2, true, true]);
