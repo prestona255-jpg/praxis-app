@@ -1,10 +1,11 @@
 # P1 -- the Praxis checks. Runs every check the repo already has and reports each one.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1
-# Takes no arguments, and runs from any folder: the repo root is the parent of the folder this file is in,
+# With no arguments it runs EVERY check. It runs from any folder: the repo root is the parent of the folder this file is in,
 # so a copy of the tree checks itself. Windows PowerShell 5.1, cscript and the installed Chrome; nothing is
 # downloaded and nothing inside the repo is written (logs go to a new folder under %TEMP%).
-# What runs, in order: the guard (one reduced-motion switch, in tools/rig/motion.js only), three self checks (the parse check must reject a broken file; the rig must not pass a suite
-# that does not exist; a script that crashes must be caught although cscript exits 0), the parse check on sw.js,
+# What runs, in order: the guard (one reduced-motion switch, in tools/rig/motion.js only), five self checks (the parse check must reject a broken file; the rig must not pass a suite
+# that does not exist; a script that crashes must be caught although cscript exits 0; the parts below must hold every
+# check exactly once; tools/checks-join.ps1 must refuse every bad set of parts), the parse check on sw.js,
 # js/*.js and assets/*.js, every cscript harness in $Harnesses below (a harness that crashes FAILS, whatever its
 # exit code), and every rig suite in tools/rig/scenarios/ (picked up by itself). One PASS or FAIL line per check.
 # Exit: 0 when every check passed; 1 when any check failed; 2 when this script itself could not finish.
@@ -21,7 +22,19 @@
 # self checks), "guard" (the guard alone). The guard check always runs. Its last line reads "CHECKS (only ...)", never "CHECKS:", so it can never
 # stand in for the full run: the full run (no -Only) is run once, at the end of a build, and its CHECKS: line is the one
 # pasted at the commit gate. A name that matches nothing stops the script (exit 2).
-param([string]$Only = '')
+#
+# PARTS (CHECK SPEED 1, 27 Dec 2026): GitHub runs the full set as four jobs side by side, one part each:
+#   ... tools/checks.ps1 -Part 2 -Of 4        runs part 2 of 4, its checks one at a time
+#   ... tools/checks.ps1 -List -Of 4          prints which check is in which part, and runs nothing
+# Every check is in exactly one part. Which part follows from the files in the tree alone, so it is the same on every
+# machine, and a new suite or harness needs no hand edit. tools/checks-seconds.txt (about how long each check takes) only
+# evens the parts out: without it, or with a wrong line in it, every check is still in exactly one part. A part's last
+# lines read "PART 2 OF 4: ..." and "PART-DONE", never "CHECKS:", so a part can never stand in for the full run;
+# tools/checks-join.ps1 joins the four parts and prints the one CHECKS: line. A part first starts Chrome once, uncounted,
+# so that no real suite is the machine's first start; it is not a check and changes no count. On GitHub a part writes two
+# more notes: "Praxis part" (its PART line) and "Praxis seconds" (every check it ran and its seconds).
+[CmdletBinding(PositionalBinding = $false)]
+param([Parameter(Position = 0)][string]$Only = '', [string]$Part = '', [string]$Of = '', [switch]$List)
 
 $Harnesses = @(
   @('fx1c-sim',          'tools/fx1c-sim'),
@@ -38,6 +51,10 @@ $Harnesses = @(
 )
 $CscriptTimeoutSec = 300
 $RigTimeoutSec = 1000
+$JoinTestTimeoutSec = 600
+$JoinCases = 53              # tools/checks-join-test.ps1 has at least this many cases; fewer is a failure
+$SecondsFile = 'tools\checks-seconds.txt'
+$UnknownRigSeconds = 60     # a rig suite the seconds table does not name; any other check counts as 1
 
 $ErrorActionPreference = 'Stop'
 $script:results = New-Object System.Collections.ArrayList
@@ -69,8 +86,9 @@ function Last-Line([string]$text) {
 
 # Runs one command and returns @{ code; out; secs; timedOut }. The exit code is read from the process itself.
 # Standard output and standard error are both captured through pipes, so nothing written to stderr can raise a
-# PowerShell error. A command still running after $timeoutSec is ended, with its whole process tree.
-function Run-Command([string]$exe, [string[]]$argList, [int]$timeoutSec) {
+# PowerShell error. A command still running after $timeoutSec is ended, with its whole process tree. $dropEnv names
+# environment variables this one child does not get.
+function Run-Command([string]$exe, [string[]]$argList, [int]$timeoutSec, [string[]]$dropEnv = @()) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $exe
   $psi.Arguments = (($argList | ForEach-Object { Q $_ }) -join ' ')
@@ -79,6 +97,7 @@ function Run-Command([string]$exe, [string[]]$argList, [int]$timeoutSec) {
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $psi.WorkingDirectory = $script:root
+  foreach ($name in $dropEnv) { if ($psi.EnvironmentVariables.ContainsKey($name)) { $psi.EnvironmentVariables.Remove($name) } }
   $t0 = Get-Date
   $p = New-Object System.Diagnostics.Process
   $p.StartInfo = $psi
@@ -223,12 +242,174 @@ function Sorted-Names([string]$dir, [string]$ext) {
   return ,$arr
 }
 
+# ---- the plan and its parts ----
+# The plan is the full list of checks, in the order they run. Everything below runs from it, so the list and the run
+# cannot drift apart: at the end the checks that reported must be exactly the checks that were planned.
+function Add-Check([string]$id, [string]$group, [string]$kind, [string]$arg) {
+  [void]$script:plan.Add(@{ id = $id; group = $group; kind = $kind; arg = $arg })
+}
+
+function Table-Text {
+  $path = Join-Path $script:root $SecondsFile
+  if (Test-Path -LiteralPath $path -PathType Leaf) { return [IO.File]::ReadAllText($path) }
+  return ''
+}
+
+# Which part each check is in: @{ id = part }. Longest check first (equal ones by name), each into the part with the least
+# in it so far (equal ones: the lowest number). Whole numbers and ordinal sorting only, so every machine agrees. The
+# table's text gives seconds and nothing else: the loop is over the PLAN, so no line in it can add, drop or double a check.
+function Assign-Parts([int]$n, [string]$table) {
+  $secs = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+  foreach ($ln in ($table -split "`r?`n")) {
+    if ($ln -match '^\s*([0-9]{1,5})\s+(\S.*)$') { $secs[$Matches[2].Trim()] = [Math]::Max(1, [int]$Matches[1]) }
+  }
+  $keys = New-Object System.Collections.ArrayList
+  foreach ($c in $script:plan) {
+    $s = 1; if ($c.kind -eq 'rig') { $s = $UnknownRigSeconds }
+    if ($secs.ContainsKey($c.id)) { $s = $secs[$c.id] }
+    [void]$keys.Add((99999 - $s).ToString('00000', [Globalization.CultureInfo]::InvariantCulture) + ' ' + $c.id)
+  }
+  $arr = [string[]]$keys.ToArray([string])
+  [Array]::Sort($arr, [StringComparer]::Ordinal)
+  $load = New-Object 'int[]' $n
+  $map = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+  foreach ($key in $arr) {
+    $best = 0
+    for ($i = 1; $i -lt $n; $i++) { if ($load[$i] -lt $load[$best]) { $best = $i } }
+    $load[$best] += 99999 - [int]$key.Substring(0, 5)
+    $map[$key.Substring(6)] = $best + 1
+  }
+  return $map
+}
+
+# The checks of part $k of $n, in plan order (unrolled: the caller collects them with @()).
+function Part-Checks([int]$k, [int]$n, [string]$table) {
+  $map = Assign-Parts $n $table
+  foreach ($c in $script:plan) { if ($map[$c.id] -eq $k) { $c } }
+}
+
+# One value for "the same full set, cut the same way": the four parts and the joining job must all agree on it.
+function Fingerprint([int]$n, [string]$table) {
+  $map = Assign-Parts $n $table
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($c in $script:plan) { [void]$sb.Append([string]$map[$c.id] + ' ' + $c.id + "`n") }
+  [void]$sb.Append('of ' + $n + "`n")
+  $h = [System.Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($sb.ToString()))
+  return ([BitConverter]::ToString($h).Replace('-', '').ToLowerInvariant()).Substring(0, 16)
+}
+
+function Js-Count([string]$dir) {
+  $full = Join-Path $script:root $dir
+  if (-not (Test-Path -LiteralPath $full -PathType Container)) { return 0 }
+  return @([IO.Directory]::GetFiles($full) | Where-Object { $_.EndsWith('.js', [StringComparison]::OrdinalIgnoreCase) }).Count
+}
+
+# The self check for the parts: for one to six parts, and for the seconds table as it is, gone, naming a check that does
+# not exist, and with lines that cannot be read, the parts together hold every planned check exactly once, and one part
+# is the full list in order. The plan itself is held against the files on disk, counted a second way.
+function Check-PartsExact {
+  $t0 = Get-Date
+  $bad = New-Object System.Collections.ArrayList
+  $size = $script:plan.Count
+  $onDisk = (Js-Count 'tools\rig\scenarios') + (Js-Count 'js') + (Js-Count 'assets') + $Harnesses.Count
+  if (Test-Path -LiteralPath (Join-Path $script:root 'sw.js') -PathType Leaf) { $onDisk++ }
+  $planned = @($script:plan | Where-Object { @('rig', 'parse', 'harness') -contains $_.kind }).Count
+  if ($planned -ne $onDisk) { [void]$bad.Add('the plan has ' + $planned + ' suites, scripts and harnesses; the tree has ' + $onDisk) }
+  $real = Table-Text
+  $tables = @(@('as it is', $real), @('gone', ''), @('naming a check that does not exist', ($real + "`n900 rig no-such-check`n")),
+    @('with lines that cannot be read', ("%%% ???`n12`nrig b2`n-5 rig b2`n999999 rig b3`n" + $real + "`nabc rig y3`n")))
+  foreach ($tb in $tables) {
+    for ($n = 1; $n -le 6; $n++) {
+      $where = 'with the seconds table ' + $tb[0] + ', ' + $n + ' part(s): '
+      $seen = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+      for ($k = 1; $k -le $n; $k++) {
+        $mine = @(Part-Checks $k $n $tb[1])
+        if ($mine.Count -eq 0 -and $size -ge $n) { [void]$bad.Add($where + 'part ' + $k + ' is empty') }
+        foreach ($c in $mine) {
+          if ($seen.ContainsKey($c.id)) { [void]$bad.Add($where + '"' + $c.id + '" is in part ' + $seen[$c.id] + ' and part ' + $k) }
+          $seen[$c.id] = $k
+        }
+        if ($n -eq 1) {
+          $a = (@($mine | ForEach-Object { $_.id }) -join "`n"); $b = (@($script:plan | ForEach-Object { $_.id }) -join "`n")
+          if ($a -cne $b) { [void]$bad.Add($where + 'one part is not the full list in order') }
+        }
+      }
+      foreach ($c in $script:plan) { if (-not $seen.ContainsKey($c.id)) { [void]$bad.Add($where + '"' + $c.id + '" is in no part') } }
+      if ($seen.Count -ne $size) { [void]$bad.Add($where + $seen.Count + ' checks in the parts, ' + $size + ' in the full set') }
+    }
+  }
+  $secs = ((Get-Date) - $t0).TotalSeconds
+  $lines = (@($bad.ToArray() | ForEach-Object { 'FAIL  ' + $_ }) -join "`n")
+  if ($bad.Count -eq 0) { Record 'self parts-exact' $true 0 $secs ($size.ToString() + ' checks, each in exactly one part, for 1 to 6 parts and 4 seconds tables') '' }
+  else { Record 'self parts-exact' $false 1 $secs $bad[0] $lines }
+}
+
+# The self check for the joining script: one good set of parts passes, every bad one is refused for its own reason. The
+# child does not get GitHub's own marks, because the joining script takes saved replies only away from GitHub.
+function Check-JoinRefuses {
+  $r = Run-Command 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $script:root 'tools\checks-join-test.ps1')) $JoinTestTimeoutSec @('GITHUB_ACTIONS', 'GITHUB_STEP_SUMMARY', 'GH_TOKEN')
+  if ($r.timedOut) { Record 'self join-refuses' $false $r.code $r.secs 'timed out' $r.out; return }
+  $last = Last-Line $r.out
+  $whole = $last -match '^JOIN-TEST: ([0-9]+) of ([0-9]+) cases as wanted$' -and $Matches[1] -eq $Matches[2] -and [int]$Matches[1] -ge $JoinCases
+  Record 'self join-refuses' ($r.code -eq 0 -and $whole) $r.code $r.secs $last $r.out
+}
+
 function Gh-Escape([string]$s) { return $s.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ') }
 
+function Stop-Now([string]$why) { Say ($script:word + ' could not finish: ' + $why); exit 2 }
+
+$script:word = 'CHECKS:'
+if ($List) { $script:word = 'LIST' }
+if ($PSBoundParameters.ContainsKey('Part')) { $script:word = 'PART' }
 try {
   $script:root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
   Set-Location -LiteralPath $script:root
   [Environment]::CurrentDirectory = $script:root
+
+  # -Part k -Of n, or -List -Of n: whole numbers, 1 to n, and never together with -Only or each other.
+  $isPart = $PSBoundParameters.ContainsKey('Part')
+  $partK = 0; $partN = 0
+  if ($isPart -or $List -or $PSBoundParameters.ContainsKey('Of')) {
+    if (-not $isPart -and -not $List) { Stop-Now '-Of needs -Part or -List' }
+    if ($isPart -and $List) { Stop-Now '-Part and -List do not go together' }
+    if ($Only) { Stop-Now '-Only does not go with -Part or -List' }
+    if ($Of -notmatch '^[1-9][0-9]?$') { Stop-Now ('-Of must be a whole number from 1 to 99; got "' + $Of + '"') }
+    $partN = [int]$Of
+    if ($isPart) {
+      if ($Part -notmatch '^[1-9][0-9]?$' -or [int]$Part -gt $partN) { Stop-Now ('-Part must be a whole number from 1 to ' + $partN + '; got "' + $Part + '"') }
+      $partK = [int]$Part
+    }
+  }
+
+  # The plan: the full list, in the order it runs.
+  $suites = Sorted-Names (Join-Path $script:root 'tools\rig\scenarios') '.js'
+  $script:plan = New-Object System.Collections.ArrayList
+  Add-Check 'guard one-motion-switch' 'guard' 'guard' ''
+  Add-Check 'self parse-rejects-broken' 'self' 'self-parse' ''
+  Add-Check 'self rig-missing-suite' 'self' 'self-rig' ''
+  Add-Check 'self harness-crash-fails' 'self' 'self-crash' ''
+  Add-Check 'self parts-exact' 'self' 'self-parts' ''
+  Add-Check 'self join-refuses' 'self' 'self-join' ''
+  $targets = New-Object System.Collections.ArrayList
+  if (Test-Path -LiteralPath (Join-Path $script:root 'sw.js') -PathType Leaf) { [void]$targets.Add('sw.js') }
+  foreach ($n in (Sorted-Names (Join-Path $script:root 'js') '.js')) { [void]$targets.Add('js/' + $n) }
+  foreach ($n in (Sorted-Names (Join-Path $script:root 'assets') '.js')) { [void]$targets.Add('assets/' + $n) }
+  if ($targets.Count -eq 0) { Add-Check 'parse none found' 'parse' 'none' 'no served script was found' }
+  foreach ($t in $targets) { Add-Check ('parse ' + $t) 'parse' 'parse' $t }
+  foreach ($h in $Harnesses) { Add-Check ('harness ' + $h[0]) $h[0] 'harness' $h[1] }
+  if ($suites.Count -eq 0) { Add-Check 'rig none found' 'rig none found' 'none' 'no suite was found in tools/rig/scenarios' }
+  foreach ($n in $suites) { $suite = $n.Substring(0, $n.Length - 3); Add-Check ('rig ' + $suite) $suite 'rig' $suite }
+  $ids = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+  foreach ($c in $script:plan) { if ($ids.ContainsKey($c.id)) { Stop-Now ('two checks are named "' + $c.id + '"') }; $ids[$c.id] = 1 }
+
+  $print = ''
+  if ($partN -gt 0) { $print = Fingerprint $partN (Table-Text) }
+  if ($List) {
+    $map = Assign-Parts $partN (Table-Text)
+    foreach ($c in $script:plan) { Say ('LIST ' + $map[$c.id] + ' ' + $c.id) }
+    Say ('LIST-DONE of ' + $partN + ', full set ' + $script:plan.Count + ', fingerprint ' + $print)
+    exit 0
+  }
 
   $logName = 'praxis-checks-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + ([guid]::NewGuid().ToString('N').Substring(0, 6))
   $logDir = Join-Path $env:TEMP $logName
@@ -260,7 +441,6 @@ try {
   Say ('INFO logs %TEMP%\' + $logName)
 
   # -Only: the names asked for, each checked against what exists before anything runs.
-  $suites = Sorted-Names (Join-Path $script:root 'tools\rig\scenarios') '.js'
   $onlyNames = New-Object System.Collections.ArrayList
   foreach ($w in ($Only -split '[,\s]+')) { if ($w) { [void]$onlyNames.Add($w) } }
   if ($onlyNames.Count -gt 0) {
@@ -272,43 +452,55 @@ try {
   }
   function Want([string]$name) { return ($onlyNames.Count -eq 0) -or ($onlyNames -contains $name) }
 
-  # The guard: one reduced-motion switch, in tools/rig/motion.js. It takes no time, so it runs every time.
-  Check-OneMotionSwitch
-
-  # Self checks: each must see its check FAIL.
-  if (Want 'self') {
-    $broken = Join-Path $logDir 'broken.js'
-    [IO.File]::WriteAllText($broken, 'var x = ;;; function {{{', (New-Object System.Text.UTF8Encoding($false)))
-    Check-Cscript 'self parse-rejects-broken' @('tools/parse-check', $broken) 1 'wanted exit 1'
-    Check-Rig 'self rig-missing-suite' 'no-such-suite' 'none' (Join-Path $logDir 'rig-none.txt') 1 'wanted exit 1'
-    # a harness that dies part-way must be seen as dead: cscript exits 0 here, and the crash line must still be caught
-    $crashJs = Join-Path $logDir 'crash.js'
-    [IO.File]::WriteAllText($crashJs, "WScript.Echo('before');`nvar a = null;`na.b();`nWScript.Echo('after');`n", (New-Object System.Text.UTF8Encoding($false)))
-    $rc = Run-Command 'cscript.exe' @('//nologo', '//E:jscript', $crashJs) $CscriptTimeoutSec
-    $seen = Cscript-Crash $rc.out
-    Record 'self harness-crash-fails' ([bool]$seen) $rc.code $rc.secs ('cscript exit ' + $rc.code + ', crash seen: ' + ([bool]$seen)) $rc.out
+  # What this run runs: all of the plan, or the names asked for (and the guard, which takes no time), or one part.
+  $todo = @($script:plan | Where-Object { $_.kind -eq 'guard' -or $_.id -eq 'rig none found' -or (Want $_.group) })
+  if ($isPart) {
+    $todo = @(Part-Checks $partK $partN (Table-Text))
+    if ($todo.Count -eq 0) { Stop-Now ('part ' + $partK + ' of ' + $partN + ' has no check in it') }
+    Say ('INFO part ' + $partK + ' of ' + $partN + ': ' + $todo.Count + ' of ' + $script:plan.Count + ' checks, fingerprint ' + $print + ': NOT the full run')
+    # One uncounted Chrome start. Not a check: nothing is recorded and no count changes, whatever happens to it.
+    $warm = 'did not start'
+    try {
+      $w = Run-Command 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $script:root 'tools\rig\run.ps1'), '-Suite', 'no-such-suite',
+        '-Tree', $script:root, '-Label', 'first-start', '-Out', (Join-Path $logDir 'first-start.txt')) 120
+      $ws = $w.secs.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+      if ($w.code -eq 1 -and -not $w.timedOut) { $warm = 'worked, ' + $ws + ' s' } else { $warm = 'FAILED (exit ' + $w.code + ', ' + $ws + ' s)' }
+    } catch { $warm = 'FAILED (' + $_.Exception.Message + ')' }
+    Say ('INFO first Chrome start, not a check: ' + $warm + '; the checks below decide')
   }
 
-  # The parse check on every served script.
-  if (Want 'parse') {
-    $targets = New-Object System.Collections.ArrayList
-    if (Test-Path -LiteralPath $swPath -PathType Leaf) { [void]$targets.Add('sw.js') }
-    foreach ($n in (Sorted-Names (Join-Path $script:root 'js') '.js')) { [void]$targets.Add('js/' + $n) }
-    foreach ($n in (Sorted-Names (Join-Path $script:root 'assets') '.js')) { [void]$targets.Add('assets/' + $n) }
-    if ($targets.Count -eq 0) { Record 'parse none found' $false 1 0 'no served script was found' '' }
-    foreach ($t in $targets) { Check-Cscript ('parse ' + $t) @('tools/parse-check', $t) 0 '' }
+  # One at a time, in the plan's order.
+  foreach ($c in $todo) {
+    switch ($c.kind) {
+      'guard' { Check-OneMotionSwitch }
+      # Self checks: each must see its check FAIL.
+      'self-parse' {
+        $broken = Join-Path $logDir 'broken.js'
+        [IO.File]::WriteAllText($broken, 'var x = ;;; function {{{', (New-Object System.Text.UTF8Encoding($false)))
+        Check-Cscript $c.id @('tools/parse-check', $broken) 1 'wanted exit 1'
+      }
+      'self-rig' { Check-Rig $c.id 'no-such-suite' 'none' (Join-Path $logDir 'rig-none.txt') 1 'wanted exit 1' }
+      # a harness that dies part-way must be seen as dead: cscript exits 0 here, and the crash line must still be caught
+      'self-crash' {
+        $crashJs = Join-Path $logDir 'crash.js'
+        [IO.File]::WriteAllText($crashJs, "WScript.Echo('before');`nvar a = null;`na.b();`nWScript.Echo('after');`n", (New-Object System.Text.UTF8Encoding($false)))
+        $rc = Run-Command 'cscript.exe' @('//nologo', '//E:jscript', $crashJs) $CscriptTimeoutSec
+        $seen = Cscript-Crash $rc.out
+        Record $c.id ([bool]$seen) $rc.code $rc.secs ('cscript exit ' + $rc.code + ', crash seen: ' + ([bool]$seen)) $rc.out
+      }
+      'self-parts' { Check-PartsExact }
+      'self-join' { Check-JoinRefuses }
+      # The parse check on a served script; a cscript harness; a rig suite.
+      'parse' { Check-Cscript $c.id @('tools/parse-check', $c.arg) 0 '' }
+      'harness' { Check-Cscript $c.id @($c.arg) 0 '' }
+      'rig' { Check-Rig $c.id $c.arg $c.arg (Join-Path $logDir ('rig-' + $c.arg + '.txt')) 0 '' }
+      'none' { Record $c.id $false 1 0 $c.arg '' }
+      default { Stop-Now ('no way to run "' + $c.id + '"') }
+    }
   }
-
-  # Every cscript harness.
-  foreach ($h in $Harnesses) { if (Want $h[0]) { Check-Cscript ('harness ' + $h[0]) @($h[1]) 0 '' } }
-
-  # Every rig suite, one at a time.
-  if ($suites.Count -eq 0) { Record 'rig none found' $false 1 0 'no suite was found in tools/rig/scenarios' '' }
-  foreach ($n in $suites) {
-    $suite = $n.Substring(0, $n.Length - 3)
-    if (Want $suite) { Check-Rig ('rig ' + $suite) $suite $suite (Join-Path $logDir ('rig-' + $suite + '.txt')) 0 '' }
-  }
-
+  # Every planned check reported once, in order, and nothing else did.
+  $want = (@($todo | ForEach-Object { $_.id }) -join "`n"); $got = (@($script:results.ToArray() | ForEach-Object { $_.id }) -join "`n")
+  if ($want -cne $got) { Stop-Now ('the checks that reported are not the checks that were planned (' + $script:results.Count + ' reported, ' + $todo.Count + ' planned)') }
   if ($env:PRAXIS_PROVE_RED -eq 'true') { Record 'prove-red' $false 1 0 'deliberate failure' 'PRAXIS_PROVE_RED is true: this check fails on purpose.' }
 
   # The summary.
@@ -319,11 +511,13 @@ try {
   $passed = $total - $failed
   $checksLine = 'CHECKS: ' + $passed + ' of ' + $total + ' passed, ' + $failed + ' failed'
   if ($onlyNames.Count -gt 0) { $checksLine = 'CHECKS (only ' + ($onlyNames.ToArray() -join ', ') + '; not the full run): ' + $passed + ' of ' + $total + ' passed, ' + $failed + ' failed' }
+  if ($isPart) { $checksLine = 'PART ' + $partK + ' OF ' + $partN + ': ' + $passed + ' of ' + $total + ' passed, ' + $failed + ' failed (full set ' + $script:plan.Count + ', fingerprint ' + $print + '); NOT the full run' }
   $failedList = ($failedIds.ToArray() -join '; ')
 
   if ($script:ci) {
     # One error note per failed check, in the order they ran, its first failing lines first. GitHub keeps 10 error notes
-    # a step (and 50 notes of every kind a job); the last of the 10 is the CHECKS line below, so 9 are for checks.
+    # a step (and 50 notes of every kind a job); the last of the 10 is the CHECKS line below, so 9 are for checks (a part
+    # keeps the same 9, though its own line is a notice).
     # Each note is held to 40 lines and 6,000 characters, and says how many of its lines were left out.
     $NoteChecks = 9; $NoteLines = 40; $NoteChars = 6000
     $shown = 0
@@ -339,10 +533,17 @@ try {
         [void]$body.Add($ln); $chars += $ln.Length + 1
       }
       if ($left -gt 0) { [void]$body.Add('... and ' + $left + ' more failing line(s), left out (GitHub keeps notes short)') }
-      if ($shown -eq $NoteChecks -and $failed -gt $NoteChecks) { [void]$body.Add('... and ' + ($failed - $NoteChecks) + ' more failed check(s) with no note of their own: see the CHECKS note') }
+      if ($shown -eq $NoteChecks -and $failed -gt $NoteChecks) { [void]$body.Add('... and ' + ($failed - $NoteChecks) + ' more failed check(s) with no note of their own: see the ' + $(if ($isPart) { 'Praxis part' } else { 'CHECKS' }) + ' note') }
       Say ('::error title=' + (Gh-Prop ('FAIL ' + $x.id)) + '::' + (Gh-Data ($body.ToArray() -join "`n")))
     }
-    if ($failed -eq 0) { Say ('::notice title=Praxis checks::' + (Gh-Escape $checksLine)) }
+    if ($isPart) {
+      # A notice in both cases, so a part that fails many checks does not lose it to the 10-error limit. The joining
+      # script (tools/checks-join.ps1) reads these two notes.
+      $partNote = $checksLine; if ($failed -gt 0) { $partNote += ' -- failed: ' + $failedList }
+      Say ('::notice title=Praxis part::' + (Gh-Escape $partNote))
+      Say ('::notice title=Praxis seconds::' + (Gh-Escape (@($script:results.ToArray() | ForEach-Object { $_.id + '=' + $_.secs }) -join '; ')))
+    }
+    elseif ($failed -eq 0) { Say ('::notice title=Praxis checks::' + (Gh-Escape $checksLine)) }
     else { Say ('::error title=Praxis checks::' + (Gh-Escape ($checksLine + ' -- failed: ' + $failedList))) }
     Say ('::notice title=Praxis checks info::' + (Gh-Escape ('commit ' + $sha + ', ' + $version + ', sw.js ' + $eol + ', powershell ' + $psv + ', chrome ' + $chrome)))
     if ($env:GITHUB_STEP_SUMMARY) {
@@ -358,10 +559,10 @@ try {
 
   Say $checksLine
   if ($failed -gt 0) { Say ('FAILED: ' + $failedList) }
-  Say 'CHECKS-DONE'
+  if ($isPart) { Say 'PART-DONE' } else { Say 'CHECKS-DONE' }
   if ($failed -gt 0) { exit 1 }
   exit 0
 } catch {
-  Say ('CHECKS: could not finish: ' + $_.Exception.Message)
+  Say ($script:word + ' could not finish: ' + $_.Exception.Message)
   exit 2
 }
