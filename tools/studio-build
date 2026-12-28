@@ -1,0 +1,1711 @@
+#!/bin/sh
+# tools/studio-build -- Praxis Studio Builder generator (v3). EXTENSIONLESS on
+# purpose (like tools/parse-check): the pre-commit hook treats any top-level *.js
+# as served source that must ride a sw.js bump; this build tool is never served.
+#
+# v3: Overview (heat grid + NOW card) is the landing; the Plan page renders the
+# sequence as a gilded THREAD with a reach-map SVG; surfaces carry human names.
+# EVERYTHING is computed at build time (no layout JS): the client script only
+# renders the surface-markdown islands, wires personal ticks, and drives nav.
+#
+# docs/studio/universal-depth.css (Universal depth v1.2) is the single app-wide
+# law and is INLINED byte-identical; Builder-only layout CSS lives HERE, not there.
+#
+# Usage:  sh tools/studio-build     (CWD-independent)
+
+SDIR=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$SDIR/.." && pwd)
+STUDIO="$REPO/docs/studio"
+DEPTH="$STUDIO/universal-depth.css"
+SEQ="$STUDIO/sequence.md"
+MCANON="$STUDIO/praxis-mobile-canon.md"
+DCANON="$STUDIO/praxis-desktop-canon.md"
+LRUN="$REPO/docs/launch-runway.md"
+OUT="${STUDIO_OUT:-$STUDIO/builder.html}"   # B1 (2026-07-25): STUDIO_OUT overrides the output path for scratch renders; production path when unset
+US=$(printf '\037')   # field delimiter — non-whitespace so empty fields (e.g. no touches) are preserved by read
+
+# 23 surfaces (19 routed + 4 overlay); cross-cutting is a layer, not a surface.
+# SCAN ROUND: `scan` promoted ROUNDSTUB -> real surface (the #scan camera capture
+# surface shipped v3.260-v3.264; renderScan @ js/views.js).
+SURFACES="home books book-detail book-marks artifact scan arcs arc-detail subtheory-page subtheory-build notebook account about profile commons reader walk search yumi-sees yumi-panel onboarding import-capture spotlight"
+LAYERS="cross-cutting"
+# 1d: round-doc stubs — rounds with a doc but no history yet. NOT surfaces (kept OUT of
+# $SURFACES so TOTAL/PCT/heat/rollups/gapcount are undisturbed); rendered only as
+# round-doc entries in the Round-records page.
+ROUNDSTUBS="r-shelf r-arc"
+
+# journey-ordered groups (fixed order everywhere: sidebar, overview, hue legend)
+G_ARRIVE="home onboarding about"
+G_READ="books book-detail book-marks artifact scan"
+G_WRITE="arcs arc-detail subtheory-page subtheory-build notebook import-capture"
+G_SHARE="account profile commons reader walk"
+G_YUMI="yumi-panel yumi-sees"
+G_FIND="search spotlight"
+G_SYSTEM="cross-cutting"
+
+# ground-truth stamp values (baked at generation time)
+HEAD=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '?')
+CACHE=$(grep -oE "CACHE_VERSION *= *'[^']*'" "$REPO/sw.js" 2>/dev/null | head -1 | sed "s/.*'\(.*\)'/\1/")
+[ -z "$CACHE" ] && CACHE='?'
+NOW=$(date -u '+%Y-%m-%d %H:%M UTC')
+
+# --- helpers ---
+fm() { grep -m1 "^$2:" "$1" | sed "s/^$2:[[:space:]]*//; s/^\"//; s/\"$//"; }
+gapcount() { c=$(grep -c '^- \[source: ' "$STUDIO/$1.md" 2>/dev/null); [ -z "$c" ] && c=0; echo "$c"; }
+has_brief() { awk '/^## Next/{f=1;next} /^## /{f=0} f&&NF{print}' "$STUDIO/$1.md" 2>/dev/null | grep -q '[^[:space:]]' && echo 1 || echo 0; }
+# state -> luminous-orb modifier classes (bright=closed, soft=in a round, unlit=untouched)
+# distinct hue per stage: scanned=periwinkle, shaped=honey (mockup in hand),
+# building=coral, closed=amber-lit. honey keeps "shaped" clear of closed's amber.
+orbcls() { case "$1" in
+  closed) echo "u-orb--lit u-orb--amber";;
+  built) echo "u-orb--lit u-orb--honey";;
+  building) echo "u-orb--soft u-orb--coral";;
+  shaped) echo "u-orb--soft u-orb--honey";;
+  scanned) echo "u-orb--soft u-orb--periwinkle";;
+  *) echo "u-orb--unlit";; esac; }
+# slug -> human name
+hname() { case "$1" in
+  home) echo "Home";; about) echo "About";; search) echo "Search";; spotlight) echo "Spotlight";;
+  books) echo "Shelf";; book-detail) echo "Book";; book-marks) echo "Marks &amp; lineage";; artifact) echo "Artifact";;
+  arcs) echo "Arcs page";; arc-detail) echo "Arc interior";; subtheory-page) echo "Sub-theory page";; subtheory-build) echo "Sub-theory build";; notebook) echo "Notebook";; import-capture) echo "Import &amp; capture";;
+  account) echo "Account";; profile) echo "Profile";; commons) echo "Commons";; reader) echo "Reader";; walk) echo "Walk";;
+  yumi-panel) echo "Yumi panel";; yumi-sees) echo "What Yumi sees";; onboarding) echo "Onboarding";;
+  cross-cutting) echo "Cross-cutting";; *) echo "$1";; esac; }
+# slug -> journey-group field hue (reach-map orbs)
+layerhue() { case "$1" in
+  home|onboarding|about) echo "#f2c25a";;
+  books|book-detail|book-marks|artifact) echo "#e07a52";;
+  arcs|arc-detail|subtheory-page|subtheory-build|notebook|import-capture) echo "#a9b98c";;
+  account|profile|commons|reader|walk) echo "#8590d8";;
+  yumi-panel|yumi-sees) echo "#f8e078";;
+  search|spotlight) echo "#e8b068";;
+  cross-cutting) echo "#b8896c";; *) echo "#f2c25a";; esac; }
+# a stable localStorage key from a title
+slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-48; }
+# minimal inline markdown -> HTML (escape first, then code/bold/em)
+fmt() { printf '%s' "$1" | sed -E \
+  -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' \
+  -e 's/`([^`]+)`/<code>\1<\/code>/g' \
+  -e 's/\*\*([^*<]+)\*\*/<strong>\1<\/strong>/g' \
+  -e 's/\*([^*<]+)\*/<em>\1<\/em>/g'; }
+
+# parse checkbox items of a section -> "title <US> touches <US> body <US> state" per item.
+# NOW-parser fix (2026-07-25): $4=state is the marker, recorded additively (RIDER 1/A1a). Items are
+# matched BROADLY on /^- \[.\]/ then DISPATCHED (RIDER 4) so an unknown marker warns+skips (reachable)
+# instead of silently failing to match; [X] is case-normalised to [x] (RIDER 3). The state field drives
+# the Now-only filter at the call site and is stripped before any consumer reads it (OPT-3).
+parse_items() {
+awk -v sec="$1" -v warnfile="$WARN" '
+function emit(){ if(have){ gsub(/[\t\037]/," ",body); gsub(/[\t\037]/," ",title); printf "%s\037%s\037%s\037%s\n", title, touches, body, state; have=0; title=""; touches=""; body=""; state="" } }
+BEGIN{insec=0;have=0}
+/^## /{ emit(); insec=($0 ~ ("^## " sec "([ ]|$)"))?1:0; next }
+insec==0{ next }
+/^- \[.\]/{ emit(); mk=substr($0,4,1);
+  if(mk!=" " && mk!="x" && mk!="X" && mk!="~"){ printf "sequence.md:%d skipped unrecognized item marker [%s]: %s\n", NR, mk, $0 >> warnfile; next }
+  state=(mk=="X")?"[x]":"[" mk "]";
+  line=$0; sub(/^- \[.\][ ]+/,"",line); title=line;
+  if(match(line,/\*\*[^*]+\*\*/)){ title=substr(line,RSTART+2,RLENGTH-4) } body=line; have=1; next }
+/^[ ]+touches:/{ if(have){ t=$0; sub(/^[ ]+touches:[ ]*\[?/,"",t); sub(/\].*/,"",t); touches=t } next }
+/^[ ]+[^ ]/{ if(have){ c=$0; sub(/^[ ]+/,"",c);
+  if(touches=="" && match(c,/touches:[ ]*\[[^]]*\]/)){ tt=substr(c,RSTART,RLENGTH); sub(/^touches:[ ]*\[/,"",tt); sub(/\]$/,"",tt); touches=tt }
+  else if(touches=="" && match(c,/`\[[^]]*\]`/)){ touches=substr(c,RSTART+2,RLENGTH-4) }
+  body=body " " c } next }
+/^[[:space:]]*$/{ emit(); next }
+END{ emit() }
+' "$SEQ"
+}
+# parse non-checkbox bullets -> "kind <TAB> body" (kind = PROPOSED|normal)
+parse_bullets() {
+awk -v sec="$1" '
+function emit(){ if(have){ gsub(/[\t\037]/," ",body); printf "%s\037%s\n", kind, body; have=0; body=""; kind="normal" } }
+BEGIN{insec=0;have=0;kind="normal"}
+/^## /{ emit(); insec=($0 ~ ("^## " sec))?1:0; next }
+insec==0{ next }
+/^- /{ emit(); line=$0; sub(/^- /,"",line); kind=(line ~ /^PROPOSED:/)?"PROPOSED":"normal"; body=line; have=1; next }
+/^[ ]+[^ ]/{ if(have){ c=$0; sub(/^[ ]+/,"",c); body=body " " c } next }
+/^[[:space:]]*$/{ emit(); next }
+END{ emit() }
+' "$SEQ"
+}
+# parse the ## Queue section of overnight.md -> one US record per item:
+#   id US title US plain US surface US files US felt US status US proposed-in
+# (schema section B is prose, DEL-1 lives under ## Confirmed non-overnight; neither is captured)
+parse_overnight() {
+awk '
+function emit(){ if(id!=""){ gsub(/[\t\037]/," ",title); gsub(/[\t\037]/," ",plain); gsub(/[\t\037]/," ",surface); gsub(/[\t\037]/," ",files);
+    printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", id,title,plain,surface,files,felt,status,proposed;
+    id="";title="";plain="";surface="";files="";felt="";status="";proposed="" } }
+BEGIN{insec=0;id="";title="";plain="";surface="";files="";felt="";status="";proposed=""}
+/^## /{ emit(); insec=($0 ~ /^## Queue([ ]|$)/)?1:0; next }
+insec==0{ next }
+/^- id:[ ]/{ emit(); id=$0; sub(/^- id:[ ]*/,"",id); next }
+/^[ ]+title:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+title:[ ]*/,"",v); title=v } next }
+/^[ ]+plain:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+plain:[ ]*/,"",v); plain=v } next }
+/^[ ]+surface:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+surface:[ ]*/,"",v); surface=v } next }
+/^[ ]+files:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+files:[ ]*/,"",v); files=v } next }
+/^[ ]+felt-pass-required:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+felt-pass-required:[ ]*/,"",v); felt=v } next }
+/^[ ]+status:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+status:[ ]*/,"",v); status=v } next }
+/^[ ]+proposed-in:[ ]/{ if(id!=""){ v=$0; sub(/^[ ]+proposed-in:[ ]*/,"",v); proposed=v } next }
+END{ emit() }
+' "$OVN"
+}
+# --- 1c: soft-fail parsers for the new hand-edited sources (lab / milestones / risks).
+# HARD LAW: a malformed line is SKIPPED with a warning appended to $WARN (surfaced in the
+# regen report) and NEVER aborts the regen or drops a whole section. Each emits US records.
+# parse ## Ideas of lab.md -> "title US stage US date US note" per idea
+parse_lab() {
+awk -v warnfile="$WARN" '
+function emit(){ if(have){ gsub(/[\t\037]/," ",title); gsub(/[\t\037]/," ",note);
+    printf "%s\037%s\037%s\037%s\n", title, stage, date, note; have=0; title="";stage="";date="";note="" } }
+BEGIN{insec=0;have=0}
+/^## /{ emit(); insec=($0 ~ /^## Ideas([ ]|$)/)?1:0; next }
+insec==0{ next }
+/^[[:space:]]*$/{ emit(); next }
+/^- title:[[:space:]]/{ emit(); v=$0; sub(/^- title:[[:space:]]*/,"",v); title=v; have=1; next }
+/^- /{ printf "lab.md:%d skipped unrecognized bullet (expected \"- title:\"): %s\n", NR, $0 >> warnfile; next }
+/^[[:space:]]+stage:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+stage:[[:space:]]*/,"",v); stage=v } next }
+/^[[:space:]]+date:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+date:[[:space:]]*/,"",v); date=v } next }
+/^[[:space:]]+note:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+note:[[:space:]]*/,"",v); note=v } next }
+/^[[:space:]]+[^[:space:]]/{ printf "lab.md:%d skipped unrecognized field: %s\n", NR, $0 >> warnfile; next }
+END{ emit() }
+' "$LAB"
+}
+# parse ## Milestones of milestones.md -> "date US kind US label US note" per pipe line
+parse_milestones() {
+awk -v warnfile="$WARN" '
+BEGIN{insec=0}
+/^## /{ insec=($0 ~ /^## Milestones([ ]|$)/)?1:0; next }
+insec==0{ next }
+/^[[:space:]]*$/{ next }
+/^- /{ line=$0; sub(/^- /,"",line); n=split(line,f,"|");
+  if(n!=4){ printf "milestones.md:%d skipped (need 4 pipe fields, got %d): %s\n", NR, n, $0 >> warnfile; next }
+  for(k=1;k<=4;k++){ gsub(/^[[:space:]]+/,"",f[k]); gsub(/[[:space:]]+$/,"",f[k]); gsub(/[\t\037]/," ",f[k]) }
+  printf "%s\037%s\037%s\037%s\n", f[1],f[2],f[3],f[4]; next }
+{ printf "milestones.md:%d skipped non-milestone line: %s\n", NR, $0 >> warnfile }
+' "$MILE"
+}
+# parse ## Risks of risks.md -> "id US title US status US trigger US note" per block
+parse_risks() {
+awk -v warnfile="$WARN" '
+function emit(){ if(have){ gsub(/[\t\037]/," ",title); gsub(/[\t\037]/," ",trigger); gsub(/[\t\037]/," ",note);
+    printf "%s\037%s\037%s\037%s\037%s\n", id, title, status, trigger, note; have=0; id="";title="";status="";trigger="";note="" } }
+BEGIN{insec=0;have=0}
+/^## /{ emit(); insec=($0 ~ /^## Risks([ ]|$)/)?1:0; next }
+insec==0{ next }
+/^[[:space:]]*$/{ emit(); next }
+/^- id:[[:space:]]/{ emit(); v=$0; sub(/^- id:[[:space:]]*/,"",v); id=v; have=1; next }
+/^- /{ printf "risks.md:%d skipped unrecognized bullet (expected \"- id:\"): %s\n", NR, $0 >> warnfile; next }
+/^[[:space:]]+title:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+title:[[:space:]]*/,"",v); title=v } next }
+/^[[:space:]]+status:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+status:[[:space:]]*/,"",v); status=v } next }
+/^[[:space:]]+trigger:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+trigger:[[:space:]]*/,"",v); trigger=v } next }
+/^[[:space:]]+note:[[:space:]]/{ if(have){ v=$0; sub(/^[[:space:]]+note:[[:space:]]*/,"",v); note=v } next }
+/^[[:space:]]+[^[:space:]]/{ printf "risks.md:%d skipped unrecognized field: %s\n", NR, $0 >> warnfile; next }
+END{ emit() }
+' "$RISK"
+}
+collect_touches() { awk -F"$US" '{print $2}' "$TMP/$1" | tr ',' '\n' | sed 's/[][ ]//g' | grep -v '^$' | sort -u; }
+
+# --- precompute ONCE (Windows subprocess spawns are costly; do the awk/grep work here) ---
+TMP=$(mktemp -d 2>/dev/null || { d="${TMPDIR:-/tmp}/studiobuild.$$"; mkdir -p "$d"; printf '%s' "$d"; })
+trap 'rm -rf "$TMP"' EXIT INT TERM
+# $WARN collects soft-fail parser warnings (parse_items unknown-marker + the 1c lab/milestones/risks
+# parsers). HOISTED here (was below with the 1c sources) so it exists before parse_items runs — the
+# unknown-marker warn (RIDER 4) writes to it. Rendered in the regen report (stderr summary); never fatal.
+WARN="$TMP/warnings"; : > "$WARN"
+# NOW-parser (OPT-3, ruled 2026-07-25): parse_items emits 4 fields (title,touches,body,state). For NOW,
+# FILTER on the state field (drop closed [x] rounds) THEN STRIP the field (RIDER 1 order — strip-first
+# would no-op the filter). For every section, STRIP so the $TMP/* file stays 3-field and every render
+# consumer reads exactly as before. sf() removes the LAST US-field (RIDER-1-proven safe: 2 US/record).
+sf(){ awk '{ sub(/\037[^\037]*$/, ""); print }'; }
+parse_items Now > "$TMP/now_s"                       # 4-field, incl the [~] and the closed [x] rounds
+awk -F"$US" '$4!="[x]"' "$TMP/now_s" > "$TMP/now_f"   # FILTER first: drop finished rounds, keep [~]/[ ], document order
+sf < "$TMP/now_f" > "$TMP/now"                        # STRIP last: 3-field for every Now render consumer
+parse_items Next       | sf > "$TMP/next"
+parse_items Then       | sf > "$TMP/then"
+parse_items Shipped    | sf > "$TMP/shipped"
+parse_items Discovered | sf > "$TMP/disc"
+# NOW banner selection (state-aware, RIDER 2): headline = first [~] (fallback: first surviving item);
+# NEXT = first surviving item in DOCUMENT ORDER that is not the headline (position-independent). The NOW
+# COLUMN renders $TMP/now in document order — no hoist. Computed from the filtered 4-field now_f.
+NOW_LEAD=$(awk -F"$US" '$4=="[~]"{print $1; exit}' "$TMP/now_f")
+[ -n "$NOW_LEAD" ] || NOW_LEAD=$(head -1 "$TMP/now_f" | awk -F"$US" '{print $1}')
+NOW_HEADI=$(awk -F"$US" '$4=="[~]"{print NR; exit}' "$TMP/now_f"); [ -n "$NOW_HEADI" ] || NOW_HEADI=1
+NOW_NEXT=$(awk -F"$US" -v h="$NOW_HEADI" 'NR!=h{print $1; exit}' "$TMP/now_f")
+parse_bullets "Re-plan log" > "$TMP/replan"; parse_bullets "Standing rules" > "$TMP/standing"; parse_bullets "Open calls" > "$TMP/opencalls"
+# overnight queue precompute (new source doc; inert if absent)
+OVN="$STUDIO/overnight.md"
+if [ -f "$OVN" ]; then parse_overnight > "$TMP/overnight"; else : > "$TMP/overnight"; fi
+awk '/^## /{insec=($0 ~ /^## Runs([ ]|$)/)?1:0; next} insec&&/^- /{print}' "$OVN" 2>/dev/null | tail -5 > "$TMP/ovruns"
+OV_CURROUND=$(fm "$OVN" current-round 2>/dev/null); OV_CURRNUM=$(printf '%s' "$OV_CURROUND" | tr -cd '0-9'); [ -z "$OV_CURRNUM" ] && OV_CURRNUM=0
+OVQ=$(awk -F"$US" '$7=="queued"' "$TMP/overnight" | grep -c .); OVP=$(awk -F"$US" '$7=="proposed"' "$TMP/overnight" | grep -c .); OVTOT=$(grep -c . "$TMP/overnight")
+# 1c sources precompute (lab / milestones / risks) — soft-fail; warns collected, never fatal.
+# ($WARN is initialised above, right after $TMP, so parse_items can append to it too.)
+LAB="$STUDIO/lab.md"; MILE="$STUDIO/milestones.md"; RISK="$STUDIO/risks.md"
+if [ -f "$LAB" ];  then parse_lab        > "$TMP/lab";        else : > "$TMP/lab"; fi
+if [ -f "$MILE" ]; then parse_milestones > "$TMP/milestones"; else : > "$TMP/milestones"; fi
+if [ -f "$RISK" ]; then parse_risks      > "$TMP/risks";      else : > "$TMP/risks"; fi
+LABN=$(grep -c . "$TMP/lab" 2>/dev/null); [ -z "$LABN" ] && LABN=0
+MILEN=$(grep -c . "$TMP/milestones" 2>/dev/null); [ -z "$MILEN" ] && MILEN=0
+RISKN=$(grep -c . "$TMP/risks" 2>/dev/null); [ -z "$RISKN" ] && RISKN=0
+WARNCOUNT=$(grep -c . "$WARN" 2>/dev/null); [ -z "$WARNCOUNT" ] && WARNCOUNT=0
+# per-surface caches in one pass -> pure-shell lookups (no exec per query)
+GAPS=""; BRIEFS=""; STATES=""; ROUNDS=""; CLOSED=0; TOTALGAPS=0; MOBNATIVE=0
+for s in $SURFACES $LAYERS; do
+  g=$(gapcount "$s"); GAPS="$GAPS $s:$g"; TOTALGAPS=$((TOTALGAPS+g))
+  BRIEFS="$BRIEFS $s:$(has_brief "$s")"
+  x=$(fm "$STUDIO/$s.md" state); [ -z "$x" ] && x=untouched; STATES="$STATES $s:$x"; [ "$x" = "closed" ] && CLOSED=$((CLOSED+1))
+  y=$(fm "$STUDIO/$s.md" rounds); [ -z "$y" ] && y=0; ROUNDS="$ROUNDS $s:$y"
+  [ "$(fm "$STUDIO/$s.md" mobile)" = "native" ] && MOBNATIVE=$((MOBNATIVE+1))
+done
+qgap(){ t=" $GAPS "; t="${t##* $1:}"; printf '%s' "${t%% *}"; }
+qbrief(){ t=" $BRIEFS "; t="${t##* $1:}"; printf '%s' "${t%% *}"; }
+qstate(){ t=" $STATES "; t="${t##* $1:}"; printf '%s' "${t%% *}"; }
+qrounds(){ t=" $ROUNDS "; t="${t##* $1:}"; printf '%s' "${t%% *}"; }
+# connected reverse map (built once): touched-slug <US> item-title
+awk -F"$US" -v us="$US" '{ n=split($2,a,","); for(k=1;k<=n;k++){ gsub(/[][ ]/,"",a[k]); if(a[k]!=""){ printf "%s%s%s\n", a[k], us, $1 } } }' "$TMP/now" "$TMP/next" "$TMP/then" > "$TMP/conn"
+
+# --- computed numbers ---
+set -- $SURFACES; TOTAL=$#
+SHIPCOUNT=$(grep -c . "$TMP/shipped")
+PCT=0; [ "$TOTAL" -gt 0 ] && PCT=$((CLOSED*100/TOTAL))
+LAUNCHLINE=$(grep -m1 'Flexible launch date' "$SEQ" | sed -E 's/.*\*\*[^*]*\*\*[ ]*//; s/;.*//; s/\.$//')
+[ -z "$LAUNCHLINE" ] && LAUNCHLINE="flexible launch, no hard clock"
+NOW_TOUCH=$(collect_touches now)
+NEXT_TOUCH=$(collect_touches next)
+# reach-map surface set = union of Now/Next touches, capped at 8 by highest gapcount
+MAP_RAW=$(printf '%s\n%s\n' "$NOW_TOUCH" "$NEXT_TOUCH" | sort -u | grep -v '^$')
+MAP=""
+if [ -n "$MAP_RAW" ]; then
+  MAP=$(for s in $MAP_RAW; do printf '%s %s\n' "$(qgap "$s")" "$s"; done | sort -rn | head -8 | awk '{print $2}')
+fi
+MAPCOUNT=$(printf '%s\n' "$MAP" | grep -c .)
+
+# reach-map SVG (single dark element in the Builder)
+build_reachmap() {
+  printf '<svg viewBox="0 0 960 360" class="reach-svg" role="img" aria-label="The plan thread and the surfaces the Now and Next moves reach">'
+  # gold thread arc + 5 fixed nodes
+  printf '<path d="M80 92 Q480 20 880 92" fill="none" stroke="url(#threadg)" stroke-width="2.5"/>'
+  printf '<defs><linearGradient id="threadg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a5a12"/><stop offset="0.5" stop-color="#ffce4a"/><stop offset="1" stop-color="#8a5a12"/></linearGradient>'
+  printf '<radialGradient id="nowg" cx="0.35" cy="0.3" r="0.7"><stop offset="0" stop-color="#fff4d6"/><stop offset="0.55" stop-color="#f2c25a"/><stop offset="1" stop-color="#8a5a12"/></radialGradient></defs>'
+  # nodes: SHIPPED NOW NEXT THEN LAUNCH at fixed points along the arc
+  set -- "SHIPPED 80 92 6" "NOW 280 54 9" "NEXT 480 41 6" "THEN 680 54 5" "LAUNCH 880 92 7"
+  for node in "$@"; do
+    nm=$(echo "$node" | cut -d' ' -f1); nx=$(echo "$node" | cut -d' ' -f2); ny=$(echo "$node" | cut -d' ' -f3); nr=$(echo "$node" | cut -d' ' -f4)
+    if [ "$nm" = "LAUNCH" ]; then
+      printf '<a href="#page-plan"><circle cx="%s" cy="%s" r="%s" fill="none" stroke="#ffce4a" stroke-width="2"/><text x="%s" y="%s" text-anchor="middle" class="rm-node">%s</text></a>' "$nx" "$ny" "$nr" "$nx" "$((ny-16))" "$nm"
+    else
+      fill="#e9d6a8"; [ "$nm" = "NOW" ] && fill="url(#nowg)"
+      glow=""; [ "$nm" = "NOW" ] && glow=' filter="url(#nowglow)"'
+      printf '<a href="#page-plan"><circle cx="%s" cy="%s" r="%s" fill="%s"%s/><text x="%s" y="%s" text-anchor="middle" class="rm-node">%s</text></a>' "$nx" "$ny" "$nr" "$fill" "$glow" "$nx" "$((ny-16))" "$nm"
+    fi
+  done
+  printf '<filter id="nowglow" x="-100%%" y="-100%%" width="300%%" height="300%%"><feGaussianBlur stdDeviation="3"/></filter>'
+  if [ "$MAPCOUNT" -eq 0 ]; then
+    printf '<text x="480" y="250" text-anchor="middle" class="rm-cold">no reach data yet &mdash; touches appear as rounds are planned</text>'
+  else
+    # assign fixed slot x to each mapped surface
+    n=$MAPCOUNT; i=0; SLOTS=""
+    for s in $MAP; do
+      if [ "$n" -le 1 ]; then x=480; else x=$((120 + i*720/(n-1))); fi
+      SLOTS="$SLOTS $s:$x"; i=$((i+1))
+    done
+    # lines: bright from NOW (280,54), faint from NEXT (480,41)
+    for pair in $SLOTS; do s=${pair%%:*}; x=${pair##*:}
+      if printf '%s\n' $NOW_TOUCH | grep -qx "$s"; then
+        printf '<line x1="280" y1="54" x2="%s" y2="272" stroke="#ffce4a" stroke-width="2" opacity="0.8"/>' "$x"
+      elif printf '%s\n' $NEXT_TOUCH | grep -qx "$s"; then
+        printf '<line x1="480" y1="41" x2="%s" y2="272" stroke="#e9b24a" stroke-width="1.2" opacity="0.32"/>' "$x"
+      fi
+    done
+    # orbs
+    for pair in $SLOTS; do s=${pair%%:*}; x=${pair##*:}; hue=$(layerhue "$s"); g=$(qgap "$s")
+      printf '<a href="#s-%s"><circle cx="%s" cy="284" r="13" fill="%s" opacity="0.95"/><circle cx="%s" cy="284" r="20" fill="%s" opacity="0.16"/><text x="%s" y="316" text-anchor="middle" class="rm-orb">%s &middot; %s</text></a>' "$s" "$x" "$hue" "$x" "$hue" "$x" "$(hname "$s")" "$g"
+    done
+  fi
+  printf '</svg>'
+  printf '<div class="rm-caption">GOLD THREAD = THE PLAN &middot; BRIGHT LINE = THE NOW MOVE&rsquo;S REACH &middot; ORBS = SURFACES, COLOR = LAYER</div>'
+}
+
+# group rollup: given slugs -> "orbclass<US>gaps<US>closed<US>total"
+# orb: unlit if 0 closed, soft if some closed, bright if all closed
+group_rollup() {
+  gt=0; gcl=0; gnum=0
+  for s in "$@"; do
+    gnum=$((gnum+1)); gt=$((gt+$(qgap "$s")))
+    [ "$(qstate "$s")" = "closed" ] && gcl=$((gcl+1))
+  done
+  goc="u-orb--unlit"
+  if [ "$gcl" -gt 0 ] && [ "$gcl" -eq "$gnum" ]; then goc="u-orb--lit u-orb--amber"
+  elif [ "$gcl" -gt 0 ]; then goc="u-orb--soft u-orb--amber"; fi
+  printf '%s\037%s\037%s\037%s' "$goc" "$gt" "$gcl" "$gnum"
+}
+
+# render the sidebar group: label gid slugs... (header = anchor jump; surfaces in map order, NOT sorted)
+brail_group() {
+  lbl="$1"; gid="$2"; shift 2
+  IFS="$US" read -r roc rgt rcl rtl <<EOF
+$(group_rollup "$@")
+EOF
+  printf '<a class="brail-group" href="#group-%s"><span class="u-orb %s"></span><span class="bg-lbl">%s</span><span class="bg-roll">%s gaps &middot; %s/%s</span></a>' "$gid" "$roc" "$lbl" "$rgt" "$rcl" "$rtl"
+  for s in "$@"; do
+    st=$(qstate "$s")
+    g=$(qgap "$s"); gc=''; [ "$g" -gt 0 ] && gc='<span class="brail-count">'"$g"'</span>'
+    bf=''; [ "$(qbrief "$s")" = "1" ] && bf='<span class="brief-star" title="brief ready">&#10022;</span>'
+    printf '<a class="brail-link brail-surf" href="#s-%s"><span class="u-orb %s"></span><span class="brail-slug">%s</span>%s%s</a>' "$s" "$(orbcls "$st")" "$(hname "$s")" "$bf" "$gc"
+  done
+}
+
+# render one balanced thread node: class orbclass body touches title wrap(card|"")
+render_node() {
+  ncls="$1"; oc="$2"; nbody="$3"; ntou="$4"; ntitle="$5"; nwrap="$6"
+  printf '<div class="tnode %s"><span class="dot"><span class="u-orb %s"></span></span><div class="trow"><div class="tmain">' "$ncls" "$oc"
+  [ "$nwrap" = "card" ] && printf '<div class="tcard u-lamplight">'
+  printf '<div class="tsent">%s</div>' "$(fmt "$nbody")"
+  if [ -n "$ntou" ]; then
+    printf '<div class="touches">'; j=0
+    printf '%s\n' "$ntou" | tr ',' '\n' | sed 's/[][ ]//g' | grep -v '^$' | while read -r ts; do
+      cc="touch-chip"; [ "$j" -eq 0 ] && cc="touch-chip primary"
+      printf '<a class="%s" href="#s-%s"><span class="tc-dot">&#9673;</span>%s &middot; %s</a>' "$cc" "$ts" "$(hname "$ts")" "$(qgap "$ts")"; j=$((j+1))
+    done
+    printf '</div>'
+  fi
+  [ "$nwrap" = "card" ] && printf '</div>'
+  printf '</div><label class="ptick"><input type="checkbox" class="ptick-box" data-key="%s"><span>your ticks</span></label></div></div>' "$(slug "$ntitle")"
+}
+
+# render the overview heat group: label gid slugs... (section id = anchor target; tiles gap-sorted DESC)
+heat_group() {
+  lbl="$1"; gid="$2"; shift 2
+  IFS="$US" read -r roc rgt rcl rtl <<EOF
+$(group_rollup "$@")
+EOF
+  printf '<section class="heat-section" id="group-%s"><div class="heat-glabel"><span class="u-orb %s"></span><span class="hg-lbl">%s</span><span class="hg-roll">%s gaps &middot; %s/%s</span></div><div class="heat-row">' "$gid" "$roc" "$lbl" "$rgt" "$rcl" "$rtl"
+  for s in $(i=0; for x in "$@"; do printf '%s %s %s\n' "$(qgap "$x")" "$i" "$x"; i=$((i+1)); done | sort -k1,1nr -k2,2n | awk '{print $3}'); do
+    st=$(qstate "$s"); rn=$(qrounds "$s"); g=$(qgap "$s")
+    bf=''; [ "$(qbrief "$s")" = "1" ] && bf=' <span class="brief-star" title="brief ready">&#10022;</span>'
+    printf '<a class="heat-tile u-gild-hairline" href="#s-%s"><span class="u-orb %s"></span><span class="heat-name">%s%s</span><span class="heat-meta">%s GAPS &middot; %s ROUNDS</span></a>' "$s" "$(orbcls "$st")" "$(hname "$s")" "$bf" "$g" "$rn"
+  done
+  printf '</div></section>'
+}
+
+# --- overnight panel renderers ---
+# one item card from 8 positional US fields
+ov_render_item() {
+  oid="$1"; otitle="$2"; oplain="$3"; osurface="$4"; ofiles="$5"; ofelt="$6"; ostatus="$7"; oprop="$8"
+  printf '<div class="ov-item ov-%s"><div class="ov-item-head"><span class="ov-id">%s</span><span class="ov-title">%s</span><span class="ov-badge">%s</span>' "$ostatus" "$oid" "$(fmt "$otitle")" "$ostatus"
+  if [ "$ostatus" = "proposed" ]; then
+    pn=$(printf '%s' "$oprop" | tr -cd '0-9'); [ -z "$pn" ] && pn="$OV_CURRNUM"
+    [ "$((OV_CURRNUM - pn))" -ge 2 ] && printf '<span class="ov-stale">stale</span>'
+  fi
+  [ "$ofelt" = "true" ] && printf '<span class="ov-felt">&#9728; felt pass</span>'
+  printf '</div><div class="ov-plain">%s</div><div class="ov-files"><b>files</b> %s &middot; <b>surface</b> %s</div></div>' "$(fmt "$oplain")" "$(fmt "$ofiles")" "$(fmt "$osurface")"
+}
+# a status group: label + count + its item cards (or an empty line)
+ov_render_group() {
+  n=$(awk -F"$US" -v k="$2" '$7==k' "$TMP/overnight" | grep -c .)
+  printf '<div class="ov-gh"><span>%s</span><span class="ov-gcount">%s</span></div>' "$1" "$n"
+  if [ "$n" -eq 0 ]; then printf '<div class="ov-empty">&mdash; none &mdash;</div>'; return; fi
+  while IFS="$US" read -r a b c d e f g h; do
+    [ "$g" = "$2" ] || continue
+    ov_render_item "$a" "$b" "$c" "$d" "$e" "$f" "$g" "$h"
+  done < "$TMP/overnight"
+}
+# inline the newest report from docs/studio/reports/ (HTML-escaped verbatim, collapsible)
+ov_render_report() {
+  rf=$(ls -t "$STUDIO/reports"/*.md 2>/dev/null | head -1)
+  if [ -z "$rf" ] || [ ! -f "$rf" ]; then printf '<div class="ovr-none">no report in docs/studio/reports/ yet</div>'; return; fi
+  printf '<details class="ov-report"><summary>latest report &middot; <code>%s</code></summary><pre class="ovr-pre">' "$(basename "$rf")"
+  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$rf"
+  printf '</pre></details>'
+}
+
+# --- mobile-canon section renderer ---
+# Renders praxis-mobile-canon.md as a condensed pattern list: each P#
+# collapsed behind <details> (the Builder's collapse idiom); summary =
+# id+name + one-line Applies, detail = Rule + Checks. Parsed at build time.
+build_mobile_canon() {
+  if [ ! -f "$MCANON" ]; then printf '<p class="status-line">mobile canon doc missing at generation time</p>'; return; fi
+  printf '<p class="ov-lead">The mobile interaction language &mdash; <b>nine patterns</b>, breakpoint <b>759</b>. Each surface earns its chip through ledger evidence, never by editing the Builder.</p>'
+  printf '<div class="mc-legend"><span class="mc-key mob-desktop-only">desktop-only</span><span class="mc-key mob-reflowed">reflowed</span><span class="mc-key mob-native">native</span></div>'
+  printf '<div class="mcanon-list">'
+  awk '
+    function esc(s){ gsub(/&/,"\\&amp;",s); gsub(/</,"\\&lt;",s); gsub(/>/,"\\&gt;",s); return s }
+    function flush(){ if(cur!=""){ body=body "<p>" esc(cur) "</p>"; cur="" } }
+    function emit(){ if(have){ flush();
+        printf "<details class=\"mcanon-pat\"><summary><span class=\"mc-id\">%s</span><span class=\"mc-applies\">%s</span></summary><div class=\"mc-detail\">%s</div></details>\n", esc(head), esc(applies), body }
+        have=0; head=""; applies=""; cur=""; body=""; ap=0 }
+    /^## P[0-9]/{ emit(); have=1; head=$0; sub(/^## /,"",head); next }
+    /^## /{ emit(); next }
+    have==0{ next }
+    /^-{3,}[[:space:]]*$/{ flush(); next }
+    /^Applies:/{ flush(); ap=1; a=$0; sub(/^Applies:[[:space:]]*/,"",a); applies=a; next }
+    ap==1 && /^[[:space:]]*$/{ ap=0; next }
+    ap==1{ applies=applies " " $0; next }
+    /^[[:space:]]*$/{ flush(); next }
+    { if(cur==""){cur=$0}else{cur=cur " " $0} }
+    END{ emit() }
+  ' "$MCANON"
+  printf '</div>'
+}
+
+# --- desktop-canon section renderer ---
+# Renders praxis-desktop-canon.md as a condensed pattern list: each D#
+# collapsed behind <details> (the Builder's collapse idiom); summary =
+# id+name, detail = the rule + Check + Reference/Baseline paragraphs.
+# Parsed at build time. Mirrors build_mobile_canon; the intro prose and
+# the non-D governance sections (Application/Chip/Rails law) live in the
+# canonical .md and are not folded here, exactly as the mobile renderer
+# folds only its P# patterns.
+build_desktop_canon() {
+  if [ ! -f "$DCANON" ]; then printf '<p class="status-line">desktop canon doc missing at generation time</p>'; return; fi
+  printf '<p class="ov-lead">The desktop composition language &mdash; <b>six patterns</b>, tier <b>1200</b>. Each surface earns its chip through ledger evidence, never by editing the Builder.</p>'
+  printf '<div class="dc-legend"><span class="dc-key desk-stretched">stretched</span><span class="dc-key desk-composed">composed</span><span class="dc-key desk-native">native</span></div>'
+  printf '<div class="dcanon-list">'
+  awk '
+    function esc(s){ gsub(/&/,"\\&amp;",s); gsub(/</,"\\&lt;",s); gsub(/>/,"\\&gt;",s); return s }
+    function flush(){ if(cur!=""){ body=body "<p>" esc(cur) "</p>"; cur="" } }
+    function emit(){ if(have){ flush();
+        printf "<details class=\"dcanon-pat\"><summary><span class=\"dc-id\">%s</span></summary><div class=\"dc-detail\">%s</div></details>\n", esc(head), body }
+        have=0; head=""; cur=""; body="" }
+    /^## D[0-9]/{ emit(); have=1; head=$0; sub(/^## /,"",head); next }
+    /^## /{ emit(); next }
+    have==0{ next }
+    /^-{3,}[[:space:]]*$/{ flush(); next }
+    /^[[:space:]]*$/{ flush(); next }
+    { if(cur==""){cur=$0}else{cur=cur " " $0} }
+    END{ emit() }
+  ' "$DCANON"
+  printf '</div>'
+}
+
+# --- 1c render helpers (milestones strip / risk register / lab groups / decisions / glossary) ---
+# milestones strip — days-remaining filled by client JS via data-mdate/data-mkind; static "&mdash;" degrades cleanly
+render_milestones() {
+  [ -s "$TMP/milestones" ] || return
+  printf '<div class="milestones">'
+  while IFS="$US" read -r dt kd lb nt; do
+    [ -n "$lb" ] || continue
+    kl=$(printf '%s' "$kd" | tr 'A-Z' 'a-z'); mcls="ms-target"
+    case "$kl" in hard) mcls="ms-hard";; retired) mcls="ms-retired";; esac
+    dd="$dt"; [ "$dt" = "—" ] && dd="&mdash;"
+    printf '<div class="ms %s" data-mdate="%s" data-mkind="%s"><span class="ms-date">%s</span><span class="ms-kind">%s</span><div class="ms-label">%s</div><div class="ms-note">%s</div><span class="ms-days">&mdash;</span></div>' "$mcls" "$dt" "$kl" "$dd" "$(fmt "$kd")" "$(fmt "$lb")" "$(fmt "$nt")"
+  done < "$TMP/milestones"
+  printf '</div>'
+}
+# risk register — parked/standing risks + re-raise triggers (distinct from the overnight queue)
+render_risks() {
+  [ -s "$TMP/risks" ] || return
+  printf '<p class="sec-eyebrow" id="risks">Risk register</p>'
+  printf '<p class="sec-lead">Standing risks and parked work, each with the <b>trigger that re-raises it</b> &mdash; distinct from the overnight queue: these wait for a named condition, they do not run.</p>'
+  while IFS="$US" read -r id ti st tg nt; do
+    [ -n "$id" ] || continue
+    sl=$(printf '%s' "$st" | tr 'A-Z' 'a-z' | tr -cd 'a-z-'); rc="risk-parked"
+    case "$sl" in hard-dependency) rc="risk-hard-dependency";; carried) rc="risk-carried";; parked) rc="risk-parked";; *) sl="parked"; rc="risk-parked";; esac
+    printf '<div class="risk %s"><div class="risk-head"><span class="risk-id">%s</span><span class="risk-title">%s</span><span class="pchip is-%s"><span class="pchip-dot"></span>%s</span></div><div class="risk-trigger"><b>re-raises on</b> &middot; %s</div><div class="risk-note">%s</div></div>' "$rc" "$id" "$(fmt "$ti")" "$sl" "$(fmt "$st")" "$(fmt "$tg")" "$(fmt "$nt")"
+  done < "$TMP/risks"
+}
+# lab: render one stage group (label, stage-key) from $TMP/lab
+labgroup() {
+  n=$(awk -F"$US" -v k="$2" '$2==k' "$TMP/lab" | grep -c .); [ "$n" -gt 0 ] || return
+  printf '<div class="lab-glabel"><span class="pchip is-%s"><span class="pchip-dot"></span>%s</span><span class="lab-gname">%s <span class="lab-gcount">&middot; %s</span></span><span class="lab-gdesc">%s</span></div>' "$2" "$2" "$1" "$n" "$3"
+  printf '<div class="lab-grid">'
+  while IFS="$US" read -r t stg dt nt; do
+    [ "$stg" = "$2" ] || continue
+    printf '<div class="lab-card"><div class="lab-title">%s</div><div class="lab-note">%s</div><div class="lab-date">logged %s</div></div>' "$(fmt "$t")" "$(fmt "$nt")" "$(fmt "$dt")"
+  done < "$TMP/lab"
+  printf '</div>'
+}
+# truncate a decision to its first sentence (hard cap 160), strip md markers, ellipsis if shortened.
+# Sentence boundary is found on the RAW text (a bold label's ".**" is not a false ". " boundary).
+dectrunc() {
+  printf '%s' "$1" | awk '{
+    s=$0; n=length(s); out=s; cut=0;
+    for(i=1;i<=n-1;i++){ if(substr(s,i,2)==". "){ out=substr(s,1,i); cut=1; break } }
+    if(length(out)>160){ out=substr(s,1,160); cut=1;
+      while(length(out)>1 && substr(out,length(out),1)!=" "){ out=substr(out,1,length(out)-1) } }
+    gsub(/[*`]/,"",out);
+    if(cut){ sub(/[ .]+$/,"",out); out=out "…" }
+    printf "%s", out
+  }'
+}
+# decisions index — aggregate each surface's ## Decisions block; date = latest round date in the file
+render_decisions() {
+  printf '<section class="page" id="page-decisions"><h1 class="page-h u-inkgold">Decisions index</h1>'
+  printf '<p class="ov-lead">Every locked decision across the surfaces, gathered in one place. Each points back to its surface&rsquo;s ledger &mdash; the ledgers are the record, this only points at them.</p>'
+  for s in $SURFACES $LAYERS; do
+    body=$(awk '
+      /^## Decisions/{f=1;next} /^## /{f=0}
+      f&&/^- /{ if(cur!=""){print cur}; line=$0; sub(/^- /,"",line); cur=line; next }
+      f&&/^[[:space:]]+[^[:space:]]/{ if(cur!=""){ c=$0; sub(/^[[:space:]]+/,"",c); cur=cur " " c } next }
+      f&&/^[[:space:]]*$/{ if(cur!=""){print cur; cur=""} next }
+      END{ if(cur!=""){print cur} }' "$STUDIO/$s.md")
+    [ -n "$body" ] || continue
+    sdate=$(grep -oE '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "$STUDIO/$s.md" | sort | tail -1); [ -n "$sdate" ] || sdate='&mdash;'
+    printf '<div class="dec-shead"><span>%s</span><span class="dec-sdate">as of %s</span><a class="dec-jump" href="#s-%s">open ledger &rsaquo;</a></div>' "$(hname "$s")" "$sdate" "$s"
+    printf '%s\n' "$body" | while IFS= read -r d; do [ -n "$d" ] || continue; printf '<div class="dec-row">%s</div>' "$(fmt "$(dectrunc "$d")")"; done
+  done
+  printf '</section>\n'
+}
+# glossary — plain-language studio vocabulary (generator-authored)
+gl() { printf '<div><div class="gloss-term">%s</div><div class="gloss-def">%s</div></div>' "$1" "$2"; }
+render_glossary() {
+  printf '<section class="page" id="page-glossary"><h1 class="page-h u-inkgold">Glossary</h1>'
+  printf '<p class="ov-lead">Plain-language definitions for the studio&rsquo;s working vocabulary &mdash; so the Builder reads clearly to anyone, not only the session that wrote it.</p>'
+  printf '<div class="gloss">'
+  gl "Felt pass" "Preston&rsquo;s eyes-on judgement on the live, deployed surface. A round closes ONLY on a felt pass &mdash; green gates and computed styles are necessary but never sufficient."
+  gl "The five beats" "A DEEP round&rsquo;s shape: scan &rarr; shape-A (forks) &rarr; shape-B (mockup) &rarr; build &rarr; close. A SWEEP round skips the mockup beat."
+  gl "Deep vs sweep" "A DEEP round rebuilds ONE surface through all five beats; a SWEEP round takes two or three light surfaces together and skips the mockup beat."
+  gl "Overnight" "Small, single-surface, revert-safe fixes that run unattended &mdash; committed but never pushed. Preston does a morning felt pass and pushes what survives."
+  gl "Canon chips" "The mobile and desktop badges on each surface (desktop-only / reflowed / native; stretched / composed / native). A surface earns its chip through ledger evidence, never by editing the Builder."
+  gl "Gap" "A known piece of MISSING work on a surface, catalogued in its Gap ledger. The number on each surface tile is its open-gap count."
+  gl "Named debt" "A residual acknowledged and carried on purpose &mdash; recorded in a ledger with the sweep or round that will clear it, rather than fixed in place."
+  gl "The reach map" "The dark diagram on the Plan page: the gold thread is the plan, the bright line is the current move&rsquo;s reach, the orbs are the surfaces it touches."
+  gl "The thread" "The Plan page&rsquo;s vertical spine &mdash; the whole build as one continuous line, from what shipped through Now / Next / Then to launch."
+  gl "Lab stages" "spark (a raw notion) &rarr; shaping (a receiving surface exists) &rarr; scheduled (a real slot on the program tail). How an idea ripens in the Lab."
+  gl "Milestone kinds" "HARD (a fixed real date), TARGET (an aim, may carry no date), RETIRED (a dropped date, struck). Praxis runs on no hard clock, so the launch is a dateless TARGET."
+  gl "Risk status" "parked (sleeps until its trigger fires), hard-dependency (a prerequisite that gates other work), carried (a residual waiting for its sweep)."
+  gl "Your ticks" "The personal checkboxes on the Plan items &mdash; yours, saved in your browser only, never part of the record, and they survive a Builder regen."
+  gl "The ground spectrum" "Praxis&rsquo;s light-to-amber law: you WORK in the light and ENTER finished thinking in the amber (light lists &rarr; warm-dim interiors &rarr; deep-warm field &rarr; full-amber reading rooms)."
+  printf '</div></section>\n'
+}
+
+# --- 1d: Round-records index (per-surface round history + cross-round lessons) ---
+# concise round id: drop the status/date tail after the first em-dash or open paren,
+# then cap at a WORD boundary (byte-safe: backing off to a space never splits an em-dash)
+rr_id(){ printf '%s' "$1" | sed 's/ — .*//; s/ (.*//' | awk '{ if(length($0)<=46){print;next} out=substr($0,1,46); while(length(out)>1 && substr(out,length(out),1)!=" "){out=substr(out,1,length(out)-1)} sub(/[ ]+$/,"",out); print out }'; }
+# chip label: strip md markers, then truncate to <=N chars at a word boundary (byte-safe;
+# never splits an em-dash or leaves a dangling code-span backtick), ellipsis if cut.
+chip_trunc(){ printf '%s' "$1" | awk -v n="$2" '{ gsub(/[*`]/,"",$0); s=$0; if(length(s)<=n){printf "%s",s; next} out=substr(s,1,n); while(length(out)>1 && substr(out,length(out),1)!=" "){out=substr(out,1,length(out)-1)} sub(/[ ]+$/,"",out); printf "%s…", out }'; }
+# emit a surface's round entries, newest-first (file order): tag US id US date US fulltext.
+# Parses BOTH the free-form `## Round history*` (tag=ledger) AND the `## Round record`
+# schema (tag=record; 0 today). In a history section: `### ` headers are the entries
+# where any exist, else top-level `- **` bullets (sub-detail bullets are folded into body).
+round_entries(){
+  f="$STUDIO/$1.md"; [ -f "$f" ] || return
+  h3=$(awk '/^## Round history/{s=1;next} /^## /{s=0} s&&/^### /{c++} END{print c+0}' "$f")
+  md=bullet; [ "$h3" -gt 0 ] && md=h3
+  awk -v mode="$md" '
+    function emit(){ if(cur!=""){ gsub(/[\t\037]/," ",cur); gsub(/[\t\037]/," ",idt);
+        d=""; if(match(cur,/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)){ d=substr(cur,RSTART,10) }
+        printf "%s\037%s\037%s\037%s\n", tag, idt, d, cur; cur=""; idt="" } }
+    /^## Round record/{ emit(); ins=2; tag="record"; idt=$0;
+        sub(/^## Round record[[:space:]]*/,"",idt); sub(/^[^0-9A-Za-z]+/,"",idt); cur=idt; next }
+    /^## Round history/{ emit(); ins=1; next }
+    /^## /{ emit(); ins=0; next }
+    ins==0{ next }
+    ins==1 && mode=="h3" && /^### /{ emit(); tag="ledger"; idt=$0; sub(/^### /,"",idt); cur=idt; next }
+    ins==1 && mode=="bullet" && /^- \*\*/{ emit(); tag="ledger"; line=$0; sub(/^- /,"",line); idt=line;
+        if(match(line,/\*\*[^*]+\*\*/)){ idt=substr(line,RSTART+2,RLENGTH-4) } cur=line; next }
+    { if(cur!=""){ b=$0; sub(/^[[:space:]]+/,"",b); if(b!=""){ cur=cur" "b } } }
+    END{ emit() }
+  ' "$f"
+}
+render_round_records(){
+  printf '<section class="page" id="page-round-records"><h1 class="page-h u-inkgold">Round records</h1>'
+  printf '<p class="ov-lead">What every round taught, gathered in one place &mdash; the <b>lessons</b> across the whole build, then each surface&rsquo;s rounds newest-first. The surface ledgers are the record; this reads across them.</p>'
+  # cross-round LESSONS strip: per-surface Round-record `lessons:` + CLAUDE.md seams,
+  # deduped, ledgers first then seams. CAP 50, with a VISIBLE "+N more" line when it fires.
+  # Do NOT read a count off this comment -- measure it. A stale "(0 today)" sat here and is
+  # exactly what made the 2026-09-03 canon round mispredict the strip size (CLAUDE.md
+  # DOC = POINTER). Raised 30 -> 50 in the same round: the strip had reached the old cap,
+  # and because the seams are concatenated LAST, the next CLAUDE.md lesson would have been
+  # the one silently dropped.
+  { for s in $SURFACES $LAYERS; do
+      awk '/^## Round record/{r=1;next} /^## /{r=0} r&&/^lessons:/{v=$0;sub(/^lessons:[[:space:]]*/,"",v); if(v!="")print v}' "$STUDIO/$s.md" 2>/dev/null
+    done
+    awk '/^## Lessons/{f=1;next} /^## /{f=0}
+         f&&/^- [A-Z]/{ if(cur!="")print cur; cur=$0; sub(/^- /,"",cur); next }
+         f&&/^  +[^ ]/{ if(cur!=""){ c=$0; sub(/^[[:space:]]+/,"",c); cur=cur" "c } next }
+         f&&/^[[:space:]]*$/{ if(cur!=""){print cur; cur=""} next }
+         END{ if(cur!="")print cur }' "$REPO/CLAUDE.md" 2>/dev/null
+  } | awk '!seen[$0]++' | grep . > "$TMP/rrlessons"
+  ln=$(grep -c . "$TMP/rrlessons" 2>/dev/null); [ -z "$ln" ] && ln=0
+  printf '<p class="sec-eyebrow">Lessons &mdash; across every round</p>'
+  printf '<p class="sec-lead">Deduped across every surface ledger and the standing seams in <code>CLAUDE.md</code> &mdash; the whole set fills in as the round-record schema does.</p>'
+  printf '<div class="rr-lessons">'
+  head -50 "$TMP/rrlessons" | while IFS= read -r L; do [ -z "$L" ] && continue; printf '<div class="rr-lesson">%s</div>' "$(fmt "$(dectrunc "$L")")"; done
+  printf '</div>'
+  # `if`, not a bare `&&` list: a trailing `&&` that tests false returns 1, which would
+  # leak a nonzero status out of this function whenever the cap is NOT exceeded.
+  if [ "$ln" -gt 50 ]; then printf '<p class="rr-more">&plus; %s more not shown</p>' "$((ln-50))"; fi
+  # rounds by surface — one card per doc with round history; each row = id + date + tag + lead + ledger link
+  printf '<p class="sec-eyebrow">Rounds by surface</p>'
+  printf '<p class="sec-lead"><b>ledger</b> = free-form Round history &middot; <b>record</b> = the machine-readable Round-record schema. Newest-first; tap a row to open the surface ledger.</p>'
+  for s in $SURFACES $LAYERS; do
+    round_entries "$s" > "$TMP/rr.$s"
+    c=$(grep -c . "$TMP/rr.$s" 2>/dev/null); [ -z "$c" ] && c=0
+    [ "$c" -gt 0 ] || { rm -f "$TMP/rr.$s"; continue; }
+    printf '<details class="rr-card" data-pcol="rr-%s"><summary><span class="rr-surf">%s</span><span class="rr-count">%s rounds</span></summary><div class="rr-body">' "$s" "$(hname "$s")" "$c"
+    while IFS="$US" read -r tag idt dt full; do
+      [ -n "$idt" ] || continue
+      dd="$dt"; [ -z "$dd" ] && dd='&mdash;'
+      printf '<div class="rr-row"><div class="rr-line"><span class="rr-id">%s</span><span class="rr-date">%s</span><span class="rr-tag rr-%s">%s</span><a class="rr-open" href="#s-%s">open ledger &rsaquo;</a></div><div class="rr-lead">%s</div></div>' "$(fmt "$(rr_id "$idt")")" "$dd" "$tag" "$tag" "$s" "$(fmt "$(dectrunc "$full")")"
+    done < "$TMP/rr.$s"
+    printf '</div></details>'
+    rm -f "$TMP/rr.$s"
+  done
+  # queued & future rounds — the 3 round-doc stubs (not surfaces); ledger link opens the raw doc
+  printf '<p class="sec-eyebrow">Queued &amp; future rounds</p>'
+  printf '<p class="sec-lead">Rounds with a doc but no history yet &mdash; their ledgers fill as they run.</p>'
+  printf '<div class="rr-stubs">'
+  for st in $ROUNDSTUBS; do
+    sf="$STUDIO/$st.md"; [ -f "$sf" ] || continue
+    ti=$(fm "$sf" title); [ -z "$ti" ] && ti="$st"
+    sta=$(fm "$sf" status); [ -z "$sta" ] && sta='future round'
+    scp=$(fm "$sf" scope)
+    printf '<div class="rr-stub"><div class="rr-stub-head"><span class="rr-stub-title">%s</span><span class="pchip is-queued"><span class="pchip-dot"></span>%s</span></div><div class="rr-stub-scope">%s</div><a class="rr-open" href="./%s.md" target="_blank" rel="noopener">open ledger &rsaquo;</a></div>' "$(fmt "$ti")" "$(fmt "$sta")" "$(fmt "$scp")" "$st"
+  done
+  printf '</div>'
+  printf '</section>\n'
+}
+# --- 1d Stage 3: NOW banner (3a) + program map (3b) ---
+render_now_banner(){
+  lead="$NOW_LEAD"                              # RIDER 2: state-aware headline (first [~]; fallback first surviving item)
+  nextt="$NOW_NEXT"                             # RIDER 2: first surviving item in document order that is not the headline
+  [ -n "$nextt" ] || nextt=$(head -1 "$TMP/next" | awk -F"$US" '{print $1}')
+  mslab=$(awk -F"$US" 'tolower($2)=="target"{print $3; exit}' "$TMP/milestones")
+  msdate=$(awk -F"$US" 'tolower($2)=="target"{print $1; exit}' "$TMP/milestones")
+  printf '<div class="now-banner u-lamplight">'
+  if [ -z "$lead" ]; then
+    printf '<div class="nb-eyebrow">NOW</div><div class="nb-lead">sequence.md Now not parsed</div>'
+  else
+    printf '<div class="nb-eyebrow">NOW &mdash; at the front of the build</div>'
+    printf '<div class="nb-lead">%s</div>' "$(fmt "$lead")"
+    [ -n "$nextt" ] && printf '<div class="nb-next"><span class="nb-k">next</span>%s</div>' "$(fmt "$nextt")"
+    if [ -n "$mslab" ]; then
+      md2="$msdate"; { [ -z "$md2" ] || [ "$md2" = "—" ]; } && md2='no date set'
+      printf '<div class="nb-ms" data-mdate="%s" data-mkind="target"><span class="nb-k">milestone</span>%s <span class="nb-msd">&middot; %s</span></div>' "$msdate" "$(fmt "$mslab")" "$md2"
+    fi
+  fi
+  printf '</div>'
+}
+render_program_map(){
+  sn=$(grep -c . "$TMP/shipped" 2>/dev/null); [ -z "$sn" ] && sn=0
+  printf '<div class="progmap"><div class="pm-title">The program &mdash; done &rarr; now &rarr; next</div><div class="pm-rail">'
+  printf '<div class="pm-stage pm-done"><div class="pm-h">shipped</div><div class="pm-chips"><span class="pm-chip pm-shipped">%s shipped</span></div></div>' "$sn"
+  printf '<div class="pm-stage pm-now"><div class="pm-h">now</div><div class="pm-chips">'
+  awk -F"$US" '{print $1}' "$TMP/now" | while IFS= read -r t; do [ -z "$t" ] && continue; printf '<span class="pm-chip pm-c-now">%s</span>' "$(fmt "$(chip_trunc "$t" 40)")"; done
+  printf '</div></div>'
+  printf '<div class="pm-stage pm-next"><div class="pm-h">next</div><div class="pm-chips">'
+  awk -F"$US" '{print $1}' "$TMP/next" | while IFS= read -r t; do [ -z "$t" ] && continue; printf '<span class="pm-chip pm-c-next">%s</span>' "$(fmt "$(chip_trunc "$t" 40)")"; done
+  printf '</div></div>'
+  printf '<div class="pm-stage pm-then"><div class="pm-h">then</div><div class="pm-chips">'
+  awk -F"$US" '{print $1}' "$TMP/then" | while IFS= read -r t; do [ -z "$t" ] && continue; printf '<span class="pm-chip pm-c-then">%s</span>' "$(fmt "$(chip_trunc "$t" 34)")"; done
+  printf '</div></div>'
+  printf '<div class="pm-stage pm-launch"><div class="pm-h">launch</div><div class="pm-chips"><span class="pm-chip pm-c-launch">every tile lit</span></div></div>'
+  printf '</div></div>'
+}
+
+{
+# ---- head + base tokens + Builder layout CSS ----
+cat <<'HTML'
+<!-- GENERATED by tools/studio-build (v3) - do not hand-edit; edit the markdown / universal-depth.css and regenerate. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Praxis Studio - Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500&family=DM+Mono:wght@400&display=swap" rel="stylesheet">
+<noscript><style>.page{display:block !important}</style></noscript>
+<style>
+:root{
+  --paper:#f4efe4; --surface:#fffdf8; --surface-2:#efe7d6;
+  --ink:#241710; --ink-2:#645940; --ink-3:#978b6d; --line:#e3d8c1;
+  --gold:#a8761a; --gold-deep:#855410; --ember:#c2603a; --radius:16px;
+  --mono:'DM Mono','SF Mono',Menlo,Consolas,monospace;
+  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --sans:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto;} *{transition:none !important;}}
+body{color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.62;
+  background-color:#eaddb4;
+  background-image:
+    radial-gradient(46% 40% at 16% 6%, rgba(248,228,176,.5), transparent 60%),
+    radial-gradient(44% 44% at 88% 14%, rgba(232,200,135,.38), transparent 66%),
+    linear-gradient(160deg,#f2e2bd,#e6cf9c);
+  background-attachment:fixed;}
+
+/* sidebar */
+.brail{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:20;overflow-y:auto;
+  background:var(--surface);border-right:1px solid var(--line);box-shadow:1px 0 0 rgba(217,164,65,.25);padding:14px 12px 44px;}
+.brail-brand{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep);padding:4px 10px 6px;}
+.brail-group{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:15px 4px 5px;padding:3px 6px;text-decoration:none;border-radius:6px;}
+.brail-group:hover{color:var(--gold-deep);background:var(--surface-2);}
+.brail-group .u-orb{width:8px;height:8px;flex:none;}
+.bg-lbl{flex:1;min-width:0;color:var(--gold-deep);}
+.bg-roll{flex:none;font-size:8.5px;letter-spacing:.02em;text-transform:none;color:var(--ink-3);}
+.brail-link{display:flex;align-items:center;gap:9px;font-family:var(--sans);font-size:13px;color:var(--ink-2);text-decoration:none;padding:6px 10px;border-radius:9px;border-left:2px solid transparent;transition:background .18s,color .18s;}
+.brail-link:hover{background:var(--surface-2);color:var(--gold-deep);}
+.brail-link.active{background:var(--surface-2);color:var(--gold-deep);border-left-color:var(--gold-hi);}
+.brail-dest{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;}
+.brail-surf .u-orb{width:8px;height:8px;}
+.brail-slug{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.brail-count{flex:none;font-family:var(--mono);font-size:9px;color:var(--ink-3);}
+.brief-star{flex:none;color:var(--gold-hi);font-size:10px;}
+
+/* main */
+main{margin-left:236px;}
+.bstamp{position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;gap:7px;align-items:center;
+  background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(217,164,65,.4);padding:9px 30px;
+  margin-left:236px;}
+.chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;}
+.chip code{color:var(--ink);}
+.chip.fresh{color:var(--gold-deep);border-color:rgba(168,118,26,.4);}
+.page{display:none;max-width:940px;margin:0 auto;padding:28px 30px 120px;}
+.page.active{display:block;}
+.page-h{font-family:var(--serif);font-weight:500;font-size:33px;line-height:1.08;margin-bottom:8px;}
+.status-line{font-size:15px;color:var(--ink-2);margin:2px 0 16px;}
+.status-line b{color:var(--ink);font-weight:600;}
+
+/* progress bar */
+.progress{margin:12px 0 20px;}
+.pbar{height:9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;}
+.pfill{height:100%;min-width:3px;background:linear-gradient(90deg,var(--gold-hi),var(--field-1),var(--gold-hi));box-shadow:0 0 9px rgba(217,164,65,.5);border-radius:999px;}
+.plab{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:7px;}
+.plab b{color:var(--gold-deep);font-weight:400;}
+
+/* NOW card */
+.now-card{margin:0 0 26px;padding:22px 26px;border-radius:16px;background:linear-gradient(180deg,#fffdf6,#fdf8ea);box-shadow:inset 0 1px 0 rgba(255,250,235,.9),0 6px 24px rgba(120,75,15,.14);}
+.now-eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:12px;}
+.now-move{display:flex;align-items:flex-start;gap:12px;margin:9px 0;font-family:var(--serif);font-size:20px;line-height:1.32;color:var(--ink);}
+.now-move .u-orb{margin-top:7px;width:13px;height:13px;}
+.now-move strong{font-weight:600;}
+.now-move code{font-family:var(--mono);font-size:.72em;color:var(--gold-deep);}
+
+/* heat grid */
+.heat-head{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:6px 0 12px;}
+.heat-section{scroll-margin-top:62px;}
+.heat-glabel{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin:18px 0 8px;}
+.heat-glabel .u-orb{width:11px;height:11px;flex:none;}
+.hg-lbl{flex:none;}
+.hg-roll{font-size:9px;letter-spacing:.03em;text-transform:none;color:var(--ink-3);}
+.heat-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:11px;}
+.heat-tile{display:flex;align-items:center;gap:11px;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 15px;transition:border-color .18s,transform .18s;}
+.heat-tile:hover{border-color:#cdbf9e;transform:translateY(-1px);}
+.heat-tile .u-orb{width:15px;height:15px;flex:none;}
+.heat-name{font-family:var(--serif);font-size:17px;color:var(--ink);line-height:1.1;flex:1;min-width:0;}
+.heat-meta{font-family:var(--mono);font-size:9.5px;letter-spacing:.03em;color:var(--ink-3);white-space:nowrap;}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:22px 0 6px;font-size:13px;color:var(--ink-2);}
+.legend span{display:inline-flex;align-items:center;gap:8px;}
+.legend .u-orb{width:12px;height:12px;}
+.recently{margin-top:26px;}
+.recently h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:10px;}
+.recently .ev{font-size:14px;color:var(--ink-2);line-height:1.5;margin:5px 0;padding-left:16px;position:relative;}
+.recently .ev::before{content:'';position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--gold-hi);}
+.recently .ev .date{font-family:var(--mono);font-size:11px;color:var(--gold-deep);margin-right:7px;}
+
+/* PLAN — proposed cards */
+.propcard{border:1px solid var(--ember);border-left:4px solid var(--ember);border-radius:12px;
+  background:linear-gradient(180deg,#fffdf6,#fdf8ea);padding:16px 20px;margin:0 0 16px;}
+.propcard .pl{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ember);margin-bottom:8px;}
+.propcard .await{font-family:var(--mono);font-size:11px;color:var(--ember);margin-top:10px;}
+
+/* PLAN — the thread */
+.thread{position:relative;margin:8px 0 30px;padding-left:38px;}
+.thread::before{content:'';position:absolute;left:13px;top:6px;bottom:6px;width:2px;
+  background:linear-gradient(180deg,#8a5a12 0%,#8a5a12 18%,#ffce4a 34%,#f2c25a 46%,#c9a24a 62%,#9c8340 100%);}
+.tnode{position:relative;margin:0 0 16px;}
+.tnode .dot{position:absolute;left:-31px;top:3px;}
+.tnode .dot .u-orb{width:15px;height:15px;}
+.tnode.now-lead .dot{left:-34px;top:2px;}
+.tnode.now-lead .dot .u-orb{width:21px;height:21px;}
+.tnode.now-mid .dot .u-orb{width:16px;height:16px;}
+.tsent{font-size:15px;color:var(--ink-2);line-height:1.5;}
+.tsent strong{color:var(--ink);font-weight:600;}
+.tsent code{font-family:var(--mono);font-size:.8em;color:var(--gold-deep);}
+.tnode.now-lead .tcard{padding:18px 22px;border-radius:14px;background:linear-gradient(180deg,#fffdf6,#fdf8ea);box-shadow:inset 0 1px 0 rgba(255,250,235,.9),0 6px 22px rgba(120,75,15,.16);}
+.tnode.now-lead .tsent{font-family:var(--serif);font-size:21px;color:var(--ink);line-height:1.32;}
+.tnode.dim .tsent{color:var(--ink-3);}
+.tnode.launch .tsent{font-family:var(--serif);font-style:italic;font-size:19px;color:var(--gold-deep);}
+.tnode.launch .dot .u-orb{width:15px;height:15px;background:none;border:2px solid var(--gold-hi);box-shadow:0 0 8px rgba(217,164,65,.5);}
+.trow{display:flex;align-items:flex-start;gap:14px;}
+.trow .tmain{flex:1;min-width:0;}
+.ship-sum{display:flex;align-items:center;gap:10px;}
+.ship-sum summary{cursor:pointer;font-size:14px;color:var(--ink-3);list-style:none;}
+.ship-sum summary::-webkit-details-marker{display:none;}
+.ship-sum summary .struck{text-decoration:line-through;text-decoration-color:var(--gold-deep);}
+.ship-sum summary .more{font-family:var(--mono);font-size:11px;color:var(--gold-deep);margin-left:8px;}
+.ship-list{margin:8px 0 0;padding-left:2px;}
+.ship-list .si{font-size:13.5px;color:var(--ink-3);margin:5px 0;line-height:1.45;}
+.ship-list .si strong{color:var(--ink-2);font-weight:600;}
+.touches{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;}
+.touch-chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 11px;text-decoration:none;}
+.touch-chip:hover{border-color:var(--gold-hi);color:var(--gold-deep);}
+.touch-chip.primary{background:radial-gradient(ellipse,rgba(242,194,90,.22),transparent 78%);border-color:rgba(217,164,65,.45);}
+.touch-chip .tc-dot{color:var(--gold-deep);}
+.ptick{flex:none;display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);cursor:pointer;white-space:nowrap;}
+.ptick input{accent-color:var(--gold);cursor:pointer;}
+
+/* PLAN — reach map (the single dark element) */
+.reachmap{margin:26px 0;border-radius:16px;overflow:hidden;border:1px solid #3a2c15;
+  background:#0b0d16;box-shadow:0 20px 50px -26px rgba(20,14,4,.7),inset 0 1px 0 rgba(255,224,160,.12);padding:20px 22px 16px;}
+.reachmap .rm-title{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#d9a441;margin-bottom:10px;}
+.reach-svg{display:block;width:100%;height:auto;}
+.rm-node{font-family:var(--mono);font-size:11px;letter-spacing:.12em;fill:#e9d6a8;}
+.rm-orb{font-family:var(--mono);font-size:11px;fill:#cbb488;}
+.rm-cold{font-family:var(--serif);font-style:italic;font-size:17px;fill:#cbb488;}
+.rm-caption{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:#a0895c;margin-top:6px;}
+
+/* PLAN — aux + replan */
+.aux{margin-top:30px;}
+.aux summary{cursor:pointer;font-family:var(--serif);font-size:22px;color:var(--ink);margin-bottom:6px;}
+.aux summary::-webkit-details-marker{display:none;}
+.aux .bl{font-size:14px;color:var(--ink-2);line-height:1.5;margin:6px 0;padding-left:16px;position:relative;}
+.aux .bl::before{content:'';position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--line);}
+.replan{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;}
+.replan h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:10px;}
+.replan .rl{font-size:13.5px;color:var(--ink-2);line-height:1.5;margin:6px 0;}
+
+/* surface pages */
+.surf-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+.surf-slug{font-family:var(--mono);font-size:11px;color:var(--ink-3);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:2px 9px;}
+.badge{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:4px 11px;border-radius:999px;border:1px solid var(--line);color:var(--ink-2);}
+.facts{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 10px;font-family:var(--mono);font-size:11.5px;color:var(--ink-3);}
+.facts b{color:var(--gold-deep);font-weight:400;letter-spacing:.05em;text-transform:uppercase;font-size:10px;}
+.facts code{color:var(--ink);background:rgba(133,84,16,.06);padding:1px 5px;border-radius:5px;}
+.connected{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 18px;font-size:13px;color:var(--ink-2);}
+.connected .cl{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep);}
+.connected a{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 11px;text-decoration:none;}
+.connected a:hover{border-color:var(--gold-hi);color:var(--gold-deep);}
+.bcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 20px 18px;margin:0 0 13px;}
+.bcard.bcard-empty{opacity:.66;background:var(--surface-2);}
+.bcard-none{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-style:italic;}
+.sevdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;flex:none;vertical-align:baseline;background:var(--line);}
+.sev-critical{background:var(--ember);box-shadow:0 0 6px rgba(194,73,42,.5);}
+.sev-high{background:#e07a52;}
+.sev-medium{background:#d9a441;}
+.sev-low{background:#a9b98c;}
+
+/* mobile canon section + per-surface mobile chip */
+.badge-mobile{text-transform:lowercase;letter-spacing:.05em;}
+.badge-mobile.mob-desktop-only{color:var(--ink-3);}
+.badge-mobile.mob-reflowed{color:#5b6bb0;border-color:rgba(120,140,210,.4);}
+.badge-mobile.mob-native{color:var(--gold-deep);border-color:rgba(168,118,26,.45);}
+.badge-mobile.mob-unknown{color:var(--ember);border-color:var(--ember);}
+.mc-legend{display:flex;flex-wrap:wrap;gap:9px;margin:2px 0 18px;}
+.mc-key{font-family:var(--mono);font-size:10px;letter-spacing:.04em;border:1px solid var(--line);border-radius:999px;padding:3px 11px;color:var(--ink-2);}
+.mc-key.mob-desktop-only{color:var(--ink-3);}
+.mc-key.mob-reflowed{color:#5b6bb0;}
+.mc-key.mob-native{color:var(--gold-deep);}
+.mcanon-list{display:grid;gap:9px;margin-top:6px;}
+.mcanon-pat{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.mcanon-pat summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:11px;padding:13px 17px;}
+.mcanon-pat summary::-webkit-details-marker{display:none;}
+.mcanon-pat[open] summary{border-bottom:1px solid var(--line);}
+.mc-id{font-family:var(--serif);font-size:18px;color:var(--ink);flex:none;}
+.mc-applies{font-size:13px;color:var(--ink-2);line-height:1.42;flex:1;min-width:190px;}
+.mc-detail{padding:8px 17px 15px;}
+.mc-detail p{margin:9px 0;font-size:13.5px;color:var(--ink-2);line-height:1.55;}
+
+/* desktop canon section + per-surface desktop chip */
+.badge-desktop{text-transform:lowercase;letter-spacing:.05em;}
+.badge-desktop.desk-stretched{color:var(--ink-3);}
+.badge-desktop.desk-composed{color:#5b6bb0;border-color:rgba(120,140,210,.4);}
+.badge-desktop.desk-native{color:var(--gold-deep);border-color:rgba(168,118,26,.45);}
+.badge-desktop.desk-unknown{color:var(--ember);border-color:var(--ember);}
+.dc-legend{display:flex;flex-wrap:wrap;gap:9px;margin:2px 0 18px;}
+.dc-key{font-family:var(--mono);font-size:10px;letter-spacing:.04em;border:1px solid var(--line);border-radius:999px;padding:3px 11px;color:var(--ink-2);}
+.dc-key.desk-stretched{color:var(--ink-3);}
+.dc-key.desk-composed{color:#5b6bb0;}
+.dc-key.desk-native{color:var(--gold-deep);}
+.dcanon-list{display:grid;gap:9px;margin-top:6px;}
+.dcanon-pat{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.dcanon-pat summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:11px;padding:13px 17px;}
+.dcanon-pat summary::-webkit-details-marker{display:none;}
+.dcanon-pat[open] summary{border-bottom:1px solid var(--line);}
+.dc-id{font-family:var(--serif);font-size:18px;color:var(--ink);flex:none;}
+.dc-detail{padding:8px 17px 15px;}
+.dc-detail p{margin:9px 0;font-size:13.5px;color:var(--ink-2);line-height:1.55;}
+
+/* markdown render (surface ledgers) */
+.md h2,.md-h2{font-family:var(--serif);font-weight:500;font-size:23px;margin:0 0 8px;}
+.md h3,.md-h3{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep);margin:20px 0 6px;}
+.md p{margin:10px 0;color:var(--ink-2);}
+.md strong{color:var(--ink);font-weight:600;}
+.md em{font-style:italic;color:var(--ink);}
+.md code{font-family:var(--mono);font-size:.86em;color:var(--gold-deep);background:rgba(133,84,16,.07);padding:1px 5px;border-radius:5px;}
+.md a{color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--line);}
+.md a:hover{border-bottom-color:var(--gold-hi);}
+.md hr{border:none;border-top:1px solid var(--line);margin:22px 0;}
+.md ul,.md ol{margin:8px 0 8px 4px;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;}
+.md-tasks{list-style:none;padding-left:0;margin-left:0;}
+.md-tablewrap{overflow-x:auto;margin:14px 0;-webkit-overflow-scrolling:touch;}
+.md-table{border-collapse:collapse;width:100%;font-size:13px;}
+.md-table th,.md-table td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top;color:var(--ink-2);line-height:1.5;}
+.md-table th{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-deep);background:rgba(133,84,16,.05);white-space:nowrap;}
+.md-table td strong{color:var(--ink);}
+
+/* mockups */
+.mock-list{display:grid;gap:8px;}
+.mock-link{font-family:var(--mono);font-size:12px;color:var(--gold-deep);text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 14px;}
+.mock-link:hover{border-color:var(--gold-hi);}
+.surf-mock{margin:2px 0 16px;}
+.surf-mock .mock-link{display:inline-block;}
+
+@media (max-width:640px){
+  body{font-size:15px;}
+  .brail{position:static;width:auto;height:auto;top:auto;bottom:auto;overflow-x:auto;overflow-y:visible;display:flex;flex-wrap:nowrap;gap:4px;border-right:0;border-bottom:1px solid var(--line);box-shadow:none;padding:8px 12px;}
+  .brail-brand,.brail-group{display:none;}
+  .brail-link{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;padding:7px 10px;}
+  .brail-link.active{border-left:0;border-bottom-color:var(--gold-hi);}
+  .brail-slug{white-space:nowrap;}
+  main{margin-left:0;}
+  .bstamp{padding:9px 14px;margin-left:0;}
+  .page{padding:22px 14px 90px;}
+  .page-h{font-size:27px;}
+  .heat-row{grid-template-columns:1fr;}
+  .lab-grid{grid-template-columns:1fr;}
+}
+
+/* OVERNIGHT panel */
+.slate{margin:0 0 22px;padding:18px 22px;border-radius:16px;background:linear-gradient(180deg,#fffdf6,#fdf8ea);box-shadow:inset 0 1px 0 rgba(255,250,235,.9),0 6px 24px rgba(120,75,15,.14);}
+.slate-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:12px;}
+.slate-row{display:flex;flex-wrap:wrap;gap:10px;}
+.slate-chip{display:inline-flex;align-items:center;gap:9px;font-family:var(--serif);font-size:17px;color:var(--ink);background:var(--surface);border:1px solid rgba(217,164,65,.4);border-radius:12px;padding:9px 15px;}
+.slate-over{font-family:var(--mono);font-size:10.5px;color:var(--ember);margin-top:10px;}
+.ov-id{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--gold-deep);}
+.ov-groups{margin-top:8px;}
+.ov-gh{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin:22px 0 9px;}
+.ov-gh .ov-gcount{color:var(--ink-3);}
+.ov-item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 17px;margin:0 0 10px;border-left:3px solid var(--line);}
+.ov-item.ov-proposed{border-left-color:var(--ink-3);}
+.ov-item.ov-queued{border-left-color:var(--gold);}
+.ov-item.ov-awaiting-felt-pass{border-left-color:var(--ember);}
+.ov-item.ov-closed{opacity:.7;border-left-color:#a9b98c;}
+.ov-item-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.ov-title{font-family:var(--serif);font-size:18px;color:var(--ink);flex:1;min-width:0;}
+.ov-badge{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink-2);}
+.ov-stale{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--ember);color:#fffdf8;}
+.ov-felt{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--gold-deep);}
+.ov-plain{font-size:14px;color:var(--ink-2);line-height:1.5;margin:7px 0 6px;}
+.ov-files{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);}
+.ov-files b{color:var(--gold-deep);font-weight:400;letter-spacing:.05em;text-transform:uppercase;font-size:9.5px;}
+.ov-empty{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);font-style:italic;margin:0 0 10px;}
+.ov-nonover{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;}
+.ov-nonover .noh{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px;}
+.ov-nonover .noitem{font-size:13.5px;color:var(--ink-2);line-height:1.55;margin:6px 0;display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.ov-nonover .noitem b{color:var(--ink);}
+.ov-runs{margin-top:26px;}
+.ov-runs h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:10px;}
+.ov-run{font-family:var(--mono);font-size:12px;color:var(--ink-2);line-height:1.5;margin:5px 0;}
+.ov-reportslot{margin-top:20px;}
+.ov-report summary{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--gold-deep);}
+.ov-report summary::-webkit-details-marker{display:none;}
+.ovr-pre{margin-top:10px;max-height:420px;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;word-break:break-word;}
+.ovr-none{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);font-style:italic;}
+
+/* ============================================================
+   1b — PRESENTATION LAYER (additive): the coherent chip language,
+   the progress read, plain-language leads + disclosure folds.
+   ADDS classes; never renames a data-carrying class. Uses only
+   existing tokens. Applied to Overview first (the sample), then
+   propagated in Stage 2.
+   ============================================================ */
+
+/* -- plain-language leads (a warm sentence above the data) -- */
+.ov-lead{font-family:var(--serif);font-size:20px;line-height:1.5;color:var(--ink-2);margin:4px 0 20px;max-width:60ch;}
+.ov-lead b,.ov-lead strong{color:var(--ink);font-weight:600;}
+.sec-lead{font-size:14.5px;color:var(--ink-2);line-height:1.56;margin:26px 0 12px;max-width:72ch;}
+.sec-lead b,.sec-lead strong{color:var(--ink);font-weight:600;}
+.sec-eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin:26px 0 8px;}
+
+/* -- the progress read: computed stat cards -- */
+.stat-read{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:2px 0 12px;}
+.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 17px;box-shadow:inset 0 1px 0 rgba(255,250,235,.7);}
+.stat-num{font-family:var(--serif);font-weight:600;font-size:35px;line-height:1;color:var(--ink);}
+.stat-num .of{font-size:20px;color:var(--ink-3);font-weight:400;}
+.stat-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--gold-deep);margin-top:9px;}
+.stat-sub{font-size:12.5px;color:var(--ink-3);margin-top:6px;line-height:1.42;}
+.stat-bar{height:6px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;margin-top:11px;}
+.stat-fill{height:100%;min-width:3px;background:linear-gradient(90deg,var(--gold-hi),var(--field-1),var(--gold-hi));box-shadow:0 0 8px rgba(217,164,65,.5);border-radius:999px;}
+
+/* -- disclosure: fold technical detail behind a tap (44px target) -- */
+.disclose{margin:11px 0 8px;border:1px solid var(--line);border-radius:11px;background:var(--surface);overflow:hidden;}
+.disclose>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 15px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-deep);}
+.disclose>summary::-webkit-details-marker{display:none;}
+.disclose>summary::after{content:'\203A';margin-left:auto;font-size:16px;color:var(--ink-3);transition:transform .18s;}
+.disclose[open]>summary::after{transform:rotate(90deg);}
+.disclose[open]>summary{border-bottom:1px solid var(--line);}
+.disclose-body{padding:11px 15px 15px;font-size:13.5px;color:var(--ink-2);line-height:1.58;}
+.disclose-body b,.disclose-body strong{color:var(--ink);font-weight:600;}
+.disclose-body code{font-family:var(--mono);font-size:.86em;color:var(--gold-deep);background:rgba(133,84,16,.07);padding:1px 5px;border-radius:5px;}
+
+/* -- the coherent chip language: one pill form, one status-hue scale.
+   Existing chips (.badge-mobile, .ov-badge…) keep their names and are
+   aligned to this family in Stage 2; NEW chips use .pchip directly. -- */
+.pchip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;line-height:1;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);white-space:nowrap;text-decoration:none;}
+.pchip .pchip-dot{width:7px;height:7px;border-radius:50%;background:var(--ink-3);flex:none;}
+.pchip .u-orb{width:9px;height:9px;flex:none;}
+a.pchip:hover{border-color:var(--gold-hi);color:var(--gold-deep);}
+.pchip.is-closed{color:var(--gold-deep);border-color:rgba(168,118,26,.42);}
+.pchip.is-closed .pchip-dot{background:var(--gold);box-shadow:0 0 6px rgba(217,164,65,.6);}
+.pchip.is-now{color:var(--gold-deep);border-color:rgba(217,164,65,.5);background:radial-gradient(ellipse,rgba(242,194,90,.16),transparent 80%);}
+.pchip.is-now .pchip-dot{background:var(--gold-hi);box-shadow:0 0 7px rgba(217,164,65,.7);}
+.pchip.is-queued{color:var(--gold-deep);border-color:rgba(168,118,26,.34);}
+.pchip.is-queued .pchip-dot{background:var(--gold);}
+.pchip.is-proposed{color:var(--ink-3);}
+.pchip.is-proposed .pchip-dot{background:var(--ink-3);}
+.pchip.is-stale{color:var(--ember);border-color:rgba(194,73,42,.5);}
+.pchip.is-stale .pchip-dot{background:var(--ember);}
+.pchip.is-native{color:var(--gold-deep);border-color:rgba(168,118,26,.45);}
+.pchip.is-native .pchip-dot{background:var(--gold-deep);}
+.pchip.is-reflowed{color:#5b6bb0;border-color:rgba(120,140,210,.4);}
+.pchip.is-reflowed .pchip-dot{background:#5b6bb0;}
+.pchip.is-desktop-only{color:var(--ink-3);}
+.pchip.is-desktop-only .pchip-dot{background:var(--line);}
+.pchip.is-untouched{color:var(--ink-3);}
+.pchip.is-untouched .pchip-dot{background:var(--line);}
+.ov-key{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 6px;}
+
+/* -- phone: single column, honest tap targets (practice the canon) -- */
+@media (max-width:700px){
+  .stat-read{grid-template-columns:1fr;}
+  .ov-lead{font-size:18px;}
+}
+
+/* ============================================================
+   1b STAGE 2 — PROPAGATION: the sticky top nav, per-section
+   plain-language leads, surface-page plain lead + folded facts,
+   and aligning the existing chip classes to the coherent .pchip
+   family (restyle only; no data-carrying class is renamed).
+   ============================================================ */
+
+/* -- sticky top nav: the doc-level nav (the sidebar stays the surface directory) -- */
+.studio-topnav{position:sticky;top:0;z-index:16;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(217,164,65,.4);padding:7px 30px;margin:0 0 4px;}
+.stn-inner{max-width:940px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px;}
+.stn-brand{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin-right:12px;white-space:nowrap;text-decoration:none;}
+a.stn-brand:hover{color:var(--gold);text-decoration:underline;text-underline-offset:3px;}
+.topnav-link{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-decoration:none;min-height:44px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;border-bottom:2px solid transparent;}
+.topnav-link:hover{background:var(--surface-2);color:var(--gold-deep);}
+.topnav-link.active{color:var(--gold-deep);border-bottom-color:var(--gold-hi);}
+.topnav-link.tn-now{color:var(--gold-deep);}
+.topnav-link.tn-now:hover{border-bottom-color:var(--gold-hi);}
+
+/* -- surface page: a plain-English lead above the folded build facts -- */
+.surf-lead{font-family:var(--serif);font-size:18.5px;line-height:1.5;color:var(--ink-2);margin:13px 0 4px;max-width:66ch;}
+.surf-lead b{color:var(--ink);font-weight:600;}
+.facts-fold{margin:8px 0 14px;}
+.facts-fold .facts{margin:0;}
+
+/* -- align the OVERNIGHT status chips to the coherent status-hue scale (restyle) -- */
+.ov-queued .ov-badge{color:var(--gold-deep);border-color:rgba(168,118,26,.4);}
+.ov-proposed .ov-badge{color:var(--ink-3);}
+.ov-awaiting-felt-pass .ov-badge{color:var(--ember);border-color:rgba(194,73,42,.45);}
+.ov-closed .ov-badge{color:var(--gold-deep);border-color:rgba(168,118,26,.32);}
+
+/* -- phone: nav wraps, single-column reads, honest 44px targets -- */
+@media (max-width:700px){
+  .studio-topnav{padding:7px 14px;}
+  .topnav-link{padding:0 10px;letter-spacing:.06em;}
+}
+
+/* ============================================================
+   1c — EXPANSION: The Lab, Milestones strip, Vitals, Risk
+   register, Decisions index, Glossary, Quick links. Additive;
+   reuses the .pchip family + existing tokens (no data class renamed).
+   ============================================================ */
+/* pchip modifiers — lab stages + risk statuses (extend the coherent family) */
+.pchip.is-spark{color:var(--ink-3);}
+.pchip.is-spark .pchip-dot{background:var(--ink-3);}
+.pchip.is-shaping{color:#5b6bb0;border-color:rgba(120,140,210,.4);}
+.pchip.is-shaping .pchip-dot{background:#5b6bb0;}
+.pchip.is-scheduled{color:var(--gold-deep);border-color:rgba(168,118,26,.42);}
+.pchip.is-scheduled .pchip-dot{background:var(--gold);box-shadow:0 0 6px rgba(217,164,65,.6);}
+.pchip.is-hard-dependency{color:var(--ember);border-color:rgba(194,73,42,.5);}
+.pchip.is-hard-dependency .pchip-dot{background:var(--ember);}
+.pchip.is-parked{color:var(--ink-3);}
+.pchip.is-parked .pchip-dot{background:var(--ink-3);}
+.pchip.is-carried{color:var(--gold-deep);border-color:rgba(168,118,26,.34);}
+.pchip.is-carried .pchip-dot{background:var(--gold);}
+/* The Lab — idea cards grouped by stage */
+.lab-glabel{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-family:var(--serif);font-size:20px;color:var(--ink);margin:24px 0 11px;}
+.lab-gname{font-family:var(--serif);}
+.lab-gcount{font-family:var(--mono);font-size:13px;color:var(--gold-deep);}
+.lab-gdesc{font-family:var(--sans);font-size:12.5px;color:var(--ink-3);}
+.lab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-bottom:6px;}
+.lab-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 18px 16px;box-shadow:inset 0 1px 0 rgba(255,250,235,.7);}
+.lab-title{font-family:var(--serif);font-size:19px;color:var(--ink);line-height:1.14;margin-bottom:8px;}
+.lab-note{font-size:13.5px;color:var(--ink-2);line-height:1.55;margin:4px 0 10px;}
+.lab-date{font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:var(--ink-3);}
+/* Milestones strip (top of the Plan page) */
+.milestones{display:flex;flex-wrap:wrap;gap:11px;margin:4px 0 26px;}
+.ms{flex:1 1 158px;min-width:158px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--line);border-radius:13px;padding:12px 15px 13px;}
+.ms.ms-hard{border-top-color:var(--gold);}
+.ms.ms-target{border-top-color:var(--ink-3);border-top-style:dashed;}
+.ms.ms-retired{opacity:.62;}
+.ms-date{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--gold-deep);}
+.ms.ms-retired .ms-date{text-decoration:line-through;color:var(--ink-3);}
+.ms-kind{font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-left:6px;}
+.ms-label{font-family:var(--serif);font-size:17px;color:var(--ink);margin:5px 0 3px;line-height:1.16;}
+.ms-note{font-size:12px;color:var(--ink-3);line-height:1.44;}
+.ms-days{display:inline-block;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:var(--gold-deep);margin-top:8px;}
+/* Vitals (Overview glance) */
+.vitals{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin:2px 0 6px;}
+.vital{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:11px 14px;}
+.vital-k{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-deep);}
+.vital-v{font-family:var(--mono);font-size:12.5px;color:var(--ink);margin-top:5px;word-break:break-word;}
+.vital-v.ok{color:var(--gold-deep);}
+.vital-v.drift{color:var(--ember);}
+/* Risk register (Plan page) */
+.risk{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;padding:13px 17px;margin:0 0 10px;}
+.risk-hard-dependency{border-left-color:var(--ember);}
+.risk-parked{border-left-color:var(--ink-3);}
+.risk-carried{border-left-color:var(--gold);}
+.risk-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.risk-id{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--gold-deep);}
+.risk-title{font-family:var(--serif);font-size:18px;color:var(--ink);flex:1;min-width:0;}
+.risk-trigger{font-size:13px;color:var(--ink-2);line-height:1.5;margin:8px 0 5px;}
+.risk-trigger b{color:var(--ink);font-weight:600;}
+.risk-note{font-size:12.5px;color:var(--ink-3);line-height:1.46;}
+/* Decisions index */
+.dec-shead{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep);margin:20px 0 8px;}
+.dec-sdate{color:var(--ink-3);letter-spacing:.03em;}
+.dec-jump{font-family:var(--mono);font-size:10px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--line);letter-spacing:.02em;}
+.dec-jump:hover{border-bottom-color:var(--gold-hi);}
+.dec-row{font-size:13.5px;color:var(--ink-2);line-height:1.5;margin:6px 0;padding-left:16px;position:relative;}
+.dec-row::before{content:'';position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--gold-hi);}
+.dec-row strong{color:var(--ink);font-weight:600;}
+/* Glossary */
+.gloss{display:grid;gap:13px;margin-top:8px;}
+.gloss-term{font-family:var(--serif);font-size:19px;color:var(--ink);}
+.gloss-def{font-size:13.5px;color:var(--ink-2);line-height:1.56;margin-top:3px;max-width:74ch;}
+/* Quick links (Overview) */
+.qlinks{display:flex;flex-wrap:wrap;gap:9px;margin:2px 0 8px;}
+.qlink{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 13px;text-decoration:none;}
+.qlink:hover{border-color:var(--gold-hi);color:var(--gold-deep);}
+.qlink .qk{color:var(--gold-deep);letter-spacing:.05em;}
+
+/* ============================================================
+   1d — Round-records index, program map, NOW banner, sidebar
+   filter. Additive; reuses tokens + the .pchip family. No data
+   class renamed; collapse/filter state lives in localStorage.
+   ============================================================ */
+/* NOW banner (atop Overview) */
+.now-banner{margin:2px 0 16px;padding:16px 20px;border-radius:14px;background:linear-gradient(180deg,#fffdf6,#fdf8ea);box-shadow:inset 0 1px 0 rgba(255,250,235,.9),0 6px 22px rgba(120,75,15,.13);}
+.nb-eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:7px;}
+.nb-lead{font-family:var(--serif);font-size:22px;line-height:1.24;color:var(--ink);}
+.nb-next,.nb-ms{font-size:13px;color:var(--ink-2);margin-top:7px;line-height:1.42;}
+.nb-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-deep);margin-right:8px;}
+.nb-msd{color:var(--ink-3);}
+/* program map rail */
+.progmap{margin:4px 0 22px;padding:15px 18px;border-radius:14px;background:var(--surface);border:1px solid var(--line);}
+.pm-title{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:12px;}
+.pm-rail{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;}
+.pm-stage{flex:1 1 150px;min-width:128px;}
+.pm-h{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:7px;}
+.pm-now .pm-h{color:var(--gold-deep);}
+.pm-chips{display:flex;flex-direction:column;gap:5px;}
+.pm-chip{font-family:var(--sans);font-size:12px;line-height:1.32;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;}
+.pm-c-now{color:var(--ink);border-color:rgba(217,164,65,.5);background:radial-gradient(ellipse,rgba(242,194,90,.16),transparent 82%);font-weight:500;}
+.pm-c-next{color:var(--ink-2);border-color:rgba(168,118,26,.28);}
+.pm-c-then{color:var(--ink-3);}
+.pm-c-launch{color:var(--gold-deep);border-style:dashed;}
+.pm-shipped{color:var(--gold-deep);border-color:rgba(168,118,26,.4);}
+/* Round records — lessons strip + per-surface cards + stubs */
+.rr-lessons{display:grid;gap:7px;margin:2px 0 6px;}
+.rr-lesson{font-size:13.5px;color:var(--ink-2);line-height:1.5;padding-left:16px;position:relative;}
+.rr-lesson::before{content:'';position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--gold-hi);}
+.rr-lesson strong{color:var(--ink);font-weight:600;}
+.rr-more{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:6px;}
+.rr-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 9px;}
+.rr-card>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:11px;padding:12px 16px;}
+.rr-card>summary::-webkit-details-marker{display:none;}
+.rr-card[open]>summary{border-bottom:1px solid var(--line);}
+.rr-surf{font-family:var(--serif);font-size:18px;color:var(--ink);flex:1;min-width:0;}
+.rr-count{font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:var(--gold-deep);}
+.rr-body{padding:6px 16px 13px;}
+.rr-row{padding:9px 0;border-top:1px solid var(--line);}
+.rr-row:first-child{border-top:0;}
+.rr-line{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;}
+.rr-id{font-family:var(--serif);font-size:15.5px;color:var(--ink);font-weight:600;}
+.rr-date{font-family:var(--mono);font-size:10px;color:var(--ink-3);}
+.rr-tag{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px solid var(--line);}
+.rr-ledger{color:var(--ink-3);}
+.rr-record{color:var(--gold-deep);border-color:rgba(168,118,26,.4);}
+.rr-open{font-family:var(--mono);font-size:10px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--line);margin-left:auto;}
+.rr-open:hover{border-bottom-color:var(--gold-hi);}
+.rr-lead{font-size:13px;color:var(--ink-2);line-height:1.5;margin-top:4px;}
+.rr-stubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:11px;}
+.rr-stub{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:13px 16px;}
+.rr-stub-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:6px;}
+.rr-stub-title{font-family:var(--serif);font-size:17px;color:var(--ink);flex:1;min-width:0;}
+.rr-stub-scope{font-size:12.5px;color:var(--ink-2);line-height:1.5;margin-bottom:8px;}
+/* sidebar quick-jump filter */
+.brail-filter{width:calc(100% - 8px);margin:6px 4px 8px;padding:7px 10px;font-family:var(--sans);font-size:12.5px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;}
+.brail-filter:focus{outline:none;border-color:var(--gold-hi);}
+.brail-filter::placeholder{color:var(--ink-3);}
+</style>
+HTML
+
+# ---- INLINE the single canonical depth stylesheet (Universal depth v1.2) ----
+printf '<style id="universal-depth">\n'
+if [ -f "$DEPTH" ]; then cat "$DEPTH"; else echo "/* universal-depth.css MISSING at generation time */"; fi
+printf '\n</style>\n</head>\n<body>\n'
+
+# ---- stamp (chips) ----
+printf '<header class="bstamp"><span class="chip"><code>%s</code></span><span class="chip"><code>%s</code></span><span class="chip fresh">generated %s</span></header>\n' "$HEAD" "$CACHE" "$NOW"
+
+# ---- sidebar ----
+printf '<nav class="brail">'
+printf '<div class="brail-brand">the studio</div>'
+printf '<input id="brail-filter" class="brail-filter" type="text" placeholder="filter surfaces&hellip;" aria-label="Filter surfaces">'
+printf '<a class="brail-link brail-dest" href="#page-overview">Overview</a>'
+printf '<a class="brail-link brail-dest" href="#page-plan">Plan</a>'
+printf '<a class="brail-link brail-dest" href="#page-launch-runway">Launch runway</a>'
+printf '<a class="brail-link brail-dest" href="#page-mockups">Mockups</a>'
+printf '<a class="brail-link brail-dest" href="#page-overnight">Overnight</a>'
+printf '<a class="brail-link brail-dest" href="#page-mobile-canon">Mobile canon</a>'
+printf '<a class="brail-link brail-dest" href="#page-lab">The Lab</a>'
+printf '<a class="brail-link brail-dest" href="#page-decisions">Decisions</a>'
+printf '<a class="brail-link brail-dest" href="#page-round-records">Round records</a>'
+printf '<a class="brail-link brail-dest" href="#page-glossary">Glossary</a>'
+brail_group "ARRIVE" "arrive" $G_ARRIVE
+brail_group "READ" "read" $G_READ
+brail_group "WRITE" "write" $G_WRITE
+brail_group "SHARE" "share" $G_SHARE
+brail_group "YUMI" "yumi" $G_YUMI
+brail_group "FIND" "find" $G_FIND
+brail_group "SYSTEM" "system" $G_SYSTEM
+printf '</nav>\n'
+
+printf '<main>\n'
+
+# ---- sticky top nav (doc-level; the .brail sidebar stays the surface directory) ----
+# Overview/Now/Surfaces land on the Overview dashboard (Now + Surfaces are in-page
+# anchors, resolved by showPage); Program/Overnight/Mobile-canon/Desktop-canon are their own pages.
+printf '<div class="studio-topnav"><div class="stn-inner">'
+printf '<a class="stn-brand" href="#page-index">the studio</a>'
+printf '<a class="topnav-link" href="#page-overview">Overview</a>'
+printf '<a class="topnav-link tn-now" href="#now">Now</a>'
+printf '<a class="topnav-link" href="#page-launch-runway">Launch runway</a>'
+printf '<a class="topnav-link" href="#page-overnight">Overnight</a>'
+printf '<a class="topnav-link" href="#page-mobile-canon">Mobile canon</a>'
+printf '<a class="topnav-link" href="#page-desktop-canon">Desktop canon</a>'
+printf '<a class="topnav-link" href="#page-plan">Program</a>'
+printf '<a class="topnav-link" href="#surfaces">Surfaces</a>'
+printf '</div></div>\n'
+
+# ===== OVERVIEW (default landing) =====
+printf '<section class="page" id="page-overview">'
+printf '<h1 class="page-h u-inkgold">Where the build stands</h1>'
+# plain-English lead (generator-written; every number is computed, no new claim)
+printf '<p class="ov-lead">Praxis is built one surface at a time &mdash; <b>%s</b> of its <b>%s</b> surfaces are finished, the rest in a round or waiting their turn. %s.</p>' "$CLOSED" "$TOTAL" "$LAUNCHLINE"
+# 1d — NOW banner (3a) + program map (3b) atop the Overview
+render_now_banner
+render_program_map
+# THE PROGRESS READ — three computed reads (closed / mobile-native / open gaps)
+mpct=0; [ "$TOTAL" -gt 0 ] && mpct=$((MOBNATIVE*100/TOTAL))
+printf '<div class="stat-read">'
+printf '<div class="stat-card"><div class="stat-num">%s<span class="of"> / %s</span></div><div class="stat-lbl">surfaces closed</div><div class="stat-bar"><div class="stat-fill" style="width:%s%%"></div></div></div>' "$CLOSED" "$TOTAL" "$PCT"
+printf '<div class="stat-card"><div class="stat-num">%s<span class="of"> / %s</span></div><div class="stat-lbl">mobile-native</div><div class="stat-bar"><div class="stat-fill" style="width:%s%%"></div></div></div>' "$MOBNATIVE" "$TOTAL" "$mpct"
+printf '<div class="stat-card"><div class="stat-num">%s</div><div class="stat-lbl">open gaps</div><div class="stat-sub">known work across every surface</div></div>' "$TOTALGAPS"
+printf '</div>'
+# QUICK LINKS + VITALS (Overview glance) — all build-time computed
+printf '<p class="sec-eyebrow">Quick links</p><div class="qlinks">'
+printf '<a class="qlink" href="https://praxis-reading.netlify.app" target="_blank" rel="noopener"><span class="qk">live</span> praxis-reading.netlify.app</a>'
+printf '<a class="qlink" href="./sequence.md" target="_blank" rel="noopener"><span class="qk">plan</span> sequence.md</a>'
+printf '<a class="qlink" href="./praxis-universal-token-sheet.md" target="_blank" rel="noopener"><span class="qk">canon</span> Universal tokens</a>'
+printf '<a class="qlink" href="./praxis-mobile-canon.md" target="_blank" rel="noopener"><span class="qk">canon</span> Mobile</a>'
+printf '<a class="qlink" href="./praxis-desktop-canon.md" target="_blank" rel="noopener"><span class="qk">canon</span> Desktop</a>'
+printf '<span class="qlink"><span class="qk">test acct</span> prestonpraxistest@gmail.com</span>'
+printf '</div>'
+VER=$(printf '%s' "$CACHE" | sed 's/^praxis-//')
+SCHEMA=$(grep -m1 -oE "SCHEMA_VERSION:[[:space:]]*'[^']*'" "$REPO/js/state.js" 2>/dev/null | sed "s/.*'\(.*\)'/\1/"); [ -n "$SCHEMA" ] || SCHEMA='?'
+FMD5=$(md5sum "$REPO/assets/lumen-amber.css" 2>/dev/null | cut -c1-8); MMD5=$(md5sum "$REPO/assets/marks.js" 2>/dev/null | cut -c1-8)
+FCLS="drift"; FTXT="drift"; { [ "$FMD5" = "9879ddb8" ] && [ "$MMD5" = "772886c0" ]; } && { FCLS="ok"; FTXT="locked"; }
+printf '<p class="sec-eyebrow">Vitals</p><div class="vitals">'
+printf '<div class="vital"><div class="vital-k">version</div><div class="vital-v">%s</div></div>' "$VER"
+printf '<div class="vital"><div class="vital-k">schema</div><div class="vital-v">%s</div></div>' "$SCHEMA"
+printf '<div class="vital"><div class="vital-k">cache name</div><div class="vital-v">%s</div></div>' "$CACHE"
+printf '<div class="vital"><div class="vital-k">HEAD</div><div class="vital-v">%s</div></div>' "$HEAD"
+printf '<div class="vital"><div class="vital-k">foundations</div><div class="vital-v %s">%s</div></div>' "$FCLS" "$FTXT"
+printf '<div class="vital"><div class="vital-k">generated</div><div class="vital-v">%s</div></div>' "$NOW"
+printf '</div>'
+# NOW card
+printf '<div class="now-card u-lamplight" id="now"><div class="now-eyebrow">NOW &mdash; the moves at the front of the build</div>'
+i=0
+cat "$TMP/now" | while IFS="$US" read -r title touches body; do
+  [ -z "$body" ] && continue
+  oc="u-orb--unlit"; [ "$i" -eq 0 ] && oc="u-orb--lit u-orb--amber"
+  printf '<div class="now-move"><span class="u-orb %s"></span><span>%s</span></div>' "$oc" "$(fmt "$body")"
+  i=$((i+1))
+  [ "$i" -ge 3 ] && break
+done
+printf '</div>'
+# heat grid — plain lead + coherent chip key + folded detail
+printf '<p class="sec-eyebrow" id="surfaces">The surfaces</p>'
+printf '<p class="sec-lead">Every surface in the app, warmest first &mdash; the <b>brighter the light</b>, the closer to finished. The number on each is how many known gaps remain; tap one to open its build ledger.</p>'
+printf '<div class="ov-key"><span class="pchip is-closed"><span class="u-orb u-orb--lit u-orb--amber"></span>closed</span><span class="pchip is-now"><span class="u-orb u-orb--soft u-orb--amber"></span>in a round</span><span class="pchip is-untouched"><span class="u-orb u-orb--unlit"></span>untouched</span></div>'
+printf '<details class="disclose"><summary>How to read the lights</summary><div class="disclose-body">A <b>bright amber</b> orb is a <b>closed</b> surface; a <b>soft</b> orb is one in an active <b>round</b>; an <b>unlit</b> orb is <b>untouched</b>. The &#10022; star marks a surface whose round brief is ready to run. Round stages carry distinct hues &mdash; periwinkle scanned, honey shaped, coral building, amber closed.</div></details>'
+heat_group "ARRIVE" "arrive" $G_ARRIVE
+heat_group "READ" "read" $G_READ
+heat_group "WRITE" "write" $G_WRITE
+heat_group "SHARE" "share" $G_SHARE
+heat_group "YUMI" "yumi" $G_YUMI
+heat_group "FIND" "find" $G_FIND
+heat_group "SYSTEM" "system" $G_SYSTEM
+# (the status key now renders as coherent chips above the grid — see .ov-key)
+# recently
+printf '<div class="recently"><h3>Recently</h3>'
+head -3 "$TMP/replan" | while IFS="$US" read -r kind body; do
+  [ -z "$body" ] && continue
+  printf '<div class="ev">%s</div>' "$(fmt "$body")"
+done
+head -4 "$TMP/shipped" | while IFS="$US" read -r title touches body; do
+  [ -z "$title" ] && continue
+  printf '<div class="ev">Shipped: %s</div>' "$(fmt "$title")"
+done
+printf '</div></section>\n'
+
+# ===== PLAN =====
+printf '<section class="page" id="page-plan"><h1 class="page-h u-inkgold">The plan</h1>'
+printf '<p class="ov-lead">The whole build as one continuous thread &mdash; what has already <b>shipped</b>, the moves at the front of the work <b>now</b>, and where the program heads next. The gold thread is the plan; the bright line is the current move&rsquo;s reach.</p>'
+# MILESTONES strip — the program's dated landmarks (days-remaining filled live by the client JS)
+render_milestones
+# PROPOSED cards first (template lives here; renders iff a PROPOSED: entry exists)
+cat "$TMP/replan" | while IFS="$US" read -r kind body; do
+  [ "$kind" = "PROPOSED" ] || continue
+  txt=$(printf '%s' "$body" | sed 's/^PROPOSED:[[:space:]]*//')
+  printf '<div class="propcard u-sheet"><div class="pl">Proposed re-plan</div><div>%s</div><div class="await">awaiting Preston &mdash; confirm or reject in the log</div></div>' "$(fmt "$txt")"
+done
+# the thread
+printf '<div class="thread">'
+# Shipped -> one collapsed details node
+printf '<div class="tnode"><span class="dot"><span class="u-orb u-orb--lit u-orb--amber"></span></span>'
+printf '<details class="ship-sum"><summary><span class="struck">%s shipped so far</span><span class="more">%s more &#9656;</span></summary><div class="ship-list">' "$SHIPCOUNT" "$SHIPCOUNT"
+cat "$TMP/shipped" | while IFS="$US" read -r title touches body; do
+  [ -z "$title" ] && continue
+  printf '<div class="si"><strong>%s</strong></div>' "$(fmt "$title")"
+done
+printf '</div></details></div>'
+# Now items: first = lead card, others = mid nodes
+cat "$TMP/now" | ( i=0; while IFS="$US" read -r title touches body; do
+  [ -z "$body" ] && continue
+  if [ "$i" -eq 0 ]; then render_node "now-lead" "u-orb--lit u-orb--amber" "$body" "$touches" "$title" "card"
+  else render_node "now-mid" "u-orb--soft u-orb--amber" "$body" "$touches" "$title" ""; fi
+  i=$((i+1))
+done )
+# Next + Then: dimming nodes down the spine
+for sec in next then; do
+  oc="u-orb--soft u-orb--periwinkle"; [ "$sec" = "then" ] && oc="u-orb--unlit"
+  cat "$TMP/$sec" | while IFS="$US" read -r title touches body; do
+    [ -z "$body" ] && continue
+    render_node "dim" "$oc" "$body" "$touches" "$title" ""
+  done
+done
+# terminal launch node
+printf '<div class="tnode launch"><span class="dot"><span class="u-orb"></span></span><div class="tsent">Launch &mdash; every tile lit</div></div>'
+printf '</div>'
+# reach map
+printf '<div class="reachmap"><div class="rm-title">The reach map</div>'
+build_reachmap
+printf '</div>'
+# RISK REGISTER — parked/standing risks + their re-raise triggers (distinct from the overnight queue)
+render_risks
+# aux sections (quiet reference)
+printf '<details class="aux"><summary>Discovered &mdash; profile ledger</summary>'
+cat "$TMP/disc" | while IFS="$US" read -r title touches body; do
+  [ -z "$body" ] && continue; printf '<div class="bl">%s</div>' "$(fmt "$body")"
+done
+printf '</details>'
+printf '<details class="aux"><summary>Standing rules</summary>'
+cat "$TMP/standing" | while IFS="$US" read -r kind body; do
+  [ -z "$body" ] && continue; printf '<div class="bl">%s</div>' "$(fmt "$body")"
+done
+printf '</details>'
+printf '<details class="aux"><summary>Open calls &mdash; already made</summary>'
+cat "$TMP/opencalls" | while IFS="$US" read -r kind body; do
+  [ -z "$body" ] && continue; printf '<div class="bl">%s</div>' "$(fmt "$body")"
+done
+printf '</details>'
+# re-plan log (non-PROPOSED) at the very bottom
+printf '<div class="replan"><h3>Re-plan log</h3>'
+cat "$TMP/replan" | while IFS="$US" read -r kind body; do
+  [ "$kind" = "PROPOSED" ] && continue; [ -z "$body" ] && continue
+  printf '<div class="rl">%s</div>' "$(fmt "$body")"
+done
+printf '</div></section>\n'
+
+# ===== OVERNIGHT =====
+printf '<section class="page" id="page-overnight"><h1 class="page-h u-inkgold">The overnight queue</h1>'
+printf '<p class="ov-lead">Small, single-surface, revert-safe fixes &mdash; <b>committed, never pushed</b>. Preston does the morning felt pass and pushes what survives. <b>%s</b> queued &middot; <b>%s</b> proposed &middot; <b>%s</b> total.</p>' "$OVQ" "$OVP" "$OVTOT"
+# TONIGHT'S SLATE — queued items, capped at 3
+printf '<div class="slate u-lamplight"><div class="slate-label">Tonight&rsquo;s slate &mdash; up to 3, each its own commit</div><div class="slate-row">'
+sc=0
+while IFS="$US" read -r a b c d e f g h; do
+  [ "$g" = "queued" ] || continue; sc=$((sc+1)); [ "$sc" -gt 3 ] && continue
+  printf '<div class="slate-chip"><span class="ov-id">%s</span>%s</div>' "$a" "$(fmt "$b")"
+done < "$TMP/overnight"
+[ "$sc" -eq 0 ] && printf '<div class="ov-empty">&mdash; slate empty &mdash;</div>'
+printf '</div>'
+[ "$sc" -gt 3 ] && printf '<div class="slate-over">note: %s queued &gt; 3 &mdash; only the first 3 run tonight</div>' "$sc"
+printf '</div>'
+# grouped by status: Proposed / Queued / Awaiting felt pass / Closed
+printf '<div class="ov-groups">'
+ov_render_group "Proposed" "proposed"
+ov_render_group "Queued" "queued"
+ov_render_group "Awaiting felt pass" "awaiting-felt-pass"
+ov_render_group "Closed" "closed"
+printf '</div>'
+# confirmed non-overnight (from ## Confirmed non-overnight)
+printf '<div class="ov-nonover"><div class="noh">Confirmed non-overnight</div>'
+awk '/^## /{insec=($0 ~ /^## Confirmed non-overnight/)?1:0; next} insec&&/^- id:[ ]/{id=$0; sub(/^- id:[ ]*/,"",id); next} insec&&/^[ ]+title:[ ]/{t=$0; sub(/^[ ]+title:[ ]*/,"",t); gsub(/[\t\037]/," ",t); printf "%s\037%s\n", id, t; id=""}' "$OVN" 2>/dev/null | while IFS="$US" read -r nid ntitle; do
+  [ -z "$nid" ] && continue
+  printf '<div class="noitem"><b>%s</b> &mdash; %s <span class="ov-badge">dedicated build</span></div>' "$nid" "$(fmt "$ntitle")"
+done
+printf '</div>'
+# run history — last 5 from the Runs log
+printf '<div class="ov-runs"><h3>Runs &mdash; last 5</h3>'
+if [ -s "$TMP/ovruns" ]; then
+  while IFS= read -r rl; do [ -z "$rl" ] && continue; rl2=$(printf '%s' "$rl" | sed 's/^-[ ]*//'); printf '<div class="ov-run">%s</div>' "$(fmt "$rl2")"; done < "$TMP/ovruns"
+else
+  printf '<div class="ov-empty">&mdash; no runs yet &mdash;</div>'
+fi
+printf '</div>'
+# latest report slot
+printf '<div class="ov-reportslot">'
+ov_render_report
+printf '</div>'
+printf '</section>\n'
+
+# ===== LAUNCH RUNWAY (top-level program view — R-POLISH close → beta gate; a generated view of docs/launch-runway.md, rendered as a markdown island) =====
+printf '<section class="page" id="page-launch-runway"><div class="md" data-md="launch-runway.md"></div></section>\n'
+
+# ===== MOBILE CANON (new top-level section — after Overnight, before the surface "Program"; insertion point flippable) =====
+printf '<section class="page" id="page-mobile-canon"><h1 class="page-h u-inkgold">Mobile canon</h1>'
+build_mobile_canon
+printf '</section>\n'
+
+# ===== DESKTOP CANON (new top-level section — immediately after Mobile canon; parallel presentation) =====
+printf '<section class="page" id="page-desktop-canon"><h1 class="page-h u-inkgold">Desktop canon</h1>'
+build_desktop_canon
+printf '</section>\n'
+
+# ===== THE LAB (new studio page — ideas not yet a round) =====
+printf '<section class="page" id="page-lab"><h1 class="page-h u-inkgold">The Lab</h1>'
+printf '<p class="ov-lead">Ideas that are not yet a round &mdash; <b>sparks</b>, half-shapes, and named-but-unscheduled work. The studio loop maps what is MISSING as rounds; the Lab holds what is still just an idea. An idea graduates the moment it earns a place in the sequence.</p>'
+labgroup "Sparks" spark "raw notions, no shape yet"
+labgroup "Shaping" shaping "a receiving surface exists, the shape is emerging"
+labgroup "Scheduled" scheduled "a real slot on the program tail"
+printf '</section>\n'
+
+# ===== DECISIONS INDEX (new studio page — aggregation of per-surface Decisions blocks) =====
+render_decisions
+
+# ===== GLOSSARY (new studio page — plain-language vocabulary) =====
+render_glossary
+
+# ===== ROUND RECORDS (new studio page — per-surface round history + cross-round lessons) =====
+render_round_records
+
+# ===== surface pages (22 + cross-cutting) =====
+for s in $SURFACES $LAYERS; do
+  f="$STUDIO/$s.md"
+  rt=$(fm "$f" route); gr=$(fm "$f" ground); rfn=$(fm "$f" render_fn)
+  nv=$(fm "$f" in_nav); st=$(qstate "$s"); rn=$(qrounds "$s"); mk=$(fm "$f" mockup); mo=$(fm "$f" mobile); dk=$(fm "$f" desktop)
+  [ -z "$rt" ] && rt='&mdash;'; [ -z "$rfn" ] && rfn='&mdash;'; [ -z "$gr" ] && gr='&mdash;'; [ -z "$nv" ] && nv='&mdash;'
+  # mobile chip: ledger `mobile:` field -> desktop-only|reflowed|native; absent -> desktop-only; unknown -> warn prefix, never dropped
+  [ -z "$mo" ] && mo='desktop-only'
+  case "$mo" in
+    desktop-only|reflowed|native) mocls="mob-$mo"; modisp="$mo";;
+    *) mocls="mob-unknown"; modisp="&#9888; $mo";;
+  esac
+  # desktop chip: ledger `desktop:` field -> stretched|composed|native; absent -> stretched (D0 evidence); unknown -> warn prefix, never dropped
+  [ -z "$dk" ] && dk='stretched'
+  case "$dk" in
+    stretched|composed|native) dkcls="desk-$dk"; dkdisp="$dk";;
+    *) dkcls="desk-unknown"; dkdisp="&#9888; $dk";;
+  esac
+  # plain-English state phrase for the surface lead (computed from the ledger state)
+  case "$st" in
+    closed) sdesc="a <b>closed</b> surface";;
+    built) sdesc="<b>built</b>, awaiting its felt pass";;
+    building) sdesc="in an <b>active build</b>";;
+    shaped) sdesc="<b>shaped</b> &mdash; a mockup is in hand";;
+    scanned) sdesc="<b>scanned</b> &mdash; its gaps are catalogued";;
+    *) sdesc="<b>not yet</b> through a studio round";;
+  esac
+  printf '<section class="page surface" id="s-%s">' "$s"
+  printf '<div class="surf-head"><h1 class="page-h u-inkgold">%s</h1><span class="surf-slug">%s</span><span class="badge"><span class="u-orb %s"></span>%s &middot; %s rounds</span><span class="badge badge-mobile %s">%s</span><span class="badge badge-desktop %s">%s</span></div>' "$(hname "$s")" "$s" "$(orbcls "$st")" "$st" "$rn" "$mocls" "$modisp" "$dkcls" "$dkdisp"
+  printf '<p class="surf-lead"><b>%s</b> is %s. The build facts fold below &mdash; then the plan items that route through it and its open-gap ledger.</p>' "$(hname "$s")" "$sdesc"
+  printf '<details class="disclose facts-fold"><summary>Build facts &mdash; route, render, ground, nav</summary><div class="disclose-body"><div class="facts"><span><b>route</b> <code>%s</code></span><span><b>render</b> <code>%s</code></span><span><b>ground</b> %s</span><span><b>in nav</b> %s</span></div></div></details>' "$rt" "$rfn" "$gr" "$nv"
+  # CONNECTED strip: plan items (Now/Next/Then) whose touches include this surface
+  conn=$(awk -F"$US" -v me="$s" '$1==me{print $2}' "$TMP/conn")
+  if [ -n "$conn" ]; then
+    printf '<div class="connected"><span class="cl">connected</span>'
+    printf '%s\n' "$conn" | while IFS= read -r ct; do [ -z "$ct" ] && continue; printf '<a href="#page-plan">%s</a>' "$(fmt "$ct")"; done
+    printf '</div>'
+  fi
+  # MOCKUP link: rendered iff the surface frontmatter carries a `mockup:` line.
+  # Stored repo-relative (docs/studio/mockups/<s>.html); the Builder lives at
+  # docs/studio/builder.html, so the href is the mockup path minus docs/studio/.
+  if [ -n "$mk" ]; then
+    mkhref=$(printf '%s' "$mk" | sed 's#^docs/studio/##; s/ /%20/g')
+    printf '<div class="surf-mock"><a class="mock-link" href="%s" target="_blank" rel="noopener">&#10022; view mockup &middot; %s</a></div>' "$mkhref" "$(fmt "$mk")"
+  fi
+  printf '<div class="md md-surface" data-md="%s.md"></div>' "$s"
+  printf '</section>\n'
+done
+
+# ===== mockups =====
+printf '<section class="page" id="page-mockups"><h1 class="page-h u-inkgold">Mockups</h1><p class="ov-lead">Layout and style references for each surface &mdash; the shaped target a build realizes. Linked, never embedded.</p><div class="mock-list">'
+for m in "$REPO"/design/*.html; do [ -e "$m" ] || continue; b=$(basename "$m"); enc=$(printf '%s' "$b" | sed 's/ /%20/g')
+  printf '<a class="mock-link" href="../../design/%s" target="_blank" rel="noopener">%s</a>' "$enc" "$b"; done
+printf '</div></section>\n'
+
+# ===== about =====
+printf '<section class="page" id="page-index"><div class="md" data-md="INDEX.md"></div></section>\n'
+
+printf '</main>\n'
+
+# ---- markdown islands ----
+printf '<div class="md-islands" hidden aria-hidden="true">\n'
+printf '<script type="text/markdown" data-md="launch-runway.md">\n'; cat "$LRUN"; printf '\n</script>\n'
+printf '<script type="text/markdown" data-md="INDEX.md">\n'; cat "$STUDIO/INDEX.md"; printf '\n</script>\n'
+for s in $SURFACES $LAYERS; do
+  printf '<script type="text/markdown" data-md="%s.md">\n' "$s"; cat "$STUDIO/$s.md"; printf '\n</script>\n'
+done
+printf '</div>\n'
+
+# ---- client JS (ES3): surface-md render + cardify + sev dots + ticks + nav ----
+cat <<'HTML'
+<script>
+(function(){
+  function ls(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:JSON.parse(v);}catch(e){return d;} }
+  function sv(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function inline(s){ s=esc(s);
+    s=s.replace(/`([^`]+)`/g,function(m,a){return '<code>'+a+'</code>';});
+    s=s.replace(/\*\*([^*<]+)\*\*/g,function(m,a){return '<strong>'+a+'</strong>';});
+    s=s.replace(/\*([^*<]+)\*/g,function(m,a){return '<em>'+a+'</em>';});
+    s=s.replace(/\[\[([^\]]+)\]\]/g,function(m,a){return '<a href="#s-'+a+'">'+a+'</a>';});
+    s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,function(m,t,u){return '<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';});
+    return s; }
+  function renderMd(src){ src=src.replace(/\r\n/g,'\n').replace(/^\n+/,'');
+    var mm=src.match(/^---\n([\s\S]*?)\n---\n?/); if(mm){src=src.slice(mm[0].length);}
+    var lines=src.split('\n'),out='',i,listTag='',para=[];
+    function closeList(){ if(listTag){ out+=(listTag==='ol'?'</ol>':'</ul>'); listTag=''; } }
+    function flush(){ if(para.length){ out+='<p>'+inline(para.join(' '))+'</p>'; para=[]; } }
+    function tcells(row){ var r=row.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|'),c=[],k; for(k=0;k<r.length;k++){ c.push(inline(r[k].replace(/^\s+|\s+$/g,''))); } return c; }
+    for(i=0;i<lines.length;i++){ var t=lines[i].replace(/\s+$/,'');
+      if(t===''){ flush(); closeList(); continue; }
+      var h=t.match(/^(#{1,3})\s+(.*)$/);
+      if(h){ flush(); closeList(); out+='<h'+h[1].length+' class="md-h'+h[1].length+'">'+inline(h[2])+'</h'+h[1].length+'>'; continue; }
+      if(/^-{3,}$/.test(t)){ flush(); closeList(); out+='<hr>'; continue; }
+      var b=t.match(/^[-*]\s+(.*)$/);
+      if(b){ flush(); if(listTag!=='ul'){ closeList(); out+='<ul class="md-ul">'; listTag='ul'; } out+='<li>'+inline(b[1])+'</li>'; continue; }
+      var o=t.match(/^\d+\.\s+(.*)$/);
+      if(o){ flush(); if(listTag!=='ol'){ closeList(); out+='<ol class="md-ol">'; listTag='ol'; } out+='<li>'+inline(o[1])+'</li>'; continue; }
+      if(/^\|.*\|\s*$/.test(t) && i+1<lines.length && /^\|[\s:|-]+\|\s*$/.test(lines[i+1].replace(/\s+$/,''))){
+        flush(); closeList();
+        var hc=tcells(t),th='',hk; for(hk=0;hk<hc.length;hk++){ th+='<th>'+hc[hk]+'</th>'; }
+        var tb=''; i+=2;
+        for(;i<lines.length;i++){ var rr=lines[i].replace(/\s+$/,''); if(!/^\|.*\|\s*$/.test(rr)){ i--; break; } var rc=tcells(rr),rd='',rk; for(rk=0;rk<rc.length;rk++){ rd+='<td>'+rc[rk]+'</td>'; } tb+='<tr>'+rd+'</tr>'; }
+        out+='<div class="md-tablewrap"><table class="md-table"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></div>'; continue; }
+      para.push(t.replace(/^\s+/,'')); }
+    flush(); closeList(); return out; }
+
+  function collectIslands(){ var map={},sc=document.getElementsByTagName('script'),i;
+    for(i=0;i<sc.length;i++){ if(sc[i].getAttribute('type')==='text/markdown'){ map[sc[i].getAttribute('data-md')]=sc[i].textContent||sc[i].text; } } return map; }
+  function paint(is){ var hosts=document.querySelectorAll('.md[data-md]'),i;
+    for(i=0;i<hosts.length;i++){ hosts[i].innerHTML=renderMd(is[hosts[i].getAttribute('data-md')]||''); } }
+
+  function cardify(){ var hosts=document.querySelectorAll('.md-surface'),i;
+    for(i=0;i<hosts.length;i++){ (function(host){
+      var kids=[],n; for(n=host.firstChild;n;n=n.nextSibling) kids.push(n);
+      var frag=document.createDocumentFragment(),body=null,j;
+      for(j=0;j<kids.length;j++){ var el=kids[j];
+        if(el.nodeType===1&&el.tagName==='H2'){ var card=document.createElement('section'); card.className='bcard u-gild-hairline'; card.appendChild(el);
+          body=document.createElement('div'); body.className='bcard-body'; card.appendChild(body); frag.appendChild(card); }
+        else if(body){ body.appendChild(el); } else { frag.appendChild(el); } }
+      var cards=frag.querySelectorAll('.bcard');
+      for(j=0;j<cards.length;j++){ var bd=cards[j].getElementsByClassName('bcard-body')[0];
+        if(!bd||(bd.textContent||'').replace(/\s+/g,'')===''){ cards[j].className+=' bcard-empty'; if(bd){ bd.innerHTML='<span class="bcard-none">no entries yet</span>'; } } }
+      host.innerHTML=''; host.appendChild(frag);
+    })(hosts[i]); } }
+
+  function sevDots(){ var lis=document.querySelectorAll('.md-surface li'),i;
+    for(i=0;i<lis.length;i++){ var tx=lis[i].textContent||''; if(tx.indexOf('[source:')<0) continue;
+      var m=tx.match(/\[sev:\s*([A-Za-z0-9-]+)/); var cls='sevdot';
+      if(m){ var v=m[1].toLowerCase();
+        if(v==='critical') cls='sevdot sev-critical'; else if(v==='high') cls='sevdot sev-high';
+        else if(v==='medium') cls='sevdot sev-medium'; else if(v==='low') cls='sevdot sev-low'; }
+      var dot=document.createElement('span'); dot.className=cls; lis[i].insertBefore(dot,lis[i].firstChild); } }
+
+  function wireTicks(){ var boxes=document.querySelectorAll('.ptick-box'),i;
+    for(i=0;i<boxes.length;i++){ (function(box){ var k='studio_ptick_'+box.getAttribute('data-key');
+      box.checked=ls(k,false); box.onchange=function(){ sv(k,box.checked); }; })(boxes[i]); } }
+
+  // days-remaining: computed live from the milestone dates on open (degrade = static "&mdash;")
+  function wireMilestoneDays(){ var els=document.querySelectorAll('.ms'),i;
+    var today=new Date(); var t0=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+    for(i=0;i<els.length;i++){ var el=els[i]; var out=el.getElementsByClassName('ms-days')[0]; if(!out){ continue; }
+      var d=el.getAttribute('data-mdate')||''; var k=el.getAttribute('data-mkind')||'';
+      if(k==='retired'){ out.innerHTML='retired'; continue; }
+      var m=d.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m){ out.innerHTML='&mdash;'; continue; }
+      var t1=Date.UTC(parseInt(m[1],10),parseInt(m[2],10)-1,parseInt(m[3],10));
+      var days=Math.round((t1-t0)/86400000);
+      if(days>1){ out.innerHTML='in '+days+' days'; }
+      else if(days===1){ out.innerHTML='tomorrow'; }
+      else if(days===0){ out.innerHTML='today'; }
+      else if(days===-1){ out.innerHTML='yesterday'; }
+      else { out.innerHTML=(-days)+' days ago'; } } }
+
+  function addcls(c,x){ return (' '+c+' ').indexOf(' '+x+' ')>-1?c:(c?c+' '+x:x); }
+  function rmcls(c,x){ return (' '+c+' ').replace(' '+x+' ',' ').replace(/^\s+|\s+$/g,''); }
+  function showPage(){ var h=location.hash||'#page-overview',id=h.replace(/^#/,''),rawid=id,anchor=null;
+    // in-page anchor support (e.g. #now, #surfaces from the top nav): if the hash points
+    // at a non-.page element, resolve to its containing .page and remember it to scroll to.
+    // Page hashes are unaffected — the block is a no-op for any element carrying class "page".
+    try{ var el=document.getElementById(id);
+      if(el&&(' '+el.className+' ').indexOf(' page ')<0){
+        var p=el.parentNode; while(p&&p.nodeType===1){ if((' '+(p.className||'')+' ').indexOf(' page ')>-1){ id=p.id; anchor=el; break; } p=p.parentNode; } }
+    }catch(e){ anchor=null; }
+    var pages=document.querySelectorAll('.page'),i,found=false;
+    for(i=0;i<pages.length;i++){ if(pages[i].id===id){ pages[i].className=addcls(pages[i].className,'active'); found=true; } else { pages[i].className=rmcls(pages[i].className,'active'); } }
+    if(!found){ var ov=document.getElementById('page-overview'); if(ov){ ov.className=addcls(ov.className,'active'); } id='page-overview'; }
+    var links=document.querySelectorAll('.brail-link'),href;
+    for(i=0;i<links.length;i++){ href=links[i].getAttribute('href')||''; if(href==='#'+id){ links[i].className=addcls(links[i].className,'active'); } else { links[i].className=rmcls(links[i].className,'active'); } }
+    var tns=document.querySelectorAll('.topnav-link'),thref;
+    for(i=0;i<tns.length;i++){ thref=tns[i].getAttribute('href')||''; if(thref==='#'+rawid){ tns[i].className=addcls(tns[i].className,'active'); } else { tns[i].className=rmcls(tns[i].className,'active'); } }
+    if(anchor&&anchor.scrollIntoView){ try{ anchor.scrollIntoView(); }catch(e){ window.scrollTo(0,0); } } else { window.scrollTo(0,0); } }
+
+  // 1d: sidebar quick-jump filter — hide surface links whose text doesn't match (runtime-only)
+  function filterBrail(){ var inp=document.getElementById('brail-filter'); if(!inp){ return; }
+    inp.oninput=function(){ var q=(inp.value||'').toLowerCase(); var links=document.querySelectorAll('.brail-surf'),i;
+      for(i=0;i<links.length;i++){ var el=links[i]; var tx=(el.textContent||'').toLowerCase();
+        el.style.display=(q===''||tx.indexOf(q)>-1)?'':'none'; } }; }
+  // 1d: progressive-disclosure collapse memory — persist <details data-pcol> open state (never in markup)
+  function wirePcol(){ var els=document.querySelectorAll('[data-pcol]'),i;
+    for(i=0;i<els.length;i++){ (function(el){ var k='studio_pcol_'+el.getAttribute('data-pcol');
+      el.open=ls(k,el.hasAttribute('open'));
+      el.addEventListener('toggle',function(){ sv(k,el.open); }); })(els[i]); } }
+  // 1d: NOW-banner milestone countdown — filled live from a real date; static "no date set" degrades
+  function wireNowMs(){ var el=document.getElementsByClassName('nb-ms')[0]; if(!el){ return; }
+    var out=el.getElementsByClassName('nb-msd')[0]; if(!out){ return; }
+    var d=el.getAttribute('data-mdate')||''; var m=d.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m){ return; }
+    var today=new Date(); var t0=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+    var t1=Date.UTC(parseInt(m[1],10),parseInt(m[2],10)-1,parseInt(m[3],10));
+    var days=Math.round((t1-t0)/86400000);
+    out.innerHTML=days>1?('&middot; in '+days+' days'):(days===1?'&middot; tomorrow':(days===0?'&middot; today':'&middot; '+(-days)+' days ago')); }
+
+  function boot(){ var is=collectIslands(); paint(is); cardify(); sevDots(); wireTicks(); wireMilestoneDays(); filterBrail(); wirePcol(); wireNowMs(); showPage(); window.onhashchange=showPage; }
+  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',boot); } else { boot(); }
+})();
+</script>
+</body>
+</html>
+HTML
+} > "$OUT"
+
+echo "studio-build: wrote $OUT  (HEAD $HEAD, $CACHE, $NOW; closed $CLOSED/$TOTAL, gaps $TOTALGAPS, ship $SHIPCOUNT, map $MAPCOUNT; lab $LABN, milestones $MILEN, risks $RISKN; warnings $WARNCOUNT)"
+if [ "$WARNCOUNT" -gt 0 ]; then
+  echo "studio-build: PARSER WARNINGS ($WARNCOUNT) — malformed lines skipped, regen completed:"
+  sed 's/^/  ! /' "$WARN"
+fi

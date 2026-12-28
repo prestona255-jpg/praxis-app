@@ -1,0 +1,91 @@
+INFO commit 0f592b4
+INFO version praxis-v3.347
+INFO line-endings sw.js LF
+INFO powershell 5.1.26100.8457
+INFO chrome found
+INFO logs %TEMP%\praxis-checks-20261127-201228-b297b7
+PASS  self parse-rejects-broken  exit 1  0.5 s  | wanted exit 1
+PASS  self rig-missing-suite  exit 1  14.0 s  | wanted exit 1
+PASS  self harness-crash-fails  exit 0  0.3 s  | cscript exit 0, crash seen: True
+PASS  parse sw.js  exit 0  0.4 s  | PARSE OK: sw.js
+PASS  parse js/app.js  exit 0  0.4 s  | PARSE OK: js/app.js
+PASS  parse js/arc-constellation.js  exit 0  0.5 s  | PARSE OK: js/arc-constellation.js
+PASS  parse js/arcs.js  exit 0  0.4 s  | PARSE OK: js/arcs.js
+PASS  parse js/hand.js  exit 0  0.3 s  | PARSE OK: js/hand.js
+PASS  parse js/import-capture.js  exit 0  0.3 s  | PARSE OK: js/import-capture.js
+PASS  parse js/integrations.js  exit 0  0.4 s  | PARSE OK: js/integrations.js
+PASS  parse js/intros.js  exit 0  0.3 s  | PARSE OK: js/intros.js
+PASS  parse js/measure.js  exit 0  0.5 s  | PARSE OK: js/measure.js
+PASS  parse js/recognition.js  exit 0  0.4 s  | PARSE OK: js/recognition.js
+PASS  parse js/room-field.js  exit 0  0.7 s  | PARSE OK: js/room-field.js
+PASS  parse js/spotlight.js  exit 0  0.7 s  | PARSE OK: js/spotlight.js
+PASS  parse js/state.js  exit 0  0.4 s  | PARSE OK: js/state.js
+PASS  parse js/tradition-forms-arc.js  exit 0  0.5 s  | PARSE OK: js/tradition-forms-arc.js
+PASS  parse js/verify-engine.js  exit 0  0.4 s  | PARSE OK: js/verify-engine.js
+PASS  parse js/views.js  exit 0  0.5 s  | PARSE OK: js/views.js
+PASS  parse js/voice-input.js  exit 0  0.5 s  | PARSE OK: js/voice-input.js
+PASS  parse js/writing-canvas.js  exit 0  0.4 s  | PARSE OK: js/writing-canvas.js
+PASS  parse js/yumi-brain.js  exit 0  0.4 s  | PARSE OK: js/yumi-brain.js
+PASS  parse js/yumi-ui.js  exit 0  0.4 s  | PARSE OK: js/yumi-ui.js
+PASS  parse assets/marks.js  exit 0  0.4 s  | PARSE OK: assets/marks.js
+PASS  harness fx1c-sim  exit 0  0.4 s  | 72 / 72 passed
+PASS  harness delete-test  exit 0  0.4 s  | 58 / 58 passed
+PASS  harness export-test  exit 0  0.6 s  | 58 / 58 passed
+PASS  harness ceiling-core-test  exit 0  0.5 s  | 36 / 36 passed
+PASS  harness lens-data-test  exit 0  0.7 s  | PASS 101/101
+PASS  harness lens-eval-test  exit 0  0.5 s  | PASS 68/68
+PASS  harness r1-test  exit 0  1.1 s  | r1-test: 88 passed, 0 failed
+PASS  harness r3-test  exit 0  0.5 s  | 68/68 passed
+PASS  harness r2-test  exit 0  0.7 s  | 101/101 passed
+PASS  harness lc2-test  exit 0  12.5 s  | 76 of 76 passed, 0 failed
+PASS  rig _template  exit 0  17.8 s  | _template: 1 / 1 passed, 0 failed
+PASS  rig d1a  exit 0  218.2 s  | d1a: 82 / 82 passed, 0 failed
+PASS  rig fb-1a  exit 0  209.5 s  | fb-1a: 99 / 99 passed, 0 failed
+PASS  rig fb-1a-extras  exit 0  128.5 s  | fb-1a-extras: 20 / 20 passed, 0 failed
+FAIL  rig r2  exit 1  30.1 s  | r2: 5 / 13 passed, 8 failed, then STOPPED in [1]
+----- output of rig r2 -----
+== R2 behaviour rig on r2 ==
+
+[setup] a reader with three books on the shelf: All About Love (Have read), Teaching Community (Have read), Empire of AI (Reading)
+  PASS  setup the lookups are replaced on the device
+  PASS  setup the cloud holds the three
+
+[1] a tap adds: on the device, in the cloud, and read by a second device, as Will read (and 10: the panel holds)
+  PASS  1 the pill opens the panel under the Shelf's head, the cursor in its field
+  PASS  1 nothing typed: the two scan rows
+  PASS  1 the count line before
+  FAIL  1 "teach": three rows, the shelved one as owned
+        got  []
+        want ["Teaching to Transgress","=Teaching Community","Teaching Critical Thinking"]
+  FAIL  1 the plus's name
+        got  "no row"
+        want "Add Teaching to Transgress by bell hooks to your shelf"
+  FAIL  1 the row is the added row: the tick, On your shelf ú Undo, Will read pressed
+        got  null
+        want {"cls":"fb-row is-added","eds":false,"on":"Added to your shelfUndo","plus":false,"pressed":"Will read","small":"bell hooks ú 1994","undo":true}
+  FAIL  1 on the device: Will read, the year kept
+        got  [null,null,null]
+        want ["will-read","1994","bell hooks"]
+  FAIL  10 the field keeps its words and the cursor, the list is there, the panel is in the redrawn Shelf
+        got  {"caret":[5,5],"focus":true,"inShelf":true,"q":"teach","rows":0}
+        want {"caret":[5,5],"focus":true,"inShelf":true,"q":"teach","rows":3}
+  FAIL  10 the Shelf's count line reads one more
+        got  "3 books"
+        want "4 books"
+  FAIL  1 in the cloud: Will read, 1994
+        got  [null,null]
+        want ["will-read","1994"]
+  FAIL  1 a second device reads it as Will read
+        got  null
+        want "will-read"
+
+  STOPPED in [1]: TypeError: Cannot read properties of null (reading 'querySelectorAll')
+
+r2: 5 / 13 passed, 8 failed, then STOPPED in [1]
+RIG-DONE
+RUNNER: r2 took 18 s, 2026-11-27 20:23
+----- end -----
+PASS  rig r3  exit 0  60.4 s  | r3: 32 / 32 passed, 0 failed
+CHECKS: 39 of 40 passed, 1 failed
+FAILED: rig r2
+CHECKS-DONE

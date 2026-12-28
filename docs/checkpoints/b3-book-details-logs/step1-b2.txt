@@ -1,0 +1,254 @@
+== B2 the Shelf head, on B3 step1 ==
+
+[setup] a reader with twelve books in four categories (two or more in each): Have read 4, Reading 5, Will read 3
+  PASS  setup the page helpers are in
+  PASS  setup no first-run walk or room panel over the page
+  PASS  setup the cloud holds the twelve
+  PASS  setup the Shelf shows the twelve
+
+[P7] the grouping menu
+  PASS  P7 before any choice, nothing is stored
+  PASS  P7 one select "Group the shelf by", two options, showing the grouping, no Lenses | Categories switch
+  PASS  P7 choosing the other option regroups the shelf, stores the choice, leaves the focus on the select
+
+[L-320-night] the head at rest, 320 px, night
+  PASS  P1 320 night: the app bar not displayed, no height; no Search pill
+  PASS  P2 320 night: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 320 night: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 320 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 320 night: the menu 44 px or taller, 16 px or more
+        (page scroll width 305 at 320)
+  PASS  K6 320 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 320 night: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 320 night: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-360-night] the head at rest, 360 px, night
+  PASS  P1 360 night: the app bar not displayed, no height; no Search pill
+  PASS  P2 360 night: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 360 night: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 360 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 360 night: the menu 44 px or taller, 16 px or more
+        (page scroll width 345 at 360)
+  PASS  K6 360 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 360 night: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 360 night: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-390-night] the head at rest, 390 px, night
+  PASS  P1 390 night: the app bar not displayed, no height; no Search pill
+  PASS  P2 390 night: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 390 night: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 390 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 390 night: the menu 44 px or taller, 16 px or more
+        (page scroll width 375 at 390)
+  PASS  K6 390 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 390 night: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 390 night: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-430-night] the head at rest, 430 px, night
+  PASS  P1 430 night: the app bar not displayed, no height; no Search pill
+  PASS  P2 430 night: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 430 night: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 430 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 430 night: the menu 44 px or taller, 16 px or more
+        (page scroll width 415 at 430)
+  PASS  K6 430 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 430 night: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 430 night: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-760-night] the head at rest, 760 px, night
+  PASS  P3 760 night: "Shelf", 34 px, the serif, 600
+  PASS  P4 760 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 760 night: the menu 44 px or taller
+        (page scroll width 861 at 760)
+  PASS  K6 760 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K1 760 night: on #books the app bar as on b7da06b (links, height, position)
+
+[L-1360-night] the head at rest, 1360 px, night
+  PASS  P3 1360 night: "Shelf", 34 px, the serif, 600
+  PASS  P4 1360 night: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 1360 night: the menu 44 px or taller
+        (page scroll width 1345 at 1360)
+  PASS  K6 1360 night: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K1 1360 night: on #books the app bar as on b7da06b (links, height, position)
+
+[L-320-day] the head at rest, 320 px, day
+  PASS  P1 320 day: the app bar not displayed, no height; no Search pill
+  PASS  P2 320 day: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 320 day: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 320 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 320 day: the menu 44 px or taller, 16 px or more
+        (page scroll width 305 at 320)
+  PASS  K6 320 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 320 day: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 320 day: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-360-day] the head at rest, 360 px, day
+  PASS  P1 360 day: the app bar not displayed, no height; no Search pill
+  PASS  P2 360 day: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 360 day: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 360 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 360 day: the menu 44 px or taller, 16 px or more
+        (page scroll width 345 at 360)
+  PASS  K6 360 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 360 day: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 360 day: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-390-day] the head at rest, 390 px, day
+  PASS  P1 390 day: the app bar not displayed, no height; no Search pill
+  PASS  P2 390 day: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 390 day: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 390 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 390 day: the menu 44 px or taller, 16 px or more
+        (page scroll width 375 at 390)
+  PASS  K6 390 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 390 day: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 390 day: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-430-day] the head at rest, 430 px, day
+  PASS  P1 430 day: the app bar not displayed, no height; no Search pill
+  PASS  P2 430 day: the status strip is the Shelf's ground; nothing above the title paints another colour
+  PASS  P3 430 day: "Shelf", 34 px, the serif, 600, its top at or below the inset + 8
+  PASS  P4 430 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 430 day: the menu 44 px or taller, 16 px or more
+        (page scroll width 415 at 430)
+  PASS  K6 430 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K6 430 day: every control in the head 44 px or more on its short side; no field or select under 16 px
+  PASS  P8 430 day: scrolled past the head, the compact bar at the top holds "Shelf", the menu and the search button, no switch
+
+[L-760-day] the head at rest, 760 px, day
+  PASS  P3 760 day: "Shelf", 34 px, the serif, 600
+  PASS  P4 760 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 760 day: the menu 44 px or taller
+        (page scroll width 861 at 760)
+  PASS  K6 760 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K1 760 day: on #books the app bar as on b7da06b (links, height, position)
+
+[L-1360-day] the head at rest, 1360 px, day
+  PASS  P3 1360 day: "Shelf", 34 px, the serif, 600
+  PASS  P4 1360 day: the title row holds two buttons, each 44 px or more and round
+  PASS  P7 1360 day: the menu 44 px or taller
+        (page scroll width 1345 at 1360)
+  PASS  K6 1360 day: nothing of the Shelf reaches past the screen (no sideways scroll from the Shelf)
+  PASS  K1 1360 day: on #books the app bar as on b7da06b (links, height, position)
+
+[B-390-night] the head's behaviour, 390 night
+  PASS  P4 390 night: the first is three dots "Select and manage books"; the second is the plus: class sh3-add, "Add a book", no words
+  PASS  P4 390 night: the three dots open Manage: the same sheet or popover, the same rows in the same order as on b7da06b
+  PASS  P4 390 night: the plus opens Find a book
+  PASS  P5 390 night: the search field is in the head and open with no tap; no search button in the head
+  PASS  P5 390 night: no match, then the clear button: every book back, the field empty, the focus in the field, the button gone
+  PASS  P5 390 night: again by Escape: every book back, the focus in the field
+  PASS  P6 390 night: words matching no book: one row under the field, "Find zzqx in all books", a button 44 px or taller
+  PASS  P6 390 night: one tap opens Find a book with the words in its field and asked for
+  PASS  P6 390 night: words matching only a book the chip hides: no Find row, today's line
+  PASS  P6 390 night: an empty field shows no Find row
+  PASS  K9 390 night: the shelf search shows the same books as on b7da06b (a title word, an author word, capitals, a chip on)
+  PASS  K5 390 night: the four chips, their counts and what each hides, as on b7da06b
+  PASS  K4 390 night: the flower in the same corner; hidden while Manage, a picked book or Find a book is open, as on b7da06b
+  PASS  K3 390 night: opening and closing Find a book, and Manage, start the same animations as on b7da06b
+  PASS  P8 390 night: before the head has scrolled away the bar is not painted and takes no focus
+  PASS  P8 390 night: a change of grouping in the bar goes back to the top
+  PASS  P8 390 night: the bar's search button goes back to the top with the focus in the field
+  PASS  P9 390 night: Find a book open: nothing of the head seen above the sheet
+  PASS  P9 390 night: the tab bar hidden, the sheet's top max(54px, inset + 8), the page behind does not scroll
+  PASS  P9 390 night: Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)
+  PASS  P9 390 night with reduced motion on: Find a book open: nothing of the head seen above the sheet
+  PASS  P9 390 night with reduced motion on: Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)
+  PASS  P9 390 night reduced motion off again: every rule back, the page as it was before
+
+[B-1360-night] the head's behaviour, 1360 night
+  PASS  P4 1360 night: the first is three dots "Select and manage books"; the second is the plus: class sh3-add, "Add a book", no words
+  PASS  P4 1360 night: the three dots open Manage: the same sheet or popover, the same rows in the same order as on b7da06b
+  PASS  P4 1360 night: the plus opens Find a book
+  PASS  P5 1360 night: the search field is in the head and open with no tap; no search button in the head
+  PASS  P5 1360 night: no match, then the clear button: every book back, the field empty, the focus in the field, the button gone
+  PASS  P5 1360 night: again by Escape: every book back, the focus in the field
+  PASS  P6 1360 night: words matching no book: one row under the field, "Find zzqx in all books", a button 44 px or taller
+  PASS  P6 1360 night: one tap opens Find a book with the words in its field and asked for
+  PASS  P6 1360 night: words matching only a book the chip hides: no Find row, today's line
+  PASS  P6 1360 night: an empty field shows no Find row
+  PASS  K9 1360 night: the shelf search shows the same books as on b7da06b (a title word, an author word, capitals, a chip on)
+  PASS  K5 1360 night: the four chips, their counts and what each hides, as on b7da06b
+  PASS  K4 1360 night: the flower in the same corner; hidden while Manage, a picked book or Find a book is open, as on b7da06b
+  PASS  K3 1360 night: opening and closing Find a book, and Manage, start the same animations as on b7da06b
+  PASS  K10 1360 night: with Find a book open, the head is still shown (title, field, chips)
+
+[B-390-day] the head's behaviour, 390 day
+  PASS  P4 390 day: the first is three dots "Select and manage books"; the second is the plus: class sh3-add, "Add a book", no words
+  PASS  P4 390 day: the three dots open Manage: the same sheet or popover, the same rows in the same order as on b7da06b
+  PASS  P4 390 day: the plus opens Find a book
+  PASS  P5 390 day: the search field is in the head and open with no tap; no search button in the head
+  PASS  P5 390 day: no match, then the clear button: every book back, the field empty, the focus in the field, the button gone
+  PASS  P5 390 day: again by Escape: every book back, the focus in the field
+  PASS  P6 390 day: words matching no book: one row under the field, "Find zzqx in all books", a button 44 px or taller
+  PASS  P6 390 day: one tap opens Find a book with the words in its field and asked for
+  PASS  P6 390 day: words matching only a book the chip hides: no Find row, today's line
+  PASS  P6 390 day: an empty field shows no Find row
+  PASS  K9 390 day: the shelf search shows the same books as on b7da06b (a title word, an author word, capitals, a chip on)
+  PASS  K5 390 day: the four chips, their counts and what each hides, as on b7da06b
+  PASS  K4 390 day: the flower in the same corner; hidden while Manage, a picked book or Find a book is open, as on b7da06b
+  PASS  K3 390 day: opening and closing Find a book, and Manage, start the same animations as on b7da06b
+  PASS  P8 390 day: before the head has scrolled away the bar is not painted and takes no focus
+  PASS  P8 390 day: a change of grouping in the bar goes back to the top
+  PASS  P8 390 day: the bar's search button goes back to the top with the focus in the field
+  PASS  P9 390 day: Find a book open: nothing of the head seen above the sheet
+  PASS  P9 390 day: the tab bar hidden, the sheet's top max(54px, inset + 8), the page behind does not scroll
+  PASS  P9 390 day: Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)
+  PASS  P9 390 day with reduced motion on: Find a book open: nothing of the head seen above the sheet
+  PASS  P9 390 day with reduced motion on: Done closes it and the focus is on the plus (class sh3-add, "Add a book", no words)
+  PASS  P9 390 day reduced motion off again: every rule back, the page as it was before
+
+[K2-320-night] the other rooms' top, 320 night
+  PASS  K2 320 night: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-360-night] the other rooms' top, 360 night
+  PASS  K2 360 night: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-390-night] the other rooms' top, 390 night
+  PASS  K2 390 night: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-430-night] the other rooms' top, 430 night
+  PASS  K2 430 night: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-320-day] the other rooms' top, 320 day
+  PASS  K2 320 day: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-360-day] the other rooms' top, 360 day
+  PASS  K2 360 day: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-390-day] the other rooms' top, 390 day
+  PASS  K2 390 day: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+
+[K2-430-day] the other rooms' top, 430 day
+  PASS  K2 430 day: on Home, Notebook, Search and You the app bar and the Search pill as on b7da06b
+  PASS  K2 390 night: Home's Search pill still opens Search
+
+[K7] the reach list: each control reachable from the Shelf's head before is there after and does its job
+  PASS  K7 row 1 (390) Home: the Home tab goes to Home (the wordmark's job)
+  PASS  K7 row 2 (390) app-wide Search: Home, then its Search pill
+  PASS  K7 rows 3-4 (390) Manage: Select, Scan shelf, Scan barcode, Bulk add, Resolve covers, Tidy library each do their job; the close closes
+  PASS  K7 row 5 (390) Add a book: opens Find a book
+  PASS  K7 row 6 (390) the grouping: changed from the head
+  PASS  K7 row 7 (390) searching the shelf: typing filters
+  PASS  K7 row 8 (390) clearing the search: every book back
+  PASS  K7 row 9 (390) a chip: Will read shows its three
+  PASS  K7 row 10 (390) the count line reads as today
+  PASS  K7 row 13 (390) the tab bar: five tabs shown
+  PASS  K7 row 11 (390) the compact bar: the grouping and the search button there once the head has gone
+  PASS  K7 row 14 (390) Yumi's flower is on the Shelf
+  PASS  K7 rows 3-4 (1360) Manage: Select, Scan shelf, Scan barcode, Bulk add, Resolve covers, Tidy library each do their job; the close closes
+  PASS  K7 row 5 (1360) Add a book: opens Find a book
+  PASS  K7 row 6 (1360) the grouping: changed from the head
+  PASS  K7 row 7 (1360) searching the shelf: typing filters
+  PASS  K7 row 8 (1360) clearing the search: every book back
+  PASS  K7 row 9 (1360) a chip: Will read shows its three
+  PASS  K7 row 10 (1360) the count line reads as today
+  PASS  K7 row 12 (1360) the app bar's links, each shown
+  PASS  K7 row 14 (1360) Yumi's flower is on the Shelf
+
+[K6] no page errors
+  PASS  K6 page errors on the device
+
+B3 step1: 183 / 183 passed, 0 failed
+RIG-DONE
+RUNNER: B3 step1 took 324 s, 2026-11-30 12:51

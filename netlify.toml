@@ -1,0 +1,5 @@
+# Y1a (4 Dec 2026): this file holds ONE thing, the schedule of the deep-read
+# sweep. It sets nothing else: build command, publish folder and every other
+# setting stay as they are in the Netlify UI.
+[functions."deep-read-sweep"]
+  schedule = "*/5 * * * *"

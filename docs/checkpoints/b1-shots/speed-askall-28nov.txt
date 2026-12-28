@@ -1,0 +1,60 @@
+run=1 tree=staged ms="957" q=black skin white masks
+run=1 tree=staged ms="1142" q=thus spoke zarathustra
+run=1 tree=staged ms="659" q=all quiet on the western front
+run=1 tree=staged ms="600" q=hopscotch cortazar
+run=1 tree=staged ms="621" q=blindness saramago
+run=1 tree=staged ms="1509" q=discipline and punish
+run=1 tree=staged ms="1820" q=do androids dream of electric sheep
+run=1 tree=staged ms="1203" q=how to do things with words
+run=1 tree=staged ms="1152" q=fear and loathing in las vegas
+run=1 tree=staged ms="1371" q=we do this til we free us
+run=1 tree=new ms="2795" q=black skin white masks
+run=1 tree=new ms="2952" q=thus spoke zarathustra
+run=1 tree=new ms="3286" q=all quiet on the western front
+run=1 tree=new ms="1162" q=hopscotch cortazar
+run=1 tree=new ms="996" q=blindness saramago
+run=1 tree=new ms="2067" q=discipline and punish
+run=1 tree=new ms="1991" q=do androids dream of electric sheep
+run=1 tree=new ms="2373" q=how to do things with words
+run=1 tree=new ms="2491" q=fear and loathing in las vegas
+run=1 tree=new ms="851" q=we do this til we free us
+run=2 tree=staged ms="802" q=black skin white masks
+run=2 tree=staged ms="562" q=thus spoke zarathustra
+run=2 tree=staged ms="581" q=all quiet on the western front
+run=2 tree=staged ms="611" q=hopscotch cortazar
+run=2 tree=staged ms="681" q=blindness saramago
+run=2 tree=staged ms="1592" q=discipline and punish
+run=2 tree=staged ms="1211" q=do androids dream of electric sheep
+run=2 tree=staged ms="1076" q=how to do things with words
+run=2 tree=staged ms="1100" q=fear and loathing in las vegas
+run=2 tree=staged ms="871" q=we do this til we free us
+run=2 tree=new ms="2177" q=black skin white masks
+run=2 tree=new ms="1932" q=thus spoke zarathustra
+run=2 tree=new ms="2442" q=all quiet on the western front
+run=2 tree=new ms="802" q=hopscotch cortazar
+run=2 tree=new ms="1051" q=blindness saramago
+run=2 tree=new ms="2003" q=discipline and punish
+run=2 tree=new ms="2332" q=do androids dream of electric sheep
+run=2 tree=new ms="2720" q=how to do things with words
+run=2 tree=new ms="1590" q=fear and loathing in las vegas
+run=2 tree=new ms="961" q=we do this til we free us
+run=3 tree=staged ms="1391" q=black skin white masks
+run=3 tree=staged ms="860" q=thus spoke zarathustra
+run=3 tree=staged ms="1263" q=all quiet on the western front
+run=3 tree=staged ms="561" q=hopscotch cortazar
+run=3 tree=staged ms="591" q=blindness saramago
+run=3 tree=staged ms="1142" q=discipline and punish
+run=3 tree=staged ms="911" q=do androids dream of electric sheep
+run=3 tree=staged ms="1380" q=how to do things with words
+run=3 tree=staged ms="1291" q=fear and loathing in las vegas
+run=3 tree=staged ms="867" q=we do this til we free us
+run=3 tree=new ms="1871" q=black skin white masks
+run=3 tree=new ms="1712" q=thus spoke zarathustra
+run=3 tree=new ms="2740" q=all quiet on the western front
+run=3 tree=new ms="841" q=hopscotch cortazar
+run=3 tree=new ms="1063" q=blindness saramago
+run=3 tree=new ms="2431" q=discipline and punish
+run=3 tree=new ms="1857" q=do androids dream of electric sheep
+run=3 tree=new ms="1590" q=how to do things with words
+run=3 tree=new ms="1571" q=fear and loathing in las vegas
+run=3 tree=new ms="951" q=we do this til we free us

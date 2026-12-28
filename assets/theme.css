@@ -1,0 +1,983 @@
+/* =====================================================================
+   theme.css -- Praxis design tokens
+   STAGE 1.1: CSS variable definitions only. No component styles, no
+   layout rules. Component styles arrive with their respective views.
+   ===================================================================== */
+
+/* =====================================================================
+   L1 — THE SUNFLOWER TOKEN LAYER (canon amendment 1.4, 2026-10-19).
+   docs/studio/v1-canon-delta-amend-1.4-tokens.md is the source of every
+   value below, as corrected by v1-canon-delta-amend-1.4-corrections.md (L1.1). The ONLY colour literals in the app live in this :root
+   (night, the default — §2), the day block under it, the camera tokens
+   and the theory layer. Every other sheet points here.
+   ===================================================================== */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("/assets/fonts/fraunces-latin-opsz-italic.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/dm-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/dm-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("/assets/fonts/dm-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("/assets/fonts/dm-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
+
+/* §1 + §2 — the core. Since LOOK-1b (ruled 4 Dec 2026, E1 and E2) this is the DAY column, and Evening (§2 below, the
+   first mood, as Night was) inherits it and overrides only its own list. Night is gone; its stored name stays. */
+:root {
+  /* paper */
+  --page:   #FBF8F1;
+  --page-2: #FFFFFF;
+  --page-3: #EFE9DC;
+  --ink:    #2B1B10;
+  --ink-2:  #6A5646;
+  --ink-3:  #6A5646;
+  --line:   rgba(43,27,16,.14);
+  --line-field: var(--ink-3);
+  /* gold (the petal) */
+  --gold:      #F2B72E;
+  --gold-ink:  #7A4520;
+  --gold-star: #F2B72E;
+  --on-gold:   #2B1B10;
+  /* THE CAPTURE CIRCLE (v3.353, ruled 3 Dec 2026): the three ways' colours, one value in Night and Day; read
+     everywhere else by name. Ink on them is --on-gold. */
+  --way-note:  var(--gold);
+  --way-voice: #EE7A5E;
+  --way-photo: #6FA8EE;
+  /* sky (the seed head) */
+  --sky:        #2B1E12;
+  --umber:      #33241A;
+  --umber-2:    #46321F;
+  --on-night:   #FBF4E6;
+  --on-night-2: #CDBBA5;
+  --on-night-3: #BFAB94;
+  --line-night: rgba(255,255,255,.14);
+  /* Yumi and the stem */
+  --yumi:     #C8552E;
+  --stem:     #3D6446;
+  --stem-sky: #8DB08A;
+  /* light — one gradient per property (token rule 23) */
+  --lamp:      radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
+  --lamp-foot: radial-gradient(80% 40% at 50% 100%, rgba(232,178,58,.10), rgba(232,178,58,0) 70%);
+  --pool:      radial-gradient(82% 46% at 50% 56%, rgba(92,59,33,.58), rgba(92,59,33,0) 72%);
+  --sky-a:     var(--lamp-foot);
+  --sky-b:     var(--lamp);
+  /* LC2 (r88-r89): the lens sky is blue with a sunset burst behind the flower. Read only inside the sky's own hosts
+     (components.css, LC2 SKY); --sky itself stays the dark brown everywhere else (Yumi's panel, covers, sunk fields).
+     LOOK-1b (E3, amended 20 Dec): no brown foot. Day's foot fades into the page colour over its last 56px (the sky is
+     solid above, so the counts and the hint sit on solid sky); Evening's is a rose glow (§2). --sky-door is the ground of
+     the sky's door row (the offer row) in the foot, made from the sky's own colour, in both moods.
+     LOOK-1b (E4): --band-fade is the 64px fade under the solid sky behind a room's title on a phone (components.css,
+     LOOK-1b block). Day: the Day sky colour fading evenly to nothing; Evening's stops are in §2. */
+  --sky-blue:   #1D5AA6;
+  --sky-burst:  rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
+  --sky-ground: linear-gradient(0deg, var(--page) 0, color-mix(in srgb, var(--page) 0%, transparent) 56px);
+  --sky-door:   color-mix(in srgb, color-mix(in srgb, var(--sky-blue) 80%, black) 85%, transparent);
+  --band-fade:  color-mix(in srgb, var(--sky-blue) 0%, transparent) 0, var(--sky-blue) 64px;
+  --band-streak: color-mix(in srgb, var(--sky-blue) 95%, white);
+  --band:       linear-gradient(0deg, var(--band-fade), var(--sky-blue) 90px, var(--band-streak) 93px, var(--sky-blue) 96px, var(--sky-blue) 116px, var(--band-streak) 120px, var(--sky-blue) 124px, var(--sky-blue) 147px, var(--band-streak) 152px, var(--sky-blue) 157px, var(--sky-blue) 186px, var(--band-streak) 192px, var(--sky-blue) 198px, var(--sky-blue) 232px, var(--band-streak) 239px, var(--sky-blue) 246px);
+  --sky-edge:   0 1px 2px rgba(18,12,28,.82), 0 0 9px rgba(18,12,28,.6);
+  --on-sky-2:   #E3ECF8;
+  --on-sky-3:   #D6E3F5;
+  --spill:     linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
+  --star-glow: drop-shadow(0 0 5px rgba(232,178,58,.85));
+  /* Y4a: the talk's room (.tk-room, js/talk.js). The room is sky in both moods; Evening changes its top and its sun. */
+  --tk-top:    #123B73;
+  --tk-ink:    #FBF4E6;
+  --tk-soft:   rgba(255,255,255,.88);
+  --tk-glass:  rgba(255,255,255,.1);
+  --tk-edge:   rgba(255,255,255,.5);
+  --tk-off:    rgba(251,244,230,.34);
+  --tk-ring:   #F2C460;
+  --tk-say:    242,196,96;     /* Yumi speaking: the light's own colour, as r,g,b */
+  --tk-hear:   251,244,230;    /* listening */
+  --tk-think:  205,184,240;    /* thinking */
+  --tk-sun:    radial-gradient(92% 52% at 50% 112%,rgba(240,150,110,.28) 0%,rgba(196,84,110,.2) 26%,rgba(120,62,134,.1) 56%,rgba(0,0,0,0) 80%);
+  --hi:        rgba(255,255,255,.55);
+  --card-hi:   inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
+  --grain-op:    .08;
+  --grain-blend: multiply;
+  /* the Bloom on paper */
+  --bl-core:    #FFF8E6;
+  --bl-gold:    #B06F12;
+  --bl-light:   #E0A030;
+  --bl-wisdom:  #F8DF86;
+  --bl-theory:  #E8845E;
+  --bl-emp:     #F0B48C;
+  --bl-edge:    rgba(42,30,16,.56);
+  /* shadow — only what floats */
+  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
+  --shadow-cover: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(42,30,16,.18);
+  --scrim:        rgba(15,9,4,.6);
+  /* type faces */
+  /* LOOK-1a (ruled 4 Dec 2026, L1): ONE typeface. The display, serif and mono roles all resolve to DM Sans; the
+     Fraunces and DM Mono files and their @font-face lines stay, unused. */
+  --font-display: "DM Sans", -apple-system, sans-serif;
+  --font-body:    "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:    "DM Sans", -apple-system, sans-serif;
+  /* §3 type scale — phone (desktop >=1200 below). Floors: 11px any text, 15px running text. */
+  --fs-greeting: 46px; --lh-greeting: 1.04;
+  --fs-h1:       38px; --lh-h1:       1.06;
+  --fs-count:    34px; --lh-count:    1.0;
+  --fs-title:    26px; --lh-title:    1.18;
+  --fs-sub:      24px; --lh-sub:      1.18;
+  --fs-wordmark: 20px; --lh-wordmark: 1.0;
+  --fs-heading:  18px; --lh-heading:  1.3;
+  --fs-reader:   17px; --lh-reader:   1.5;
+  --fs-body:     15px; --lh-body:     1.45;
+  --fs-control:  15px; --lh-control:  1.0;
+  --fs-small:    14px; --lh-small:    1.45;
+  --fs-caption:  13px; --lh-caption:  1.4;
+  --fs-tab:      11px; --lh-tab:      1.2;
+  --fs-kicker:   11px; --lh-kicker:   1.3;
+  /* R1 (25 Nov 2026): THE TYPE SCALE. Seven sizes, the same on every screen. Each room build moves its room onto
+     these (BETA.md); the --fs-* names above stay until the last room has moved. */
+  --ts-display: 34px;
+  --ts-title:   28px;
+  --ts-heading: 22px;
+  --ts-reading: 17px;
+  --ts-body:    15px;
+  --ts-note:    13px;
+  --ts-label:   11px;
+  /* LOOK-1a (L4, L12): the phone size ladder, every size through ONE scale value. --type-scale is 1 here and
+     nothing in the app sets it; a later build (the text-size switch) changes that one value. At 1 each size is
+     exactly its L4 figure. The computer width keeps its own sizes (ruled 17 Dec). */
+  --type-scale: 1;
+  --lk-greet:   calc(36px * var(--type-scale));
+  --lk-title:   calc(32px * var(--type-scale));
+  --lk-book:    calc(25px * var(--type-scale));
+  --lk-section: calc(20px * var(--type-scale));
+  --lk-label:   calc(11px * var(--type-scale));
+  --lk-date:    calc(13px * var(--type-scale));
+  --lk-lens:    calc(13px * var(--type-scale));
+  --lk-base:    calc(16px * var(--type-scale));
+  /* §4 shape and motion */
+  /* LOOK-1a (L5): tighter corners; --r-chip is the 12px for the chips, the button and filter pills, the Notebook
+     tabs, the search fields and the small text buttons it names. Round things stay round (ruled 17 Dec). */
+  --r-card:  14px;
+  --r-sky:   20px;
+  --r-sheet: 18px;
+  --r-field: 12px;
+  --r-chip:  12px;
+  /* LOOK-1a (L7, L8): the five earth tones, by shelf order, repeating; the same in both moods. The stand-in
+     covers' lettering is --on-gold (#2B1B10 in every mood). */
+  --earth-1: #C98B5E;
+  --earth-2: #A9A66E;
+  --earth-3: #C7A27A;
+  --earth-4: #8FA98A;
+  --earth-5: #B98A84;
+  --r-pill:  999px;
+  --r-spine: 6px;
+  --r-glyph: 50%;
+  --ease:     cubic-bezier(.2,.7,.2,1);
+  --dur:      280ms;
+  --dur-half: 140ms;
+  /* §8 — the UA draws its own controls (scrollbars, form defaults) in the mood, not the OS (red-team W4). */
+  color-scheme: light;
+}
+@media (min-width: 1200px) {
+  :root { --fs-greeting: 66px; --fs-h1: 52px; --fs-title: 32px; --fs-sub: 26px; --fs-body: 16px; }
+}
+
+/* §6 — every other live name, re-pointed (names stay, values move; ruled D: retired hues are
+   aliases, never purged). Declared on :root AND re-declared on the two sky scopes so each alias resolves
+   against that scope's core (a custom property resolves where it is declared, not where it is used). */
+:root,
+.yumi-panel,
+.yumi-bloom,
+.arcs.lum-amber-deep,
+.arcfield,
+.stb-warm-dim {
+  --arc-question-glow: var(--gold-star);
+  --bg: var(--page);
+  --bg-2: var(--page-2);
+  --bk-cyan-text: var(--ink-2);
+  --bk-field-1: var(--gold);
+  --bk-field-10: var(--gold);
+  --bk-field-2: var(--gold);
+  --bk-field-3: var(--gold);
+  --bk-field-4: var(--gold);
+  --bk-field-5: var(--gold);
+  --bk-field-6: var(--gold);
+  --bk-field-7: var(--gold);
+  --bk-field-8: var(--gold);
+  --bk-field-9: var(--gold);
+  --bk-gold-deep: var(--gold-ink);
+  --bk-gold-hi: var(--gold);
+  --bk-line: var(--line);
+  --bk-star: var(--gold-star);
+  --bk-surface-2: var(--page-3);
+  --board-face: var(--page-3);
+  --board-under: var(--ink-3);
+  --border: var(--line);
+  --border-2: var(--line-night);
+  --br-deep: var(--sky);
+  --card-1: var(--page-2);
+  --card-2: var(--page-3);
+  --card-ink: var(--ink);
+  --card-ink-2: var(--ink-2);
+  --card-ink-warm: var(--ink-2);
+  --card-meta: var(--ink-3);
+  --card-radius: var(--r-card);
+  --card-shadow: var(--card-hi);
+  --card-shadow-h: var(--card-hi);
+  --cloth-olive-1: var(--page-3);
+  --cloth-olive-2: var(--page-3);
+  --cloth-ox-1: var(--page-3);
+  --cloth-ox-2: var(--page-3);
+  --cloth-page-1: var(--page-2);
+  --cloth-page-2: var(--page-3);
+  --cloth-teal-1: var(--page-3);
+  --cloth-teal-2: var(--page-3);
+  --color-surface: var(--page);
+  --danger: var(--gold-ink);
+  --danger-line: var(--line);
+  --dark-2: var(--umber);
+  --dots: none;
+  --dur-fast: var(--dur-half);
+  --dur-gentle: var(--dur);
+  --ease-emphasis: var(--ease);
+  --ease-standard: var(--ease);
+  --ember-ink: var(--ink-3);
+  --ff-body: var(--font-body);
+  --ff-display: var(--font-display);
+  --ff-heading: var(--font-body);
+  --ff-meta: var(--font-mono);
+  --ff-reader: var(--font-display);
+  --ff-title: var(--font-display);
+  --field-1: var(--gold);
+  --field-1-deep: var(--gold-ink);
+  --field-10: var(--gold);
+  --field-10-deep: var(--gold-ink);
+  --field-2: var(--gold);
+  --field-2-deep: var(--gold-ink);
+  --field-3: var(--gold);
+  --field-3-deep: var(--gold-ink);
+  --field-4: var(--gold);
+  --field-4-deep: var(--gold-ink);
+  --field-5: var(--gold);
+  --field-5-deep: var(--gold-ink);
+  --field-6: var(--gold);
+  --field-6-deep: var(--gold-ink);
+  --field-7: var(--gold);
+  --field-7-deep: var(--gold-ink);
+  --field-8: var(--gold);
+  --field-8-deep: var(--gold-ink);
+  --field-9: var(--gold);
+  --field-9-deep: var(--gold-ink);
+  --font-script: "DM Sans", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Sans CJK JP", "Songti SC", "MS PMincho", serif;
+  --font-serif: var(--font-display);
+  --fs-display: var(--fs-h1);
+  --fs-meta: var(--fs-kicker);
+  --fs-sm: var(--fs-caption);
+  --glass: var(--page-2);
+  --glass-2: var(--page-2);
+  --glass-bar: var(--page);
+  --glass-border: var(--line);
+  --glass-pill: var(--page-2);
+  --glass-spotlight: var(--page-2);
+  --gold-deep: var(--gold-ink);
+  --gold-ember: var(--gold-star);
+  --gold-hi: var(--gold);
+  --gold-ink-door: var(--gold-ink);
+  --gold-ink-on-gold: var(--on-gold);
+  --gold-light: var(--gold-ink);
+  --gold-on-card: var(--gold-ink);
+  --gold-soft: var(--gold-star);
+  --gold-text: var(--gold-ink);
+  --gold-world: var(--gold-star);
+  --grad: var(--gold);
+  --grad-soft: var(--gold);
+  --ground: var(--sky);
+  --ground-base: var(--page);
+  --ground-center: var(--page);
+  --ground-edge: var(--page);
+  --ground-grad: none;
+  --hairline: var(--line-night);
+  --harvest-1: var(--page-2);
+  --harvest-2: var(--page-3);
+  --highlight-edge: var(--hi);
+  --hour-1: var(--sky);
+  --hour-2: var(--sky);
+  --hour-3: var(--sky);
+  --hour-4: var(--sky);
+  --hour-arc: var(--sky);
+  --hour-horizon: var(--lamp-foot);
+  --hour-lamp: var(--lamp);
+  --ink-4: var(--ink-3);
+  --journal-color: var(--ink-2);
+  --lh-display: var(--lh-h1);
+  --lh-meta: var(--lh-kicker);
+  --line-2: var(--line);
+  --line-page: var(--line);
+  --line-page-2: var(--line);
+  --lum-base: var(--page-2);
+  --lum-bg: var(--page);
+  --lum-cloth: var(--page-3);
+  --lum-coral: var(--gold);
+  --lum-cyan: var(--yumi);
+  --lum-glass: var(--page-2);
+  --lum-glass-bd: var(--line);
+  --lum-glass-bd-2: var(--line);
+  --lum-glass-blur: 0px;
+  --lum-glass-raised: var(--page-2);
+  --lum-gold: var(--gold);
+  --lum-gold-d: var(--gold);
+  --lum-gold-ink: var(--on-gold);
+  --lum-gold-l: var(--gold);
+  --lum-ink: var(--ink);
+  --lum-ink-2: var(--ink-2);
+  --lum-ink-3: var(--ink-3);
+  --lum-ink-4: var(--ink-3);
+  --lum-mono: var(--font-mono);
+  --lum-r-card: var(--r-card);
+  --lum-r-pill: var(--r-pill);
+  --lum-rose: var(--ink-2);
+  --lum-sans: var(--font-body);
+  --lum-serif: var(--font-display);
+  --lum-star: var(--gold-star);
+  --margin-rule: color-mix(in srgb, var(--ink-3) 40%, transparent);
+  --marginalia-color: var(--ink-2);
+  --mark-glow: var(--gold-star);
+  --meta: var(--ink-3);
+  --motion-base: var(--dur);
+  --muted: var(--on-night-2);
+  --nav-blur: 0px;
+  --nav-frost: var(--page);
+  --nav-solid: var(--page);
+  --on-ground: var(--on-night);
+  --on-ground-2: var(--on-night-2);
+  --on-ground-3: var(--on-night-3);
+  --on-teal: var(--on-night);
+  --orb-deep: var(--gold-ink);
+  --orb-glow: var(--gold-star);
+  --orb-hi: var(--gold-star);
+  --panel-yumi: var(--page-2);
+  --paper: var(--page);
+  --question-color: var(--ink-2);
+  --radius: var(--r-card);
+  --radius-lg: var(--r-field);
+  --radius-md: var(--r-card);
+  --radius-pill: var(--r-pill);
+  --radius-sm: var(--r-spine);
+  --radius-xl: var(--r-sheet);
+  --register-journal: var(--ink-2);
+  --register-marginalia: var(--ink-2);
+  --register-question: var(--ink-2);
+  --river: var(--ink-2);
+  --river-l: var(--ink-2);
+  --shadow-1: var(--card-hi);
+  --shadow-2: var(--card-hi);
+  --shadow-d: var(--shadow-float);
+  --shadow-page: var(--card-hi);
+  --shadow-spotlight: var(--shadow-float);
+  --shadow-yumi: var(--shadow-float);
+  --shelf-cavity: var(--page-3);
+  --spine-cloth: var(--page-3);
+  --star-gold: var(--gold-star);
+  --status-read: var(--ink-3);
+  --status-reading: var(--gold);
+  --status-will: transparent;
+  --sunk: var(--page-3);
+  --sunk-d: var(--sky);
+  --surface: var(--page-2);
+  --surface-2: var(--page-3);
+  --surface-d: var(--umber);
+  --surface-d2: var(--umber-2);
+  --teal: var(--yumi);
+  --teal-on-ground: var(--yumi);
+  --text-d: var(--on-night);
+  --text-on-dark: var(--on-night);
+  --thread: var(--stem-sky);
+  --thread-color: var(--stem-sky);
+  --thread-color-faint: color-mix(in srgb, var(--stem-sky) 65%, transparent);
+  --tradition-ground: var(--page-2);
+  --tradition-inner-light: var(--page-2);
+  --u-chip: var(--page-3);
+  --u-cloth-2: var(--page-3);
+  --u-gathered: var(--page-3);
+  --u-ground-2: var(--page-3);
+  --u-orb-hi: var(--gold-star);
+  --u-panel-1: var(--page-2);
+  --u-panel-2: var(--page-3);
+  --u-seg-2: var(--page-3);
+  --u-sheet-1: var(--page-2);
+  --u-sheet-2: var(--page-3);
+  --u-shot-1: var(--page-3);
+  --u-shot-2: var(--ink-3);
+  --u-spread-2: var(--page-3);
+  --u-teal-deep: var(--yumi);
+  --u-teal-mid: var(--yumi);
+  --u-toggle-off: var(--page-3);
+  --u-white: var(--page-2);
+  --vr-card: var(--page-2);
+  --vr-field: var(--page);
+  --vr-gold: var(--gold);
+  --vr-gold-d: var(--gold);
+  --vr-gold-hi: var(--gold);
+  --vr-gold-ink: var(--on-gold);
+  --vr-ink: var(--ink);
+  --vr-ink-2: var(--ink-2);
+  --vr-ink-3: var(--ink-3);
+  --vr-line: var(--line);
+  --vr-orb-hi: var(--page-2);
+  --vr-rose: var(--ink-2);
+  --wash: color-mix(in srgb, var(--ink) 5%, transparent);
+  --wash-page: color-mix(in srgb, var(--ink) 5%, transparent);
+  --wheat-ear-1: var(--gold-star);
+  --wheat-ear-2: var(--gold);
+  --wheat-ear-far-1: var(--gold-star);
+  --wheat-ear-far-2: var(--gold-ink);
+  --wheat-far-1: var(--page-3);
+  --wheat-far-2: var(--ink-3);
+  --wheat-glow: color-mix(in srgb, var(--gold-star) 28%, transparent);
+  --wheat-near-1: var(--gold);
+  --wheat-near-2: var(--gold-ink);
+  --wheat-sky-1: var(--page-2);
+  --wheat-sky-2: var(--page);
+  --wheat-sky-3: var(--page-3);
+  --wheat-soil-1: transparent;
+  --wheat-soil-2: color-mix(in srgb, var(--sky) 22%, transparent);
+  --window-bg: var(--sky);
+  --window-line: color-mix(in srgb, var(--gold-star) 16%, transparent);
+  --wordmark: var(--ink);
+}
+
+/* §2 — EVENING (LOOK-1b, ruled 4 Dec 2026, E2; LOOK-1c, ruled 21 and 22 Dec 2026). Evening is the mood with no data-mood
+   attribute (the stored value stays 'night'); it is also the first mood of a reader with no stored mood. It INHERITS
+   Day's values from :root above and overrides only this list. LOOK-1c: under the sky, Evening is the dark brown the old
+   Night mood had: the page, the surfaces, the lettering, the lines, the gold ink, Yumi's panel (--sky), the light on
+   things, the Bloom and the shadows are Night's values (7038b9c, v3.358). The sky keeps LOOK-1b's: its own colour, its
+   foot (E3) and the band's fade (E4), whose last stop is the page and whose rose runs straight into it (its lightest stop
+   taken out, ruled 22 Dec). Nothing here reads the phone's colour setting. */
+html:not([data-mood="day"]) {
+  --page:   #1F140C;
+  --page-2: #33241A;
+  --page-3: #46321F;
+  --ink:    #FBF4E6;
+  --ink-2:  #CDBBA5;
+  --ink-3:  #BFAB94;
+  --line:   rgba(255,255,255,.14);
+  --gold-ink: #E3B88A;
+  --sky:      #1C120A;
+  --hi:       rgba(255,255,255,.07);
+  --card-hi:  inset 0 1px 0 rgba(255,255,255,.07);
+  --grain-op:    .22;
+  --grain-blend: screen;
+  --bl-core:   #FDFAF3;
+  --bl-gold:   #C79A3A;
+  --bl-light:  #DFB759;
+  --bl-wisdom: #F8E078;
+  --bl-theory: #F0A88A;
+  --bl-emp:    #F8C8AA;
+  --bl-edge:   rgba(255,241,210,0);
+  --shadow-float: 0 10px 30px rgba(0,0,0,.5);
+  --scrim:        rgba(15,9,4,.7);
+  color-scheme: dark;
+  --tk-top:     #060F22;
+  --tk-sun:     radial-gradient(92% 52% at 50% 112%,rgba(240,150,110,.42) 0%,rgba(196,84,110,.3) 26%,rgba(120,62,134,.16) 56%,rgba(0,0,0,0) 80%);
+  --sky-blue:   #0A1730;
+  --sky-ground: linear-gradient(0deg, rgba(206,92,124,.92) 0, rgba(176,74,132,.62) 70px, rgba(120,60,132,.26) 140px, rgba(0,0,0,0) 205px);
+  --band-fade:  var(--page) 0, #CF6B8E 24.32px, #7A3F88 38.4px, #2C2560 51.2px, #0A1730 64px;
+}
+/* L1.2 M9, restored by LOOK-1c (22 Dec 2026): rooms on a fixed LIGHT ground keep Day's values in both moods, since
+   Evening's lettering is now light: the Arcs list and the arc interior (their list as at 7038b9c), and the sub-theory
+   draft page and workshop (.stb-warm-dim, components.css). In Day it changes nothing. The §6 aliases are re-declared for
+   them in the list above and resolve against these. */
+.arcs.lum-amber-deep,
+.arcfield,
+.stb-warm-dim {
+  --page:   #FBF8F1;
+  --page-2: #FFFFFF;
+  --page-3: #EFE9DC;
+  --ink:    #2B1B10;
+  --ink-2:  #6A5646;
+  --ink-3:  #6A5646;
+  --line:   rgba(43,27,16,.14);
+  --gold:     #F2B72E;
+  --gold-ink: #7A4520;
+  --on-gold:  #2B1B10;
+  --sky:      #2B1E12;
+  --stem:     #3D6446;
+  --lamp:     radial-gradient(120% 70% at 50% -10%, rgba(92,59,33,.55), rgba(92,59,33,0) 60%);
+  --sky-a:    var(--lamp-foot);
+  --sky-b:    var(--lamp);
+  --sky-blue:  #1D5AA6;
+  --sky-burst: rgba(255,196,110,.95) 0%, rgba(250,124,92,.82) 18%, rgba(226,82,112,.66) 40%, rgba(178,78,150,.34) 62%, rgba(0,0,0,0) 80%;
+  --on-sky-2:  #E3ECF8;
+  --on-sky-3:  #D6E3F5;
+  --spill:    linear-gradient(180deg, rgba(92,59,33,.16), rgba(92,59,33,0) 140px);
+  --hi:       rgba(255,255,255,.55);
+  --card-hi:  inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(42,30,16,.05);
+  --grain-op:    .08;
+  --grain-blend: multiply;
+  --bl-core:   #FFF8E6;
+  --bl-gold:   #B06F12;
+  --bl-light:  #E0A030;
+  --bl-wisdom: #F8DF86;
+  --bl-theory: #E8845E;
+  --bl-emp:    #F0B48C;
+  --bl-edge:   rgba(42,30,16,.56);
+  --shadow-float: 0 10px 30px rgba(28,18,9,.18);
+  --scrim:        rgba(15,9,4,.6);
+  color-scheme: light;
+}
+
+/* The theory layer (behind the switch; re-pointed when arcs return) and the not-a-look tokens — untouched at L1. */
+:root {
+
+  /* AES-2 · the world margin. How much twilight shows around a lit sheet, so a
+     page reads as a sheet ON the world rather than as the world itself. */
+  --sheet-gap:     18px;
+
+            /* soil gradient, base */
+
+  /* AES / B3 rider · --m1 ON PARCHMENT. #D9B24A measures 1.92:1 as a mark FILL
+     on the parchment field (#FDF9EE) — below the 3:1 non-text floor. The
+     ratified --m1 is NOT changed (it is correct on the dark world); instead the
+     two light-ground consumers scope this darker variant, the --teal-on-ground
+     precedent. Recon confirmed the blast radius is exactly the arc-interior
+     field and Home's mini-field — the mark picker and .itx-root render on DARK
+     and must keep the ratified value.
+
+     B3 SESSION 2 — DARKENED ONE STEP. Session 1 shipped #B08A25 at 3.067:1: over
+     the 3:1 floor, but with no margin at all. #9D7A20 measures 3.81:1 — the same
+     hue, one step down, with room to spare.
+     AND ITS EDGE, which session 1 missed: --m1-edge feeds --subtheory-{1,6,11,16}-edge
+     (:377-392, :706-721), so it renders on these very surfaces. #A67F1E measures
+     3.517:1 on parchment — DARKER than the new fill, which would INVERT the carve
+     (an edge is a shadow, never a highlight). #725814 keeps the edge at 0.50x the
+     fill's luminance — the ratified #D9B24A/#A67F1E pair sits at 0.4965 and this
+     at 0.5005, i.e. the same ratio to three places, not literally identical — so
+     the carve reads on parchment the way it reads on the dark world. */
+  --m1-on-ground:      #9D7A20;
+  --m1-edge-on-ground: #725814;
+
+  --m1:            #D9B24A;  --m1-edge: #A67F1E;   /* gold       */
+  --m2:            #C75434;  --m2-edge: #94371F;   /* terracotta */
+  --m3:            #7C8B4F;  --m3-edge: #556032;   /* olive      */
+  --m4:            #3E8A83;  --m4-edge: #266059;   /* teal       */
+  --m5:            #B07514;  --m5-edge: #7D5109;   /* ochre      */
+
+  /* == PALETTE-X — the ten mark pigments (ARC STANDARD S1, 2026-07-22) =======
+     Preston's felt ruling at the mockup's Stage 1 review expands the mark
+     pigment family 5 -> 10, and R-2 (same day) RETIRES GOLD AS A PIGMENT:
+     gold is attention / coal / harvest ONLY, never identity. A pigment never
+     glows. Named, never numbered.
+
+     ADDITIVE. --m1..--m5 and --subtheory-1..16 above are NOT re-pointed — the
+     book constellation, the spotlight chips and the legacy mark picker all
+     still read them. These ten are a separate set the composed mark reads.
+
+     AA — measured at the WORST case, the vellum sheet FOOT (--card-2 #F6EFDC),
+     which is the harder end for dark marks (the sheet top is the easy one:
+     moss passed there at 3.22 and FAILED here at 2.96 before it was re-tuned).
+     Floor = 3:1, the WCAG graphical-object minimum. 20/20 PASS, band
+     3.23-4.62 — deliberately narrow, so no pigment reads heavier than another
+     at field distance.
+
+       pigment       fill      hue   vs foot   edge      edge vs foot
+       madder       #B8425A    348    4.62    #85293D      7.68
+       terracotta   #C75434     13    3.86    #94371F      6.48
+       ochre        #A65F10     32    4.29    #74400A      7.38
+       olive        #7C8B4F     75    3.23    #556032      5.89
+       moss         #55913F    104    3.32    #3B682B      5.72
+       verdigris    #3C9257    139    3.36    #1F6334      6.33
+       teal         #3E8A83    174    3.54    #266059      6.31
+       lapis        #4A7BB8    213    3.80    #2F5484      6.72
+       iris         #7A6BB8    252    3.96    #55447E      7.28
+       plum         #A85A8E    320    4.05    #7A3D64      6.83
+
+     Anchors: terracotta / olive / teal are --m2/--m3/--m4 RAW and unchanged.
+     Ochre is --m5 SHIFTED #B07514 -> #A65F10 (hue 37 -> 32) — a SPACING change,
+     not an AA change (raw ochre passes at 3.39): at 5-wide ochre 37 could
+     coexist with gold 43; at 10-wide six degrees is a collision. Raw --m1 gold
+     #D9B24A measures 1.76:1 on the foot and could never have touched this
+     sheet. RUST is deliberately absent — it lands at hue ~15-20, on top of
+     terracotta; IRIS holds the blue-violet gap instead. */
+  --pig-madder:     #B8425A;  --pig-madder-edge:     #85293D;
+  --pig-terracotta: #C75434;  --pig-terracotta-edge: #94371F;
+  --pig-ochre:      #A65F10;  --pig-ochre-edge:      #74400A;
+  --pig-olive:      #7C8B4F;  --pig-olive-edge:      #556032;
+  --pig-moss:       #55913F;  --pig-moss-edge:       #3B682B;
+  --pig-verdigris:  #3C9257;  --pig-verdigris-edge:  #1F6334;
+  --pig-teal:       #3E8A83;  --pig-teal-edge:       #266059;
+  --pig-lapis:      #4A7BB8;  --pig-lapis-edge:      #2F5484;
+  --pig-iris:       #7A6BB8;  --pig-iris-edge:       #55447E;
+  --pig-plum:       #A85A8E;  --pig-plum-edge:       #7A3D64;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* Stage 5.4: arc-web spine + node tokens. */
+  --arc-web-spine-width: 2px;
+  --arc-web-node-cover-height: 100px;
+  --arc-web-node-gap: var(--sp-5);
+
+  /* =====================================================================
+     Stage 5.6 sub-step 2: Register tokens + saturation variants.
+
+     Nine traditions (theory, wisdom, empirical, history, memoir, novel,
+     poetry, place, practice) plus 'unassigned' as the 10th case (which
+     renders no glyph at all, so no token needed). See
+     docs/knowledge-arcs/shelf-and-field-decisions.md §1.
+
+     Three registers reuse existing palette anchors (theory = cherry oak
+     via --br-deep, wisdom = gold, memoir = water via --river). Three
+     are derived via color-mix from existing tokens (history = bronze,
+     empirical = clay, practice = paper-and-ink). Three are new hex
+     values where the existing palette had no anchor (novel = wheat,
+     poetry = indigo, place = tea).
+
+     Saturation variants follow the pattern from Stage 5.1: color-mix
+     toward --bg at three discrete ratios. Light = 30/70 (book is in
+     the shelf but barely engaged), mid = 65/35 (actively reading or
+     noting), deep = pure register color (deeply worked through).
+     Discrete bands not continuous opacity — saturation differences
+     at 20px corner-glyph size don't read continuously.
+
+     The 'unassigned' tradition deliberately has NO token here. The
+     renderer (sub-step 3) returns empty string for unassigned books;
+     the cover renders without a corner glyph, which is itself a
+     signal per the §2.6 "empty space is a real signal" principle.
+     ===================================================================== */
+
+  /* Base register colors -- 6 reused/derived, 3 new */
+  --register-theory:    var(--br-deep);
+  --register-wisdom:    var(--gold);
+  --register-memoir:    var(--river);
+  --register-history:   color-mix(in srgb, var(--gold) 60%, var(--br-deep) 40%);
+  --register-empirical: color-mix(in srgb, var(--gold-text) 50%, var(--br-deep) 50%);
+  --register-practice:  color-mix(in srgb, var(--ink-2) 60%, var(--ink-4) 40%);
+  --register-novel:     #c9a85a;
+  --register-poetry:    #3a3573;
+  --register-place:     #5a6b3a;
+
+  /* Light variant -- 30% register color + 70% bg */
+  --register-theory-light:    color-mix(in srgb, var(--register-theory) 30%, var(--bg) 70%);
+  --register-wisdom-light:    color-mix(in srgb, var(--register-wisdom) 30%, var(--bg) 70%);
+  --register-empirical-light: color-mix(in srgb, var(--register-empirical) 30%, var(--bg) 70%);
+  --register-history-light:   color-mix(in srgb, var(--register-history) 30%, var(--bg) 70%);
+  --register-memoir-light:    color-mix(in srgb, var(--register-memoir) 30%, var(--bg) 70%);
+  --register-novel-light:     color-mix(in srgb, var(--register-novel) 30%, var(--bg) 70%);
+  --register-poetry-light:    color-mix(in srgb, var(--register-poetry) 30%, var(--bg) 70%);
+  --register-place-light:     color-mix(in srgb, var(--register-place) 30%, var(--bg) 70%);
+  --register-practice-light:  color-mix(in srgb, var(--register-practice) 30%, var(--bg) 70%);
+
+  /* Mid variant -- 65% register color + 35% bg */
+  --register-theory-mid:    color-mix(in srgb, var(--register-theory) 65%, var(--bg) 35%);
+  --register-wisdom-mid:    color-mix(in srgb, var(--register-wisdom) 65%, var(--bg) 35%);
+  --register-empirical-mid: color-mix(in srgb, var(--register-empirical) 65%, var(--bg) 35%);
+  --register-history-mid:   color-mix(in srgb, var(--register-history) 65%, var(--bg) 35%);
+  --register-memoir-mid:    color-mix(in srgb, var(--register-memoir) 65%, var(--bg) 35%);
+  --register-novel-mid:     color-mix(in srgb, var(--register-novel) 65%, var(--bg) 35%);
+  --register-poetry-mid:    color-mix(in srgb, var(--register-poetry) 65%, var(--bg) 35%);
+  --register-place-mid:     color-mix(in srgb, var(--register-place) 65%, var(--bg) 35%);
+  --register-practice-mid:  color-mix(in srgb, var(--register-practice) 65%, var(--bg) 35%);
+
+  /* Deep variant -- pure register color (Band 3 = 5+ notes) */
+  --register-theory-deep:    var(--register-theory);
+  --register-wisdom-deep:    var(--register-wisdom);
+  --register-empirical-deep: var(--register-empirical);
+  --register-history-deep:   var(--register-history);
+  --register-memoir-deep:    var(--register-memoir);
+  --register-novel-deep:     var(--register-novel);
+  --register-poetry-deep:    var(--register-poetry);
+  --register-place-deep:     var(--register-place);
+  --register-practice-deep:  var(--register-practice);
+
+                     /* question gravity glow */
+  --tradition-theory-halo: #F0A88A;
+  --tradition-wisdom-halo: #F8E078;
+  --tradition-empirical-halo: #F8C8AA;
+  --tradition-history-halo: #E8B068;
+  --tradition-memoir-halo: #C5D080;
+  --tradition-novel-halo: #F5BACE;
+  --tradition-poetry-halo: #8590D8;
+  --tradition-place-halo: #98D4B0;
+  --tradition-practice-halo: #B8896C;
+
+  /* ===================================================================
+     RD-1 · THE JEWEL COLLAPSE (R-POLISH B2, 2026-07-19).
+     RE-FROZEN AT FIVE. The sixteen colorful pastels are RETIRED; the mark
+     palette is now the five ratified jewel tokens. Preston UNFROZE the
+     sixteen for this ruled batch only -- a ruled L3 batch is the freeze's
+     sanctioned edit -- and the result is RE-FROZEN here at the new five.
+     Casual drift is forbidden again from this line forward: changing these
+     requires another ruled batch, not a passing tune.
+
+     WHY: the candy pastels were authored for a dark stage and fail on the
+     parchment field (P-C, the candy-palette leak). The jewels are the
+     gold-channel family the L3 legibility proof passed at 36-mark density.
+
+     THE MAPPING IS DETERMINISTIC AND STABLE -- N -> m((N-1) mod 5)+1:
+        1,6,11,16 -> m1 gold        2,7,12 -> m2 terracotta
+        3,8,13    -> m3 olive       4,9,14 -> m4 teal
+        5,10,15   -> m5 ochre
+     The renderer picks N by id-hash, so an existing sub-theory keeps its N
+     and therefore lands on ONE fixed jewel: identities stay stable across
+     the change, which is what the ruling required. Five jewels across
+     sixteen slots means hue no longer uniquely identifies a sub-theory --
+     by design: GLYPH SHAPE carries the remaining distinction (the 16-shape
+     _ST_MARK_TABLE is untouched, so every slot is still visually distinct).
+
+     SCOPE NOTE: this collapses the DEFAULT palette only. The two OPT-IN
+     alternates ([data-st-palette="muted"|"colorful"], below) are user-chosen
+     and deliberately left on their own values -- retiring a palette a user
+     explicitly selected is a different decision, not this batch's. Their
+     candy is therefore still reachable by choice, never by default.
+
+     Renderer indexes var(--subtheory-N), N = colorIdx + 1 (unchanged). */
+  --subtheory-1:  var(--m1);
+  --subtheory-2:  var(--m2);
+  --subtheory-3:  var(--m3);
+  --subtheory-4:  var(--m4);
+  --subtheory-5:  var(--m5);
+  --subtheory-6:  var(--m1);
+  --subtheory-7:  var(--m2);
+  --subtheory-8:  var(--m3);
+  --subtheory-9:  var(--m4);
+  --subtheory-10: var(--m5);
+  --subtheory-11: var(--m1);
+  --subtheory-12: var(--m2);
+  --subtheory-13: var(--m3);
+  --subtheory-14: var(--m4);
+  --subtheory-15: var(--m5);
+  --subtheory-16: var(--m1);
+
+  /* The companion DEEP tones drive each mark's INNER-DESIGN STROKES. Under the
+     collapse they follow their own jewel so a mark reads as one object rather
+     than a jewel body wearing a stranger's outline. Deep variants of the five,
+     re-frozen with them. */
+  --subtheory-1-edge:  var(--m1-edge);
+  --subtheory-2-edge:  var(--m2-edge);
+  --subtheory-3-edge:  var(--m3-edge);
+  --subtheory-4-edge:  var(--m4-edge);
+  --subtheory-5-edge:  var(--m5-edge);
+  --subtheory-6-edge:  var(--m1-edge);
+  --subtheory-7-edge:  var(--m2-edge);
+  --subtheory-8-edge:  var(--m3-edge);
+  --subtheory-9-edge:  var(--m4-edge);
+  --subtheory-10-edge: var(--m5-edge);
+  --subtheory-11-edge: var(--m1-edge);
+  --subtheory-12-edge: var(--m2-edge);
+  --subtheory-13-edge: var(--m3-edge);
+  --subtheory-14-edge: var(--m4-edge);
+  --subtheory-15-edge: var(--m5-edge);
+  --subtheory-16-edge: var(--m1-edge);
+
+  /* Stage 5.2 presence dial. 1j shipped at 0.22 with the 70-stalk
+     denser field; 0.22 is the calibrated floor for the visible-ground
+     model (wheat reads in margins and card gutters). Ceiling ~0.32
+     before the field stops feeling atmospheric. Values below ~0.12
+     are effectively invisible on the wheat-cream + 5.1-grain
+     background. Tune from 0.22. */
+  --field-presence: 0.22;
+
+  /* --- SCAN surface: camera-chrome family (ground-independent) --- */
+  /* The viewfinder is always a dark camera regardless of the app ground, so
+     these are literal (not re-pointed in the dark block). DISTINCT from the
+     LIGHT --glass/--glass-2 nav chrome above: the camera needs a near-black
+     ground + dark translucent controls + a warm off-white ink over live video. */
+  --scan-cam-bg:    #0c0a07;                 /* camera fill / letterbox */
+  --scan-glass:     rgba(20,14,7,.62);       /* viewfinder control fill */
+  --scan-glass-2:   rgba(28,20,10,.82);      /* stronger chrome (torch tip, receipt) */
+  --scan-on-dark:   #f6efe0;                 /* ink over live video */
+  --scan-on-dark-2: rgba(246,239,224,.62);   /* secondary ink over live video */
+  /* typeset cloth-cover fallback (no external image) — cover slot + ink */
+  --scan-cloth-1:   #e3d8c1;                 /* cover cloth, light (== --board-face) */
+  --scan-cloth-2:   #d3c4a6;                 /* cover cloth, shade */
+  --scan-cover-ink: #3a2c17;                 /* serif title ink on the cloth cover */
+  --scan-cover-meta:#6b5b3c;
+
+  /* --- R9b Lane G (S5): the PROFILE-GALAXY planet hue wheel. A DIVERSE muted full-spectrum wheel
+     (warm + slate/steel blue + dusty teal + plum + sage + olive), deterministic per slug, shared across
+     the category and lens modes. Muted saturation throughout so the gold value-lines/stars/specks keep
+     hierarchy over any planet fill. AA-verified as TEXT on the night ground (#1c1209): 5.49-8.03:1, all
+     >= AA 4.5 (min = plum). Gold-hierarchy checked: a lit gold line (0.56) out-luminates every planet fill
+     (<=0.10). The -d deep companions are the panel-header / catcard-rail / sublink-dot tone on light. */
+  --pf-hue-1:#d3a35a;  --pf-hue-1d:#7a5a1e;  /* amber      */
+  --pf-hue-2:#cf8560;  --pf-hue-2d:#83421f;  /* terracotta */
+  --pf-hue-3:#cc8a94;  --pf-hue-3d:#8a4650;  /* rose       */
+  --pf-hue-4:#a880a0;  --pf-hue-4d:#63385e;  /* plum       */
+  --pf-hue-5:#8496bb;  --pf-hue-5d:#3c4d78;  /* slate blue */
+  --pf-hue-6:#5fa89e;  --pf-hue-6d:#2c6a60;  /* dusty teal */
+  --pf-hue-7:#90ac7e;  --pf-hue-7d:#46603a;  /* sage       */
+  --pf-hue-8:#a9a45e;  --pf-hue-8d:#5f5b1e;  /* olive      */
+  --pf-hue-9:#c08f6e;  --pf-hue-9d:#6e4a2c;  /* clay       */
+  --pf-hue-10:#7fa4c2; --pf-hue-10d:#3e5a78;
+}
+
+/* §7 — [data-ground="dark"] carries no token lines after L1 (the mood owns every value); the selector is
+   kept because views.js still writes it on 16 routes. .app-nav and .spotlight-panel follow the mood. */
+[data-ground="dark"] {}
+/* §2 — Yumi's panel is always sky: its scope maps the paper tokens onto the sky set. */
+.yumi-panel { --page:var(--sky); --page-2:var(--umber); --page-3:var(--umber-2); --ink:var(--on-night); --ink-2:var(--on-night-2); --ink-3:var(--on-night-3); --line:var(--line-night); --gold:var(--gold-star); --gold-ink:var(--gold-star); --on-gold:var(--sky); }
+/* §2 — the Bloom on paper: the --bl-* set. */
+.yumi-bloom { --gold:var(--bl-gold); --gold-light:var(--bl-light); --text-on-dark:var(--bl-core); --tradition-wisdom-halo:var(--bl-wisdom); --tradition-theory-halo:var(--bl-theory); --tradition-empirical-halo:var(--bl-emp); }
+
+html {
+  /* §8 — the web splash: the page colour paints before anything else loads. */
+  background: var(--page);
+}
+body {
+  /* Stage 5.1: body bg is transparent so the page-light/grain pseudo
+     (rendered at z-index: -1 in the root stacking context) shows
+     through. The --color-surface fill moves into body::before's
+     stacked background as the bottom-most layer; the page still
+     reads as opaque wheat. No isolation: isolate, no position
+     declaration -- the global stacking model is byte-for-byte
+     unchanged from pre-5.1. */
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--lk-base);   /* LOOK-1a L12: the base reading size (the browser's 16px) through the one scale value */
+}
+/* §3 (L1.1) — no button or field falls to the UA or system face (F4: `font:inherit` itself is Stage 2). */
+button, input, textarea, select { font-family: inherit; }
+/* §3 — headings default to 600. LOOK-1a (L2): DM Sans now ships 400 / 500 / 600 / 700, so a 700 is the real bold, never synthesised. */
+b, strong, h1, h2, h3, h4, h5, h6, th { font-weight: 600; }
+
+/* =====================================================================
+   Stage 5.1 -- Page light + grain pseudo-element (A1.2, A2.1).
+
+   ONE pseudo-element, not two. The pseudo carries the full page
+   ground: three grain layers on top, the radial glow beneath them,
+   and --color-surface as the bottom solid fill. This makes the
+   pseudo fully opaque, so body's transparent background reveals
+   it without needing a body-level stacking context.
+
+   Stack order in the CSS background list paints FIRST-LISTED ON
+   TOP, so the layers below are written from-viewer-out:
+   1. Grain layer A (tight, --ink-3 3%)
+   2. Grain layer B (medium, --br-deep 2%)
+   3. Grain layer C (wide, --ink-2 2%)
+   4. Radial glow (warm peak at 12% 8%, A1.2)
+   5. --color-surface fill (the page wheat ground)
+
+   Grain bands run at 45deg = UPPER-LEFT to LOWER-RIGHT (parallel to
+   the light rake set in the C1 light-direction comment). Strength
+   ~2/10 -- felt, not seen.
+
+   The pseudo:
+   - position: fixed (does not scroll-detach)
+   - inset: 0 (covers the full viewport)
+   - pointer-events: none (never intercepts clicks)
+   - z-index: -1 (resolves in the root html stacking context, at
+     step 2, BELOW body's transparent box in step 3 -- so it shows
+     through. Yumi panel/toggle at z=9998/9999 and mobile overlays
+     at z=99/100 all paint at root steps 6-7 above the pseudo, same
+     as pre-5.1).
+
+   Pure CSS, no raster asset, no new file in assets/, index.html
+   not modified.
+   ===================================================================== */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  /* Umber BRIGHT page ground: a faint warm grain over the flat page fill.
+     The dark-study ground is the [data-ground="dark"]::before override just
+     below (it swaps in --ground-grad). The old wheat radial and its three
+     hardcoded honey stops are retired here in favour of the --page token. */
+  background:var(--page);
+}
+
+/* THE HOUR, REFINED -- the world ground. Swaps the bright page for the twilight
+   arc whenever the active route set data-ground="dark" on <body>. Higher
+   specificity (attr + element + pseudo) than the base body::before.
+
+   GROUND MECHANISM (pre-ruled by the B1-FIX brief): this is a FIXED-POSITION
+   LAYER (the pseudo above is position:fixed), NOT background-attachment:fixed.
+   The reference mockup uses background-attachment:fixed on <body>; that is
+   BROKEN ON iOS (it collapses to scroll, tearing the gradient), so the mockup's
+   VALUES are adopted and its MECHANISM is not. --ground-grad resolves to
+   lamp radial + horizon radial + the twilight arc, painted over the --ground
+   fill; no vignette, per the canon. */
+body[data-ground="dark"]::before {
+  /* L1: no override — the mood paints the same --page ground on every route. */
+}
+
+/* THE HOUR, REFINED -- the grain. A STATIC layer (it neither animates nor
+   parallaxes), held at .015 so it is felt and not seen. Kept as its own
+   pseudo rather than another background layer on ::before so the ground
+   gradient and the texture can be tuned independently -- and so the
+   SCROLL-PERF lever is a single opacity value: if the layer + grain +
+   nav backdrop-blur trio ever stutters at 1920, THIS lightens first.
+   position:fixed + z-index:-1 puts it in the same root stacking step as the
+   ground, above it in paint order, still below <nav> and #app. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--grain-op);
+  mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+/* 9b-iii: MUTED constellation palette (frozen sheet). A global remap activated
+   by [data-st-palette="muted"] on the document root, so constellation marks AND
+   spotlight chips follow the same toggle. Colorful is the default (no attribute
+   / "colorful"). Token NAMES unchanged -- only the resolved values shift. The
+   picker's own swatches use literal colorful hexes, so they are immune. */
+[data-st-palette="muted"] {
+  --subtheory-1:  #8fcdc3; --subtheory-1-edge:  #4f9389;
+  --subtheory-2:  #a9bfe3; --subtheory-2-edge:  #5d76a8;
+  --subtheory-3:  #e0a099; --subtheory-3-edge:  #b2625a;
+  --subtheory-4:  #e3b964; --subtheory-4-edge:  #a8781f;
+  --subtheory-5:  #9accd6; --subtheory-5-edge:  #5d99a8;
+  --subtheory-6:  #ecd494; --subtheory-6-edge:  #b09238;
+  --subtheory-7:  #b0b5e0; --subtheory-7-edge:  #6d74b8;
+  --subtheory-8:  #f2b8cc; --subtheory-8-edge:  #c97f9b;
+  --subtheory-9:  #b5cf9e; --subtheory-9-edge:  #74955c;
+  --subtheory-10: #b9a8dc; --subtheory-10-edge: #7e69ad;
+  --subtheory-11: #c4b2e0; --subtheory-11-edge: #8a76b8;
+  --subtheory-12: #d2d89e; --subtheory-12-edge: #9aa35e;
+  --subtheory-13: #a5d2bc; --subtheory-13-edge: #62a386;
+  --subtheory-14: #e2aabb; --subtheory-14-edge: #b87490;
+  --subtheory-15: #ddc9a0; --subtheory-15-edge: #a68f5e;
+  --subtheory-16: #e7b3a8; --subtheory-16-edge: #bb7e6e;
+}
+
+/* 9b-iii: explicit COLORFUL re-assert so a subtree can force the identity hues
+   even when the page root is muted -- the picker's color swatches set
+   data-st-palette="colorful" on themselves so they always read colorful
+   (ruling: swatches show identity hues regardless of the global palette). */
+/* RD-1 · THE JEWEL COLLAPSE ALSO LANDS HERE — and this block is the one that
+   actually matters. views.js:13777 reads
+   `ls('praxis_constellation_palette', 'colorful')`, so "colorful" is the SHIPPED
+   DEFAULT, not an opt-in: this selector shadows :root for every user who has not
+   explicitly chosen "muted". Collapsing only :root left the candy fully live --
+   measured, the field still painted #C9D67E chartreuse and #E89BB4 rose after
+   the :root edit. Same deterministic mapping, N -> m((N-1) mod 5)+1.
+   "muted" below is left alone: it IS a genuine opt-in alternate.
+   Rider: views.js:10349 pins the mark-PICKER swatches to this palette so they
+   "show identity hues regardless of the global palette". Under the collapse the
+   picker therefore shows 16 shapes in 5 jewels -- correct, since shape now
+   carries the distinction, but worth seeing at the felt pass. */
+[data-st-palette="colorful"] {
+  --subtheory-1:  var(--m1); --subtheory-1-edge:  var(--m1-edge);
+  --subtheory-2:  var(--m2); --subtheory-2-edge:  var(--m2-edge);
+  --subtheory-3:  var(--m3); --subtheory-3-edge:  var(--m3-edge);
+  --subtheory-4:  var(--m4); --subtheory-4-edge:  var(--m4-edge);
+  --subtheory-5:  var(--m5); --subtheory-5-edge:  var(--m5-edge);
+  --subtheory-6:  var(--m1); --subtheory-6-edge:  var(--m1-edge);
+  --subtheory-7:  var(--m2); --subtheory-7-edge:  var(--m2-edge);
+  --subtheory-8:  var(--m3); --subtheory-8-edge:  var(--m3-edge);
+  --subtheory-9:  var(--m4); --subtheory-9-edge:  var(--m4-edge);
+  --subtheory-10: var(--m5); --subtheory-10-edge: var(--m5-edge);
+  --subtheory-11: var(--m1); --subtheory-11-edge: var(--m1-edge);
+  --subtheory-12: var(--m2); --subtheory-12-edge: var(--m2-edge);
+  --subtheory-13: var(--m3); --subtheory-13-edge: var(--m3-edge);
+  --subtheory-14: var(--m4); --subtheory-14-edge: var(--m4-edge);
+  --subtheory-15: var(--m5); --subtheory-15-edge: var(--m5-edge);
+  --subtheory-16: var(--m1); --subtheory-16-edge: var(--m1-edge);
+}

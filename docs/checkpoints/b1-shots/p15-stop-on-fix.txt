@@ -1,0 +1,13 @@
+
+[S] two devices, one with a page error, then a forced stop
+  PASS  S both devices open
+
+  STOPPED in [S]: forced stop inside a stage
+        page error [S] phone: Error: b1-forced-page-error
+                at eval (eval at <anonymous> (http://localhost:8801/__rig/bridge.js:32:26), <anonymous>:1:32)
+        page errors on phone: 1 -- Error: b1-forced-page-error
+        page errors on laptop: none
+
+p15-new: 1 / 1 passed, 0 failed, then STOPPED in [S]
+RIG-DONE
+RUNNER: p15-new took 10 s, 2026-11-28 15:48

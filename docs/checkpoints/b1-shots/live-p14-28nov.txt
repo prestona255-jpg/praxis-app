@@ -1,0 +1,44 @@
+=== "freire"  candidates=40  asked=22  ms=798  late=False
+   1. Education For Critical Consciousness (Continuum Impacts) [] / Paulo Freire / eds 21 / t0
+   2. Pedagogy of the Oppressed [Pedagogia do Oprimido] / Paulo Freire / eds 19 / t0
+   3. Literacy [] / Paulo Freire / eds 8 / t0
+   4. Pedagogy in process [Cartas à Guiné-Bissau] / Paulo Freire / eds 7 / t0
+   5. Pedagogia del Oprimido [] / Paulo Freire / eds 6 / t0
+   6. Freire and Education [] / Antonia Darder / eds 6 / t0
+   7. Cultural action for freedom [] / Paulo Freire / eds 5 / t0
+   8. The Politics of Education [] / Paulo Freire / eds 4 / t0
+   9. Ordem médica e norma familiar [] / Jurandir Freire Costa / eds 3 / t0
+   10. Pedagogy of Freedom [] / Paulo Freire / eds 3 / t0
+=== "fanon"  candidates=40  asked=10  ms=520  late=False
+   1. The wretched of the earth [Damnés de la terre] / Frantz Fanon / eds 84 / t0
+   2. Peau Noire, Masques Blancs [] / Frantz Fanon / eds 52 / t0
+   3. Dying Colonialism [An v de la révolution algérienne] / Frantz Fanon / eds 34 / t0
+   4. Toward the African revolution [Pour la révolution africaine] / Frantz Fanon / eds 24 / t0
+   5. Fanon [] / Adele Jinadu / eds 11 / t0
+   6. Fanon [] / Peter Geismar / eds 7 / t0
+   7. Fanon [] / David Caute / eds 7 / t0
+   8. Fanon [] / Nigel C. Gibson / eds 6 / t0
+   9. Fanon, Phenomenology and Psychology [] / Leswin Laubscher / eds 5 / t0
+   10. Fanon [] / John Edgar Wideman / eds 4 / t0
+=== "kafka"  candidates=40  asked=22  ms=718  late=False
+   1. Metamorphosis [] / Franz Kafka / eds 957 / t0
+   2. The Trial (Penguin Books. no. 907.) [Der Proceß] / Franz Kafka / eds 783 / t0
+   3. The Castle [Das Schloß] / Franz Kafka / eds 166 / t0
+   4. Amerika [] / Franz Kafka / eds 142 / t0
+   5. Briefe an Milena [] / Franz Kafka / eds 84 / t0
+   6. TAGEBUCHER 1910-1923 (GESAMMELTE WERKE Herausgegeben von Max Brod) [Tagebücher] / Franz Kafka / eds 76 / t0
+   7. Kafka on the Shore [海辺のカフカ] / 村上春樹 / eds 61 / t0
+   8. Short stories [] / Franz Kafka / eds 46 / t0
+   9. Letter to father [Brief an den Vater] / Franz Kafka / eds 37 / t0
+   10. Metamorphosis Annotated [] / Franz Kafka / eds 31 / t0
+=== "bell hooks"  candidates=40  asked=37  ms=1110  late=False
+   1. Feminism Is for Everybody [] / bell hooks / eds 22 / t0
+   2. Ain't I a Woman [] / bell hooks / eds 17 / t0
+   3. Yearning [] / bell hooks / eds 17 / t0
+   4. Feminist theory [] / Bell Hooks / eds 16 / t0
+   5. Talking back [] / bell hooks / eds 13 / t0
+   6. All About Love [] / bell hooks / eds 11 / t0
+   7. Black looks [] / bell hooks / eds 11 / t0
+   8. Sisters of the Yam [] / bell hooks / eds 10 / t0
+   9. The will to change [] / bell hooks / eds 10 / t0
+   10. Teaching to transgress [] / bell hooks / eds 10 / t0

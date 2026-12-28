@@ -1,0 +1,52 @@
+# About how many seconds each check takes, measured on Preston's laptop on 26 Dec 2026, plugged in.
+# tools/checks.ps1 -Part uses it for ONE thing: to even out the parts of GitHub's run. It never decides which checks run.
+# A suite that is not here counts as 60 and anything else as 1, so a new suite needs no line; a line for a check that is
+# gone, or one that cannot be read, is passed over; and with no file at all every check is still in exactly one part.
+# To refresh it, copy the numbers from the four "Praxis seconds" notes of a green run. One line each: seconds, check.
+  22 rig _template
+ 447 rig b2
+ 300 rig b3
+ 167 rig capture-circle
+  32 rig card-title
+ 175 rig d1a
+ 163 rig fb-1a
+ 117 rig fb-1a-extras
+  86 rig fix-a
+  52 rig forgotten-clock-ahead
+  54 rig forgotten-clock-behind
+  54 rig forgotten-lens
+  44 rig forgotten-merge-laptop
+  44 rig forgotten-merge-phone
+  38 rig forgotten-stale
+  90 rig lens-return
+  58 rig lens-return-more
+  40 rig lens-return-sky-day
+  41 rig lens-return-sky-evening
+  46 rig lens-return-sync-laptop
+  44 rig lens-return-sync-phone
+  90 rig look-1a
+ 165 rig look-1b
+  66 rig lost-send
+  13 rig motion-switch
+ 255 rig phone-gate
+ 261 rig r2
+  52 rig r3
+  21 rig rig-close
+  17 rig y1a
+  19 rig y1b
+  57 rig y2a
+  96 rig y2b
+ 130 rig y3
+  72 rig y4-asks
+  46 rig y4-consent
+  13 rig y4-hold
+  64 rig y4-keep
+ 217 rig y4-read
+  62 rig y4-resume
+  58 rig y4-sayback
+  32 rig y4-talk
+   5 harness lc2-test
+   2 harness kit-test
+   8 self rig-missing-suite
+  48 self join-refuses
+   2 self parts-exact

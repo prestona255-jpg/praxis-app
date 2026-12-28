@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1730">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Praxis">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- L1 (F1): the mood is read before first paint. LOOK-1b: Evening (it replaced Night; stored as 'night', and the
+     first mood) = no attribute; Day = html[data-mood="day"] and the Day theme-color, the sky's colour at the top. LOOK-1c: Evening's page is dark, so the color-scheme meta says dark and Day sets it to light here, before the body is read (the stylesheet says the same once it loads). Same storage shape as ls()/sv() (JSON), which load later with state.js. -->
+<script>
+(function () {
+  try {
+    if (JSON.parse(localStorage.getItem('praxis_mood')) === 'day') {
+      document.documentElement.setAttribute('data-mood', 'day');
+      var cs = document.querySelector('meta[name="color-scheme"]');
+      if (cs) { cs.setAttribute('content', 'light'); }
+      var tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) { tc.setAttribute('content', '#1D5AA6'); }
+    }
+  } catch (e) {}
+})();
+</script>
+<title>Praxis</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<!-- L1: the faces are self-hosted (assets/fonts, OFL) and precached by sw.js. LOOK-1a: one typeface, DM Sans; its 400 and 700 preload (the Fraunces preloads went with Fraunces). -->
+<link rel="preload" href="/assets/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/lumen-amber.css">
+<script src="/assets/marks.js" defer></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/components.css">
+<!-- R-POLISH foundation kit (SYS-1 space scale + TY-1 ramp + C-patterns control
+     canon + MO-1 motion + people components). Loads AFTER components.css so the
+     kit's own classes settle last; every kit selector is a net-new .k-*/.ty-*/.mo-*
+     name, so it contests nothing that already ships. Promoted into the app by B1. -->
+<link rel="stylesheet" href="/assets/praxis-kit.css">
+<!-- Universal depth v1.2 — the §8 Light & Depth foundation (CX-5 slice, R2). Loads
+     the decorative depth tokens (--gold-hi, --field-1..10, --thread) + the .u-*
+     recipe classes app-wide; the canonical single source, inlined by
+     tools/studio-build. Additive: no .u-* class is consumed live yet; the only
+     re-declared token names (--lum-gold, --thread) re-declare their existing
+     values, so the redeclare is inert. -->
+<link rel="stylesheet" href="/docs/studio/universal-depth.css">
+</head>
+<body>
+
+<!-- Finding 2 (device felt pass): status-bar scrim. On mobile the nav is
+     position:relative and scrolls away; page content has no top safe-area, so it
+     scrolls under the iOS status bar. This fixed strip of env(safe-area-inset-top)
+     keeps a solid ground cover in the status-bar zone at every scroll position.
+     Zero-height no-op on non-notch devices. Styled in components.css (#statusbar-scrim). -->
+<div id="statusbar-scrim" aria-hidden="true"></div>
+
+<nav class="app-nav">
+  <a href="#home" class="app-nav-wordmark">praxis</a>
+  <div class="app-nav-search">
+    <!-- B1: placeholder + aria-label corrected to the control's TRUE scope
+         (UX-2): the Slice-0 recon established that ⌘K searches sub-theories,
+         books, authors, arcs AND notebook entries — not "your shelf". COPY IS A
+         CONTRACT: it now names what it actually does.
+         The CC-2 carved grammar is applied to the WELL (.app-nav-search) in
+         components.css, NOT as .k-field on this input: .k-field carries
+         min-height:44px for touch, which would burst the 38px nav bar. The well
+         is the control here; the input is its text surface. -->
+    <input type="search" class="app-nav-search-input" placeholder="Search books, arcs, notes&hellip;" aria-label="Search books, arcs, sub-theories and notes" autocomplete="off">
+    <span class="app-nav-search-kbd" aria-hidden="true">&#8984;K</span>
+  </div>
+  <ul class="app-nav-list">
+    <li><a href="#home" class="app-nav-link" data-route="home">Home</a></li>
+    <li><a href="#books" class="app-nav-link" data-route="books">Shelf</a></li>
+    <li><a href="#arcs" class="app-nav-link" data-route="arcs">Arcs</a></li>
+    <li><a href="#notebook" class="app-nav-link" data-route="notebook">Notebook</a></li>
+    <!-- SCAN ROUND: the #scan surface is a top-level route (SCD-1: nav owns the
+         destination act). A draft-count badge (unreviewed scan exceptions) rides
+         the link, hidden until populated (renderRoute; the .cap-nav-entry state-
+         span precedent). -->
+    <li><a href="#scan" class="app-nav-link" data-route="scan">Scan<span class="app-nav-scan-badge" id="app-nav-scan-badge" aria-hidden="true"></span></a></li>
+    <!-- CD-1: the capture-door nav entry. Not a route — opens the door (wired in
+         initCaptureDoor); the gold underline marks door-open via aria-current. -->
+    <li><a href="#" class="app-nav-link cap-nav-entry" aria-current="false">Capture</a></li>
+    <li><a href="#about" class="app-nav-link" data-route="about">About</a></li>
+    <li><a href="#profile" class="app-nav-link app-nav-profile" data-route="account" aria-label="Account">
+      <span class="app-nav-profile-initial" aria-hidden="true"></span>
+      <span class="app-nav-profile-meta" aria-hidden="true"><span class="app-nav-profile-name"></span><span class="app-nav-profile-account">Account</span></span>
+    </a></li>
+  </ul>
+  <!-- L4b-1: on phones the Search pill sits where the hamburger was (R4); hidden at 760+ and on #search. -->
+  <a class="app-nav-searchpill" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Search</span></a>
+  <button type="button" class="app-nav-hamburger" aria-label="Open menu">&#x2261;</button>
+</nav>
+
+<div id="app"></div>
+<!-- L4b-1 (r91): the phone tab bar. Display none at 760+; renderRoute marks the current tab (tabbarMark). -->
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <a class="tabbar-tab" href="#home" data-tab="home" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a class="tabbar-tab" href="#books" data-tab="shelf" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/></svg>Shelf</a>
+  <a class="tabbar-tab" href="#notebook" data-tab="notebook" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 7h6M9 11h6"/></svg>Notebook</a>
+  <button class="tabbar-tab" type="button" data-tab="capture" aria-haspopup="dialog" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Capture</button>
+  <a class="tabbar-tab" href="#profile" data-tab="you" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+</nav>
+
+<script src="/vendor/firebase/10.12.5/firebase-app-compat.js"></script>
+<script src="/vendor/firebase/10.12.5/firebase-auth-compat.js"></script>
+<script src="/vendor/firebase/10.12.5/firebase-firestore-compat.js"></script>
+<script src="/js/state.js"></script>
+<!-- ME-1 (B4): loads directly after state.js because it uses ls()/sv().
+     NOT "armed before everything below" — install() runs from app.js's
+     DOMContentLoaded handler, which by spec fires AFTER every synchronous script
+     tag's top-level code has already executed. What is actually true, and what
+     the placement buys, is that the handler is armed before loadState(). A
+     top-level throw in any file below is NOT captured. -->
+<script src="/js/measure.js"></script>
+<script src="/js/recognition.js"></script>
+<script src="/js/room-field.js"></script>
+<script src="/js/tradition-forms-arc.js"></script>
+<script src="/js/arc-constellation.js"></script>
+<script src="/js/integrations.js"></script>
+<script src="/js/yumi-brain.js"></script>
+<script src="/js/deep-read.js"></script>
+<script src="/js/arcs.js"></script>
+<script src="/js/voice-input.js"></script>
+<script src="/js/yumi-ui.js"></script>
+<script src="/js/spotlight.js"></script>
+<script src="/js/writing-canvas.js"></script>
+<script src="/js/intros.js"></script>
+<script src="/js/hand.js"></script>
+<script src="/js/views.js"></script>
+<script src="/js/talk.js"></script>
+<script src="/js/import-capture.js"></script>
+<script src="/js/app.js"></script>
+
+<script>
+(function() {
+  if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return;
+  if (!('serviceWorker' in navigator)) return;
+
+  var refreshing = false;
+  var hadController = !!navigator.serviceWorker.controller;
+
+  function showUpdateBanner(reg) {
+    if (document.getElementById('praxis-update-banner')) return;
+    var bar = document.createElement('div');
+    bar.id = 'praxis-update-banner';
+    bar.style.cssText =
+      'position:fixed;left:0;right:0;bottom:0;z-index:99999;' +
+      'display:flex;align-items:center;justify-content:center;gap:12px;' +
+      'padding:12px 16px;font-family:DM Sans,sans-serif;font-size:14px;' +
+      'background:var(--color-surface);color:var(--ink);' +
+      'border-top:1px solid var(--ink);';
+    var msg = document.createElement('span');
+    msg.textContent = 'A new version of Praxis is ready.';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Reload';
+    btn.style.cssText =
+      'font-family:DM Sans,sans-serif;font-size:14px;cursor:pointer;' +
+      'padding:6px 14px;border-radius:6px;' +
+      'background:var(--color-surface);color:var(--ink);' +
+      'border:1px solid var(--ink);';
+    btn.addEventListener('click', function() {
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        location.reload();
+      }
+    });
+    bar.appendChild(msg);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+  }
+
+  function watchInstalling(reg, worker) {
+    if (!worker) return;
+    worker.addEventListener('statechange', function() {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+        showUpdateBanner(reg);
+      }
+    });
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (refreshing) return;
+    if (!hadController) return;
+    refreshing = true;
+    // Y4a: a reload in the middle of a deep read would lose what is paid for, so it waits for the read's end
+    if (typeof deepReadWhenFree === 'function') { deepReadWhenFree(function() { location.reload(); }); } else { location.reload(); }
+  });
+
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then(function(reg) {
+        console.log('[Praxis SW] registered, scope: ' + reg.scope);
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showUpdateBanner(reg);
+        }
+        reg.addEventListener('updatefound', function() {
+          watchInstalling(reg, reg.installing);
+        });
+        document.addEventListener('visibilitychange', function() {
+          if (document.visibilityState === 'visible') {
+            reg.update();
+          } else if (document.visibilityState === 'hidden') {
+            // P0: best-effort flush of any unsynced book adds before the tab
+            // backgrounds or closes. Pushes to Firestore via saveState's
+            // booksDirty chokepoint; no-op when nothing is pending. Does NOT
+            // replace the SW update check above.
+            if (typeof flushPendingBooks === 'function') { flushPendingBooks(); }
+          }
+        });
+        // P0: pagehide backstop -- fires on actual unload / bfcache, where a
+        // 'hidden' transition may already have passed. Same best-effort flush.
+        window.addEventListener('pagehide', function() {
+          if (typeof flushPendingBooks === 'function') { flushPendingBooks(); }
+        });
+      })
+      .catch(function(err) {
+        console.warn('[Praxis SW] registration failed:', err);
+      });
+  });
+})();
+</script>
+
+</body>
+</html>

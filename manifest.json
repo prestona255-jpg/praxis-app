@@ -1,0 +1,31 @@
+{
+  "name": "Praxis",
+  "short_name": "Praxis",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1F140C",
+  "theme_color": "#0A1730",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

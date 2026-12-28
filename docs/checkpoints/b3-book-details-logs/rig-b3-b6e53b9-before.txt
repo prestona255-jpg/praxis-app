@@ -1,0 +1,556 @@
+== B3 book details and Remove, on b6e53b9 ==
+
+[setup] a reader with seven books: The Overstory (every detail), and six to remove (0, 1 and 3 notes, with and without an artifact)
+  PASS  setup the page helpers are in
+  PASS  setup the cloud holds the seven books
+  PASS  setup the cloud holds the eight notes and the three artifacts
+
+[P5-words] the ask's words for each of the six, at 390 Night
+  FAIL  P5 the words for 0 notes, no artifact (Remove None)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove None?","words":"This can’t be undone."},"tap":"ok"}
+  FAIL  P5 the words for 0 notes, an artifact (Remove Art)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove Art?","words":"Your artifact goes with it. This can’t be undone."},"tap":"ok"}
+  FAIL  P5 the words for 1 note, no artifact (Remove One)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove One?","words":"Its 1 note stays in your Notebook. This can’t be undone."},"tap":"ok"}
+  FAIL  P5 the words for 1 note, an artifact (Remove One Art)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove One Art?","words":"Your artifact goes with it. Its 1 note stays in your Notebook. This can’t be undone."},"tap":"ok"}
+  FAIL  P5 the words for 3 notes, no artifact (Remove Three)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove Three?","words":"Its 3 notes stay in your Notebook. This can’t be undone."},"tap":"ok"}
+  FAIL  P5 the words for 3 notes, an artifact (Remove Three Art)
+        got  {"ask":null,"tap":"none"}
+        want {"ask":{"title":"Remove Remove Three Art?","words":"Your artifact goes with it. Its 3 notes stay in your Notebook. This can’t be undone."},"tap":"ok"}
+
+[B-390-night] the book page's behaviour, 390 night
+  FAIL  P1 390 night: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+        got  null
+        want {"byTitle":true,"dot":true,"name":"Reading status: Reading. Change it","pops":"dialog","tall":true,"words":"Reading"}
+  FAIL  P1 390 night: no Reading status row at the foot
+        got  true
+        want false
+  FAIL  P1 390 night: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+        got  ["none",null]
+        want ["ok",{"buttons":["Reading","Will read","Have read"],"first":"Reading status","focus":"Reading","name":"Reading status","pressed":["Reading"],"role":"dialog","seen":true}]
+  FAIL  P1 390 night: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+        got  [{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},{"focus":"","pop":false},{"shown":false,"undo":false,"words":null}]
+        want [{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},{"focus":"bk4-pill","pill":"Will read","pop":false},{"shown":true,"undo":true,"words":"Will read."}]
+  FAIL  P1 390 night: Have read: saved, with the finish stamp, on the device and in the cloud
+        got  {"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}}
+        want {"cloud":{"fin":"number","status":"read"},"device":{"fin":"number","status":"read"}}
+  FAIL  P1 390 night: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+        got  ["none",{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},null]
+        want ["ok",{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},"Will read"]
+  PASS  P1 390 night: Reading: saved on the device and in the cloud
+  PASS  P2 390 night, reduced motion off: the switch took
+  FAIL  P2 390 night, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"tabbar"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 390 night, reduced motion off: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  PASS  P2 390 night, reduced motion on: the switch took
+  FAIL  P2 390 night, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"tabbar"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 390 night, reduced motion on: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  FAIL  P3 390 night: one Details row (its line as drawn), 44 px or more; no More about this book
+        got  {"fold":true,"pops":null,"row":null,"tall":null}
+        want {"fold":false,"pops":"dialog","row":"DetailsRating, dates, edition and category›","tall":true}
+  FAIL  P3 390 night: a tap on it opens the Details card, Done focused
+        got  ["none",null]
+        want ["ok",{"focus":"Done","name":"Details for The Overstory","role":"dialog","title":"Details"}]
+  FAIL  P3 390 night: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+        got  null
+        want {"edition":"2018 · W. W. Norton","finished":"Not finished yet","isbn":"9780393635522","rows":["Rating","Finished","This moved me","Category","Edition","ISBN","Values","Fix this book","Remove from shelf"],"tradition":false}
+  FAIL  P3 390 night: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+        got  null
+        want {"after":true,"order":["In arcsTrees and time","Add to an arc","Send to sub-theory","What it’s about","A novel of trees and the people who come to hear them.","The book","Pages","502","Find this book"],"shop":true}
+  FAIL  P3 390 night: a star: 2 saved on the device and in the cloud; the card stays open, drawn again with 2 lit, the focus kept on the star
+        got  ["none",{"focus":null,"lit":0,"open":false,"rating":null},null]
+        want ["ok",{"focus":"2 stars","lit":2,"open":true,"rating":2},2]
+  FAIL  P3 390 night: This moved me, a switch: turned on, on the device and in the cloud
+        got  ["none",null,false]
+        want ["ok",{"checked":"true","device":true,"role":"switch"},true]
+  FAIL  P3 390 night: Category: Genre Fiction chosen, saved on the device and in the cloud, the card drawn again showing it
+        got  ["none",{"device":""},""]
+        want ["ok",{"device":"Genre Fiction","shows":"Genre Fiction"},"Genre Fiction"]
+  FAIL  P3 390 night: ISBN: changed and left, saved on the device and in the cloud
+        got  ["none","9780393635522","9780393635522"]
+        want ["ok","9780000000001","9780000000001"]
+  FAIL  P3 390 night: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+        got  ["none",null,null]
+        want ["ok",{"disabled":true,"words":"Looking up…"},{"disabled":false,"open":true,"words":"Fix this book"}]
+  FAIL  P3 390 night: Add to an arc and Send to sub-theory open their pickers inside the card
+        got  ["none",false,"none",false]
+        want ["ok",true,"ok",true]
+  PASS  P4 390 night, reduced motion off: the switch took
+  FAIL  P4 390 night, reduced motion off: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion off: a short pull (60 px) moves the card with the finger and springs back
+        got  {"back":null,"moved":false}
+        want {"back":54,"moved":true}
+  FAIL  P4 390 night, reduced motion off: a pull of 160 px by the title row sends it away; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion off: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion off: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  PASS  P4 390 night, reduced motion on: the switch took
+  FAIL  P4 390 night, reduced motion on: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion on: a short pull (60 px) moves the card with the finger and springs back
+        got  {"back":null,"moved":false}
+        want {"back":54,"moved":true}
+  FAIL  P4 390 night, reduced motion on: a pull of 160 px by the title row sends it away; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion on: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 night, reduced motion on: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  FAIL  P5 390 night: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+        got  ["none",null]
+        want ["ok",{"buttons":["Keep it","Remove from shelf"],"flower":"hidden","focus":"Keep it","gold":true,"role":"alertdialog","seen":true,"title":"Remove Remove One Art?","words":"Your artifact goes with it. Its 1 note stays in your Notebook. This can’t be undone."}]
+  FAIL  P5 390 night: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+        got  [{"ask":false,"book":true,"card":false,"deletes":0,"focus":""},true]
+        want [{"ask":false,"book":true,"card":true,"deletes":0,"focus":"bk4d-remove"},true]
+  FAIL  P5 390 night: Remove from shelf: deleted once; gone from the device; its 1 note kept, filed to it no more; its artifact gone; no Undo; the Shelf
+        got  ["none",{"artifact":true,"ask":false,"book":true,"card":false,"deletes":0,"hash":"#book/r1a","listed":true,"notesKept":[false],"toast":null,"undo":false}]
+        want ["ok",{"artifact":false,"ask":false,"book":false,"card":false,"deletes":1,"hash":"#books","listed":false,"notesKept":[true],"toast":"Removed from your shelf","undo":false}]
+  FAIL  P5 390 night: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+        got  {"artifact":true,"listed":true,"notes":[false],"record":true}
+        want {"artifact":false,"listed":false,"notes":[true],"record":false}
+  PASS  P8 390 night: Find a book opens by the plus as the sheet
+  PASS  P8 390 night: Find a book's sheet computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  FAIL  P8 390 night: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+        got  {"card":false,"done":false,"grab":false,"h":false,"head":false,"sheet":true}
+        want {"card":true,"done":true,"grab":true,"h":true,"head":true,"sheet":true}
+  PASS  P8 390 night: Done closes it, the focus on the plus
+
+[B-1360-night] the book page's behaviour, 1360 night
+  FAIL  P1 1360 night: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+        got  null
+        want {"byTitle":true,"dot":true,"name":"Reading status: Reading. Change it","pops":"dialog","tall":true,"words":"Reading"}
+  FAIL  P1 1360 night: no Reading status row at the foot
+        got  true
+        want false
+  FAIL  P1 1360 night: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+        got  ["none",null]
+        want ["ok",{"buttons":["Reading","Will read","Have read"],"first":"Reading status","focus":"Reading","name":"Reading status","pressed":["Reading"],"role":"dialog","seen":true}]
+  FAIL  P1 1360 night: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+        got  [{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},{"focus":"","pop":false},{"shown":false,"undo":false,"words":null}]
+        want [{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},{"focus":"bk4-pill","pill":"Will read","pop":false},{"shown":true,"undo":true,"words":"Will read."}]
+  FAIL  P1 1360 night: Have read: saved, with the finish stamp, on the device and in the cloud
+        got  {"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}}
+        want {"cloud":{"fin":"number","status":"read"},"device":{"fin":"number","status":"read"}}
+  FAIL  P1 1360 night: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+        got  ["none",{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},null]
+        want ["ok",{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},"Will read"]
+  PASS  P1 1360 night: Reading: saved on the device and in the cloud
+  PASS  P2 1360 night, reduced motion off: the switch took
+  FAIL  P2 1360 night, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"lx lx-page ol bk4"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 1360 night, reduced motion off: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  PASS  P2 1360 night, reduced motion on: the switch took
+  FAIL  P2 1360 night, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"lx lx-page ol bk4"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 1360 night, reduced motion on: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  FAIL  P3 1360 night: one Details row (its line as drawn), 44 px or more; no More about this book
+        got  {"fold":true,"pops":null,"row":null,"tall":null}
+        want {"fold":false,"pops":"dialog","row":"DetailsRating, dates, edition and category›","tall":true}
+  FAIL  P3 1360 night: a tap on it opens the Details card, Done focused
+        got  ["none",null]
+        want ["ok",{"focus":"Done","name":"Details for The Overstory","role":"dialog","title":"Details"}]
+  FAIL  P3 1360 night: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+        got  null
+        want {"edition":"2018 · W. W. Norton","finished":"Not finished yet","isbn":"9780000000001","rows":["Rating","Finished","This moved me","Category","Edition","ISBN","Values","Fix this book","Remove from shelf"],"tradition":false}
+  FAIL  P3 1360 night: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+        got  null
+        want {"after":true,"order":["In arcsTrees and time","Add to an arc","Send to sub-theory","What it’s about","A novel of trees and the people who come to hear them.","The book","Pages","502","Find this book"],"shop":true}
+  FAIL  P3 1360 night: a star: 3 saved on the device and in the cloud; the card stays open, drawn again with 3 lit, the focus kept on the star
+        got  ["none",{"focus":null,"lit":0,"open":false,"rating":null},null]
+        want ["ok",{"focus":"3 stars","lit":3,"open":true,"rating":3},3]
+  FAIL  P3 1360 night: This moved me, a switch: turned on, on the device and in the cloud
+        got  ["none",null,false]
+        want ["ok",{"checked":"true","device":true,"role":"switch"},true]
+  FAIL  P3 1360 night: Category: Theory & Philosophy chosen, saved on the device and in the cloud, the card drawn again showing it
+        got  ["none",{"device":""},""]
+        want ["ok",{"device":"Theory & Philosophy","shows":"Theory & Philosophy"},"Theory & Philosophy"]
+  FAIL  P3 1360 night: ISBN: changed and left, saved on the device and in the cloud
+        got  ["none","9780393635522","9780393635522"]
+        want ["ok","9780000000002","9780000000002"]
+  FAIL  P3 1360 night: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+        got  ["none",null,null]
+        want ["ok",{"disabled":true,"words":"Looking up…"},{"disabled":false,"open":true,"words":"Fix this book"}]
+  FAIL  P3 1360 night: Add to an arc and Send to sub-theory open their pickers inside the card
+        got  ["none",false,"none",false]
+        want ["ok",true,"ok",true]
+  PASS  P4 1360 night, reduced motion off: the switch took
+  FAIL  P4 1360 night, reduced motion off: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 1360 night, reduced motion off: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  PASS  P4 1360 night, reduced motion on: the switch took
+  FAIL  P4 1360 night, reduced motion on: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 1360 night, reduced motion on: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  FAIL  P5 1360 night: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+        got  ["none",null]
+        want ["ok",{"buttons":["Keep it","Remove from shelf"],"flower":"hidden","focus":"Keep it","gold":true,"role":"alertdialog","seen":true,"title":"Remove Remove Three?","words":"Its 3 notes stay in your Notebook. This can’t be undone."}]
+  FAIL  P5 1360 night: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+        got  [{"ask":false,"book":true,"card":false,"deletes":0,"focus":""},true]
+        want [{"ask":false,"book":true,"card":true,"deletes":0,"focus":"bk4d-remove"},true]
+  FAIL  P5 1360 night: Remove from shelf: deleted once; gone from the device; its 3 notes kept, filed to it no more; no artifact; no Undo; the Shelf
+        got  ["none",{"artifact":false,"ask":false,"book":true,"card":false,"deletes":0,"hash":"#book/r30","listed":true,"notesKept":[false,false,false],"toast":null,"undo":false}]
+        want ["ok",{"artifact":false,"ask":false,"book":false,"card":false,"deletes":1,"hash":"#books","listed":false,"notesKept":[true,true,true],"toast":"Removed from your shelf","undo":false}]
+  FAIL  P5 1360 night: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+        got  {"artifact":false,"listed":true,"notes":[false,false,false],"record":true}
+        want {"artifact":false,"listed":false,"notes":[true,true,true],"record":false}
+  PASS  P8 1360 night: Find a book opens by the plus
+  PASS  P8 1360 night: Find a book inline computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  FAIL  P8 1360 night: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+        got  {"card":false,"done":false,"grab":false,"h":false,"head":false,"sheet":true}
+        want {"card":true,"done":true,"grab":true,"h":true,"head":true,"sheet":true}
+  PASS  P8 1360 night: Done closes it, the focus on the plus
+
+[B-390-day] the book page's behaviour, 390 day
+  FAIL  P1 390 day: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+        got  null
+        want {"byTitle":true,"dot":true,"name":"Reading status: Reading. Change it","pops":"dialog","tall":true,"words":"Reading"}
+  FAIL  P1 390 day: no Reading status row at the foot
+        got  true
+        want false
+  FAIL  P1 390 day: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+        got  ["none",null]
+        want ["ok",{"buttons":["Reading","Will read","Have read"],"first":"Reading status","focus":"Reading","name":"Reading status","pressed":["Reading"],"role":"dialog","seen":true}]
+  FAIL  P1 390 day: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+        got  [{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},{"focus":"","pop":false},{"shown":false,"undo":false,"words":null}]
+        want [{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},{"focus":"bk4-pill","pill":"Will read","pop":false},{"shown":true,"undo":true,"words":"Will read."}]
+  FAIL  P1 390 day: Have read: saved, with the finish stamp, on the device and in the cloud
+        got  {"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}}
+        want {"cloud":{"fin":"number","status":"read"},"device":{"fin":"number","status":"read"}}
+  FAIL  P1 390 day: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+        got  ["none",{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},null]
+        want ["ok",{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},"Will read"]
+  PASS  P1 390 day: Reading: saved on the device and in the cloud
+  PASS  P2 390 day, reduced motion off: the switch took
+  FAIL  P2 390 day, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"tabbar"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 390 day, reduced motion off: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  PASS  P2 390 day, reduced motion on: the switch took
+  FAIL  P2 390 day, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"tabbar"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 390 day, reduced motion on: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  FAIL  P3 390 day: one Details row (its line as drawn), 44 px or more; no More about this book
+        got  {"fold":true,"pops":null,"row":null,"tall":null}
+        want {"fold":false,"pops":"dialog","row":"DetailsRating, dates, edition and category›","tall":true}
+  FAIL  P3 390 day: a tap on it opens the Details card, Done focused
+        got  ["none",null]
+        want ["ok",{"focus":"Done","name":"Details for The Overstory","role":"dialog","title":"Details"}]
+  FAIL  P3 390 day: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+        got  null
+        want {"edition":"2018 · W. W. Norton","finished":"Not finished yet","isbn":"9780000000002","rows":["Rating","Finished","This moved me","Category","Edition","ISBN","Values","Fix this book","Remove from shelf"],"tradition":false}
+  FAIL  P3 390 day: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+        got  null
+        want {"after":true,"order":["In arcsTrees and time","Add to an arc","Send to sub-theory","What it’s about","A novel of trees and the people who come to hear them.","The book","Pages","502","Find this book"],"shop":true}
+  FAIL  P3 390 day: a star: 4 saved on the device and in the cloud; the card stays open, drawn again with 4 lit, the focus kept on the star
+        got  ["none",{"focus":null,"lit":0,"open":false,"rating":null},null]
+        want ["ok",{"focus":"4 stars","lit":4,"open":true,"rating":4},4]
+  FAIL  P3 390 day: This moved me, a switch: turned on, on the device and in the cloud
+        got  ["none",null,false]
+        want ["ok",{"checked":"true","device":true,"role":"switch"},true]
+  FAIL  P3 390 day: Category: Social & Political Thought chosen, saved on the device and in the cloud, the card drawn again showing it
+        got  ["none",{"device":""},""]
+        want ["ok",{"device":"Social & Political Thought","shows":"Social & Political Thought"},"Social & Political Thought"]
+  FAIL  P3 390 day: ISBN: changed and left, saved on the device and in the cloud
+        got  ["none","9780393635522","9780393635522"]
+        want ["ok","9780000000003","9780000000003"]
+  FAIL  P3 390 day: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+        got  ["none",null,null]
+        want ["ok",{"disabled":true,"words":"Looking up…"},{"disabled":false,"open":true,"words":"Fix this book"}]
+  FAIL  P3 390 day: Add to an arc and Send to sub-theory open their pickers inside the card
+        got  ["none",false,"none",false]
+        want ["ok",true,"ok",true]
+  PASS  P4 390 day, reduced motion off: the switch took
+  FAIL  P4 390 day, reduced motion off: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion off: a short pull (60 px) moves the card with the finger and springs back
+        got  {"back":null,"moved":false}
+        want {"back":54,"moved":true}
+  FAIL  P4 390 day, reduced motion off: a pull of 160 px by the title row sends it away; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion off: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion off: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  PASS  P4 390 day, reduced motion on: the switch took
+  FAIL  P4 390 day, reduced motion on: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion on: a short pull (60 px) moves the card with the finger and springs back
+        got  {"back":null,"moved":false}
+        want {"back":54,"moved":true}
+  FAIL  P4 390 day, reduced motion on: a pull of 160 px by the title row sends it away; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion on: a pull of 160 px by the card's body at its top sends it away too; the focus on the Details row
+        got  [false,{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [true,{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 390 day, reduced motion on: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  FAIL  P5 390 day: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+        got  ["none",null]
+        want ["ok",{"buttons":["Keep it","Remove from shelf"],"flower":"hidden","focus":"Keep it","gold":true,"role":"alertdialog","seen":true,"title":"Remove Remove Three Art?","words":"Your artifact goes with it. Its 3 notes stay in your Notebook. This can’t be undone."}]
+  FAIL  P5 390 day: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+        got  [{"ask":false,"book":true,"card":false,"deletes":0,"focus":""},true]
+        want [{"ask":false,"book":true,"card":true,"deletes":0,"focus":"bk4d-remove"},true]
+  FAIL  P5 390 day: Remove from shelf: deleted once; gone from the device; its 3 notes kept, filed to it no more; its artifact gone; no Undo; the Shelf
+        got  ["none",{"artifact":true,"ask":false,"book":true,"card":false,"deletes":0,"hash":"#book/r3a","listed":true,"notesKept":[false,false,false],"toast":null,"undo":false}]
+        want ["ok",{"artifact":false,"ask":false,"book":false,"card":false,"deletes":1,"hash":"#books","listed":false,"notesKept":[true,true,true],"toast":"Removed from your shelf","undo":false}]
+  FAIL  P5 390 day: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+        got  {"artifact":true,"listed":true,"notes":[false,false,false],"record":true}
+        want {"artifact":false,"listed":false,"notes":[true,true,true],"record":false}
+  PASS  P8 390 day: Find a book opens by the plus as the sheet
+  PASS  P8 390 day: Find a book's sheet computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  FAIL  P8 390 day: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+        got  {"card":false,"done":false,"grab":false,"h":false,"head":false,"sheet":true}
+        want {"card":true,"done":true,"grab":true,"h":true,"head":true,"sheet":true}
+  PASS  P8 390 day: Done closes it, the focus on the plus
+
+[B-1360-day] the book page's behaviour, 1360 day
+  FAIL  P1 1360 day: the pill by the title (after the author), "Reading" with its dot, 44 px tall, named, it opens a pop-up
+        got  null
+        want {"byTitle":true,"dot":true,"name":"Reading status: Reading. Change it","pops":"dialog","tall":true,"words":"Reading"}
+  FAIL  P1 1360 day: no Reading status row at the foot
+        got  true
+        want false
+  FAIL  P1 1360 day: a tap on the pill opens the small pop-up: "Reading status", the three, Reading pressed, Reading focused, in view
+        got  ["none",null]
+        want ["ok",{"buttons":["Reading","Will read","Have read"],"first":"Reading status","focus":"Reading","name":"Reading status","pressed":["Reading"],"role":"dialog","seen":true}]
+  FAIL  P1 1360 day: Will read: saved on the device and in the cloud; the pop-up gone, the pill reads it, the focus on the pill; the Undo bar as before
+        got  [{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},{"focus":"","pop":false},{"shown":false,"undo":false,"words":null}]
+        want [{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},{"focus":"bk4-pill","pill":"Will read","pop":false},{"shown":true,"undo":true,"words":"Will read."}]
+  FAIL  P1 1360 day: Have read: saved, with the finish stamp, on the device and in the cloud
+        got  {"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}}
+        want {"cloud":{"fin":"number","status":"read"},"device":{"fin":"number","status":"read"}}
+  FAIL  P1 1360 day: Undo puts back Will read and takes the finish stamp away, on the device and in the cloud
+        got  ["none",{"cloud":{"fin":"none","status":"reading"},"device":{"fin":"none","status":"reading"}},null]
+        want ["ok",{"cloud":{"fin":"none","status":"will-read"},"device":{"fin":"none","status":"will-read"}},"Will read"]
+  PASS  P1 1360 day: Reading: saved on the device and in the cloud
+  PASS  P2 1360 day, reduced motion off: the switch took
+  FAIL  P2 1360 day, reduced motion off: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"lx lx-page ol bk4"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 1360 day, reduced motion off: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  PASS  P2 1360 day, reduced motion on: the switch took
+  FAIL  P2 1360 day, reduced motion on: the pop-up closes by Escape, by a tap outside it and by a choice (the standing one: nothing saved); the focus back on the pill each time
+        got  {"choice":[false,"yumi-quiet","reading"],"esc":[false,"yumi-quiet"],"outside":[false,"yumi-quiet"],"outsideHit":"lx lx-page ol bk4"}
+        want {"choice":[false,"bk4-pill","reading"],"esc":[false,"bk4-pill"],"outside":[false,"bk4-pill"],"outsideHit":"kit-layer kit-on"}
+  FAIL  P6 1360 day, reduced motion on: the flower steps aside while the pop-up is open and comes back
+        got  ["visible","visible"]
+        want ["hidden","visible"]
+  FAIL  P3 1360 day: one Details row (its line as drawn), 44 px or more; no More about this book
+        got  {"fold":true,"pops":null,"row":null,"tall":null}
+        want {"fold":false,"pops":"dialog","row":"DetailsRating, dates, edition and category›","tall":true}
+  FAIL  P3 1360 day: a tap on it opens the Details card, Done focused
+        got  ["none",null]
+        want ["ok",{"focus":"Done","name":"Details for The Overstory","role":"dialog","title":"Details"}]
+  FAIL  P3 1360 day: the drawn rows in order; no Tradition picker; Finished, Edition and ISBN as stored
+        got  null
+        want {"edition":"2018 · W. W. Norton","finished":"Not finished yet","isbn":"9780000000003","rows":["Rating","Finished","This moved me","Category","Edition","ISBN","Values","Fix this book","Remove from shelf"],"tradition":false}
+  FAIL  P3 1360 day: under the drawn rows, the fold's other pieces in its order: the arc, Add to an arc, Send to sub-theory, the synopsis, the page count, Find this book
+        got  null
+        want {"after":true,"order":["In arcsTrees and time","Add to an arc","Send to sub-theory","What it’s about","A novel of trees and the people who come to hear them.","The book","Pages","502","Find this book"],"shop":true}
+  FAIL  P3 1360 day: a star: 5 saved on the device and in the cloud; the card stays open, drawn again with 5 lit, the focus kept on the star
+        got  ["none",{"focus":null,"lit":0,"open":false,"rating":null},null]
+        want ["ok",{"focus":"5 stars","lit":5,"open":true,"rating":5},5]
+  FAIL  P3 1360 day: This moved me, a switch: turned on, on the device and in the cloud
+        got  ["none",null,false]
+        want ["ok",{"checked":"true","device":true,"role":"switch"},true]
+  FAIL  P3 1360 day: Category: Race & Identity chosen, saved on the device and in the cloud, the card drawn again showing it
+        got  ["none",{"device":""},""]
+        want ["ok",{"device":"Race & Identity","shows":"Race & Identity"},"Race & Identity"]
+  FAIL  P3 1360 day: ISBN: changed and left, saved on the device and in the cloud
+        got  ["none","9780393635522","9780393635522"]
+        want ["ok","9780000000004","9780000000004"]
+  FAIL  P3 1360 day: Fix this book: its own state "Looking up..." and disabled, then (nothing found) itself again, the card still open
+        got  ["none",null,null]
+        want ["ok",{"disabled":true,"words":"Looking up…"},{"disabled":false,"open":true,"words":"Fix this book"}]
+  FAIL  P3 1360 day: Add to an arc and Send to sub-theory open their pickers inside the card
+        got  ["none",false,"none",false]
+        want ["ok",true,"ok",true]
+  PASS  P4 1360 day, reduced motion off: the switch took
+  FAIL  P4 1360 day, reduced motion off: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 1360 day, reduced motion off: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  PASS  P4 1360 day, reduced motion on: the switch took
+  FAIL  P4 1360 day, reduced motion on: Done closes the card; the focus on the Details row
+        got  [{"flower":"visible","open":false},{"flower":"visible","focus":"","locked":false,"open":false}]
+        want [{"flower":"hidden","open":true},{"flower":"visible","focus":"bk4-drow","locked":false,"open":false}]
+  FAIL  P4 1360 day, reduced motion on: Escape closes the card; the focus on the Details row
+        got  {"flower":"visible","focus":"","locked":false,"open":false}
+        want {"flower":"visible","focus":"bk4-drow","locked":false,"open":false}
+  FAIL  P5 1360 day: Remove from shelf asks first: the book named, what goes with it, Keep it first, gold and focused; the flower aside
+        got  ["none",null]
+        want ["ok",{"buttons":["Keep it","Remove from shelf"],"flower":"hidden","focus":"Keep it","gold":true,"role":"alertdialog","seen":true,"title":"Remove Remove Art?","words":"Your artifact goes with it. This can’t be undone."}]
+  FAIL  P5 1360 day: Keep it: the ask gone, the book kept on the device and in the cloud, the focus on Remove from shelf, the card still open
+        got  [{"ask":false,"book":true,"card":false,"deletes":0,"focus":""},true]
+        want [{"ask":false,"book":true,"card":true,"deletes":0,"focus":"bk4d-remove"},true]
+  FAIL  P5 1360 day: Remove from shelf: deleted once; gone from the device; its 0 notes kept, filed to it no more; its artifact gone; no Undo; the Shelf
+        got  ["none",{"artifact":true,"ask":false,"book":true,"card":false,"deletes":0,"hash":"#book/r0a","listed":true,"notesKept":[],"toast":null,"undo":false}]
+        want ["ok",{"artifact":false,"ask":false,"book":false,"card":false,"deletes":1,"hash":"#books","listed":false,"notesKept":[],"toast":"Removed from your shelf","undo":false}]
+  FAIL  P5 1360 day: and in the cloud: the book gone, the notes kept and unfiled, no artifact
+        got  {"artifact":true,"listed":true,"notes":[],"record":true}
+        want {"artifact":false,"listed":false,"notes":[],"record":false}
+  PASS  P8 1360 day: Find a book opens by the plus
+  PASS  P8 1360 day: Find a book inline computes as on b6e53b9: its box, the dimmed page, its ground, grabber, title, Done, the page lock
+  FAIL  P8 1360 day: Find a book is built on the kit card (its top from kitCardTop, the kit-card class as a sheet), its own names kept
+        got  {"card":false,"done":false,"grab":false,"h":false,"head":false,"sheet":true}
+        want {"card":true,"done":true,"grab":true,"h":true,"head":true,"sheet":true}
+  PASS  P8 1360 day: Done closes it, the focus on the plus
+
+[L-320-night] the book page, the card, the pop-up and the ask, 320 night
+  FAIL  P7 320 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 320 night: the card opens
+        got  null
+        want "open"
+
+[L-360-night] the book page, the card, the pop-up and the ask, 360 night
+  FAIL  P7 360 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 360 night: the card opens
+        got  null
+        want "open"
+
+[L-390-night] the book page, the card, the pop-up and the ask, 390 night
+  FAIL  P7 390 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 390 night: the card opens
+        got  null
+        want "open"
+
+[L-430-night] the book page, the card, the pop-up and the ask, 430 night
+  FAIL  P7 430 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 430 night: the card opens
+        got  null
+        want "open"
+
+[L-760-night] the book page, the card, the pop-up and the ask, 760 night
+  FAIL  P7 760 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 760 night: the card opens
+        got  null
+        want "open"
+
+[L-1360-night] the book page, the card, the pop-up and the ask, 1360 night
+  FAIL  P7 1360 night: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 1360 night: the card opens
+        got  null
+        want "open"
+
+[L-320-day] the book page, the card, the pop-up and the ask, 320 day
+  FAIL  P7 320 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 320 day: the card opens
+        got  null
+        want "open"
+
+[L-360-day] the book page, the card, the pop-up and the ask, 360 day
+  FAIL  P7 360 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 360 day: the card opens
+        got  null
+        want "open"
+
+[L-390-day] the book page, the card, the pop-up and the ask, 390 day
+  FAIL  P7 390 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 390 day: the card opens
+        got  null
+        want "open"
+
+[L-430-day] the book page, the card, the pop-up and the ask, 430 day
+  FAIL  P7 430 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 430 day: the card opens
+        got  null
+        want "open"
+
+[L-760-day] the book page, the card, the pop-up and the ask, 760 day
+  FAIL  P7 760 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 760 day: the card opens
+        got  null
+        want "open"
+
+[L-1360-day] the book page, the card, the pop-up and the ask, 1360 day
+  FAIL  P7 1360 day: the page reaches past no edge; the pill and the Details row 44 px or more
+        got  {"pill":null,"row":null,"wide":[]}
+        want {"pill":true,"row":true,"wide":[]}
+  FAIL  P7 1360 day: the card opens
+        got  null
+        want "open"
+  FAIL  P7 Night and Day give the card different grounds (each the page colour of its mood)
+        got  false
+        want true
+
+[E] no page errors
+  PASS  E page errors on the device
+
+b6e53b9: 36 / 195 passed, 159 failed
+RIG-DONE
+RUNNER: b6e53b9 took 248 s, 2026-11-30 13:29

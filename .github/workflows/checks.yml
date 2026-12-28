@@ -1,0 +1,133 @@
+# P1 -- the Praxis checks.
+# Runs tools/checks.ps1 on four GitHub Windows machines side by side, a part of the checks on each, on every push to main
+# and to a build branch (build/<name>), and by hand from the Actions tab. That script runs the parse check on every
+# served script, every cscript harness and every rig suite, and exits 1 when any fails; the job "checks" passes only when
+# all four parts did. It reports; it does not stop a deploy: Netlify builds main whether this run is green or red.
+# TOOLING (1 Dec 2026): a build is pushed to build/<name> first; tools/promote.ps1 waits for this run on that commit and
+# moves main to the same commit only when it is green (CLAUDE.md, PROTOCOL.md 9). Main then gets a push of a commit
+# that already went green, and the first job below sees that and skips the Windows jobs.
+# CHECK SPEED 1 (27 Dec 2026): the full set is cut into FOUR parts, every check in exactly one (tools/checks.ps1 -Part),
+# and tools/checks-join.ps1 joins them. A red run is never run again to turn it green: when the parts run again under
+# GitHub's re-run button, the joining script refuses them (PROTOCOL.md 9).
+name: Checks
+
+on:
+  push:
+    branches: [main, 'build/**']
+  workflow_dispatch:
+    inputs:
+      prove_red:
+        description: 'Prove that a failing check turns the run red. This run is meant to fail.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Has this exact commit already passed the full checks? Only a REAL earlier run counts: a run of this workflow, on a
+  # push (so never a "prove red" run, which is started by hand), on the same commit SHA, that concluded success AND whose
+  # Windows job "checks" itself ran and concluded success (a run that skipped it has that job "skipped"; a cancelled run
+  # is not "success"). If the lookup fails in any way, nothing is skipped.
+  already-green:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - name: Look for a real green run on this commit
+        id: look
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          pick=".workflow_runs[] | select(.head_sha == \"$SHA\" and .event == \"push\" and .conclusion == \"success\" and .id != $THIS_RUN) | .id"
+          try_ids() {
+            for id in $1; do
+              real=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+                --jq '[.jobs[] | select(.name == "checks" and .conclusion == "success") | select([.steps[] | select(.name == "Run every check" and .conclusion == "success")] | length == 1)] | length')
+              if [ "$real" = "1" ]; then
+                num=$(gh api "repos/$REPO/actions/runs/$id" --jq '.run_number')
+                echo "run=$id" >> "$GITHUB_OUTPUT"
+                echo "::notice title=Praxis checks::Already green on this commit: run #$num (id $id) ran every check and passed ($2). The Windows job is skipped."
+                echo "## Already green: run #$num (id $id) ran every check on $SHA and passed ($2); the Windows job is skipped" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            done
+          }
+          ids=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?head_sha=$SHA&status=success&per_page=50" --jq "$pick")
+          try_ids "$ids" "found in the list filtered by commit"
+          # PUSH-SCRIPT FIX (2 Dec 2026): GitHub's list filtered by commit can miss a run that exists (3294b31: run #21
+          # was never listed there, so main ran every check again as run #22). When it shows no real green run, read the
+          # workflow's whole recent list (the newest 100 runs) and match the run here with the same test as above: the
+          # same commit, a push, concluded success, not this run; then the same Windows-job check.
+          wide=$(gh api "repos/$REPO/actions/workflows/checks.yml/runs?per_page=100" --jq "$pick")
+          try_ids "$wide" "found in the workflow's full list; the list filtered by commit missed it"
+          echo "No real green run on $SHA yet: the Windows job runs."
+
+  # The full set in four parts, side by side, each on a machine of its own, its checks one at a time. fail-fast is off, so
+  # a failure in one part leaves the others to finish and report. The names are read by tools/checks-join.ps1: exactly
+  # "part 1 of 4" to "part 4 of 4", and the step "Run this part's checks".
+  part:
+    name: part ${{ matrix.part }} of ${{ strategy.job-total }}
+    needs: already-green
+    if: ${{ !cancelled() && needs.already-green.outputs.run == '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      # The runner's git would otherwise turn every line ending into CRLF. The
+      # checks read the files as they are committed and as Netlify serves them.
+      - name: Keep line endings as committed
+        shell: cmd
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run this part's checks
+        shell: cmd
+        env:
+          PRAXIS_PROVE_RED: ${{ inputs.prove_red }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\checks.ps1 -Part ${{ matrix.part }} -Of ${{ strategy.job-total }}
+
+  # The one answer. This job runs no check itself: its step "Run every check" is success only when tools/checks-join.ps1
+  # has read, in GitHub's own record of this run, that the four parts together ran every check and every one passed. That
+  # is why the job is still named "checks" and the step still "Run every check": tools/promote.ps1 and the already-green
+  # job above read those two names as "every check ran and passed", and it is still so.
+  # !cancelled() lets this job run after a red part, so the run says why; the script is what refuses. It cannot turn a
+  # run green over a red part: GitHub concludes a run failure when any job in it failed.
+  checks:
+    needs: [already-green, part]
+    if: ${{ !cancelled() && needs.already-green.outputs.run == '' }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    # The same read-only token as the rest, plus checks: read, for the parts' public notes. A job's own list replaces the
+    # one at the top, so the two lines there are repeated.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Keep line endings as committed
+        shell: cmd
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run every check
+        shell: cmd
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PART_RESULT: ${{ needs.part.result }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\checks-join.ps1

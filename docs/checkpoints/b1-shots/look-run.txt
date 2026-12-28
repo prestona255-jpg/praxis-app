@@ -1,0 +1,9 @@
+2026-11-28 12:52:10  b1-door-390-day.jpg  boot={"seeded":{"books":13},"state":"door","mood":"day","hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":"day","w":390,"errs":0}
+2026-11-28 12:52:19  b1-door-390-night.jpg  boot={"seeded":{"books":13},"state":"door","mood":null,"hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":null,"w":390,"errs":0}
+2026-11-28 12:52:28  b1-results-390-day.jpg  boot={"seeded":{"books":13},"state":"results","mood":"day","hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":"day","w":390,"errs":0}
+2026-11-28 12:52:38  b1-results-390-night.jpg  boot={"seeded":{"books":13},"state":"results","mood":null,"hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":null,"w":390,"errs":0}
+2026-11-28 12:52:48  b1-added-390-day.jpg  boot={"seeded":{"books":13},"state":"added","mood":"day","hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":"day","w":390,"errs":0}
+2026-11-28 12:52:59  b1-added-390-night.jpg  boot={"seeded":{"books":13},"state":"added","mood":null,"hash":"#books"}  info={"fb":"fb is-sheet","top":54,"pos":"fixed","mood":null,"w":390,"errs":0}
+2026-11-28 12:53:08  b1-hand-390-day.jpg  boot={"seeded":{"books":13},"state":"hand","mood":"day","hash":"#books"}  info={"fb":"fb is-sheet is-hand","top":54,"pos":"fixed","mood":"day","w":390,"errs":0}
+2026-11-28 12:53:18  b1-hand-390-night.jpg  boot={"seeded":{"books":13},"state":"hand","mood":null,"hash":"#books"}  info={"fb":"fb is-sheet is-hand","top":54,"pos":"fixed","mood":null,"w":390,"errs":0}
+2026-11-28 12:53:27  b1-results-1360-day.jpg  boot={"seeded":{"books":13},"state":"results","mood":"day","hash":"#books"}  info={"fb":"fb is-sheet","top":88,"pos":"static","mood":"day","w":1360,"errs":0}

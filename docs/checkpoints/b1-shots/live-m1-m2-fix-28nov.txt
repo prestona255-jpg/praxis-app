@@ -1,0 +1,136 @@
+=== "black skin white masks"  candidates=37  asked=24  ms=1414  late=False
+   1. Black skin white masks [Peau Noire, Masques Blancs] / Frantz Fanon / eds 52 / t0
+   2. Black Skin, White Masks [] / Rachele Dini / eds 2 / t0
+   3. Black skin white masks [] /  / eds 1 / t0
+   4. White Skins/Black Masks [] / Gail Ching-Liang Low / eds 6 / t1
+   5. Analysis of Frantz Fanon's Black Skin, White Masks [] / Rachele Dini / eds 3 / t1
+   6. White Skin/Black Masks [] / Ching-Liang Low / eds 2 / t1
+   7. Frantz Fanon's Black skin, white masks [] / Maxim Silverman / eds 1 / t1
+   8. Frantz Fanon's 'Black Skin, White Masks' [] / Max Silverman / eds 1 / t1
+   9. FRANTZ FANON'S BLACK SKIN, WHITE MASKS: NEW INTERDISCIPLINARY ESSAYS [] / MAX SILVERMAN / eds 1 / t1
+   10. Frantz Fanon's 'Black Skin, White Masks' (Texts in Culture) [] / Max Silverman / eds 1 / t1
+   0f592b4 first 3: 
+   MAIN #1 own="Peau Noire, Masques Blancs" shown="Black skin white masks" eds=52 asked=True tier=0 drawnRow=1
+=== "thus spoke zarathustra"  candidates=40  asked=6  ms=530  late=False
+   1. Thus Spoke Zarathustra [Also sprach Zarathustra] / Friedrich Nietzsche / eds 555 / t0
+   2. Thus Spoke Zarathustra:(illustarted) [] / Friedrich Nietzsche / eds 2 / t0
+   3. Thus Spoke Zarathustra(classics Illustrated) [] / Friedrich Nietzsche / eds 2 / t0
+   4. Thus Spoke Zarathustra with Jordan B Peterson Lecture Foreword [] / Friedrich Nietzsche / eds 1 / t0
+   5. Thus Spoke Zarathustra A Book For Everyone And No One [] / Friedrich Nietzsche / eds 1 / t0
+   6. Thus Spoke Zarathustra by Friedrich Nietzsche [] / Friedrich Nietzsche / eds 1 / t0
+   7. Thus Spoke Zarathustra (Signature Classics) [] /  / eds 1 / t0
+   8. Thus Spoke Zarathustra [] / José Alberto Morales / eds 1 / t0
+   9. Nietzsche's Thus spoke Zarathustra [] / James Luchte / eds 5 / t1
+   10. Nietzsche's Thus Spoke Zarathustra [] / Douglas Burnham / eds 4 / t1
+   0f592b4 first 3: Also sprach Zarathustra / Friedrich Nietzsche | Thus Spoke Zarathustra / Friedrich Nietzsche | Thus Spoke Zarathustra:(illustarted) / Friedrich Nietzsche
+   MAIN #1 own="Also sprach Zarathustra" shown="Thus Spoke Zarathustra" eds=555 asked=True tier=0 drawnRow=1
+=== "all quiet on the western front"  candidates=40  asked=1  ms=488  late=False
+   1. All Quiet on the Western Front [Im Westen nichts Neues] / Erich Maria Remarque / eds 226 / t0
+   2. All quiet on the western front [] / Spark Publishing / eds 2 / t0
+   3. All Quiet on the Western Front [] / Globe Fearon / eds 2 / t0
+   4. All Quiet on the Western Front - Unabridged [] / Erich Maria Remarque / eds 2 / t0
+   5. All quiet on the western front and related readings [] / Erich Maria Remarque / eds 1 / t0
+   6. All Quiet on the Western Front [] / Mary Ellen Snodgrass / eds 1 / t0
+   7. All quiet on the western front [] / Brian Murdoch / eds 1 / t0
+   8. All quiet on the western front [] / Richard Arthur Firda / eds 1 / t0
+   9. All quiet on the western front notes [] / Rollin O. Glaser / eds 1 / t0
+   10. 'All Quiet On the Western Front' [] / Andrew Kelly / eds 1 / t0
+   0f592b4 first 3: Im Westen nichts Neues / Erich Maria Remarque | All Quiet on the Western Front / Erich Maria Remarque | Remarque's All quiet on the western front / John Springer White
+   MAIN #1 own="Im Westen nichts Neues" shown="All Quiet on the Western Front" eds=226 asked=True tier=0 drawnRow=1
+=== "hopscotch cortazar"  candidates=8  asked=8  ms=444  late=False
+   1. Hopscotch [Rayuela] / Julio Cortázar / eds 129 / t3
+   2. Hopscotch, Blow-up, We Love Glenda So Much [] / Julio Cortázar / eds 1 / t3
+   0f592b4 first 3: Rayuela / Julio Cortázar | Hopscotch, Blow-up, We Love Glenda So Much / Julio Cortázar | Hopscotch, Blow-Up, We Love Glenda So Much / Julio Cortázar, Gregory Rabassa, Paul Blackburn, Ilan Stavans
+   MAIN #1 own="Rayuela" shown="Hopscotch" eds=129 asked=True tier=3 drawnRow=1
+=== "blindness saramago"  candidates=21  asked=21  ms=734  late=False
+   1. Blindness [Ensaio Sobre a Cegueira] / José Saramago / eds 43 / t3
+   2. Blindness (Harvest Book) [] / José Saramago / eds 1 / t3
+   3. Ensayo Sobre la Ceguera / Blindness [] / José Saramago / eds 1 / t3
+   4. Blindness (film Tie-In) [] / José Saramago / eds 1 / t3
+   5. Blindness (Movie Tie-In) [] / José Saramago / eds 1 / t3
+   6. Year of the Death of Ricardo Reis - The Gospel According to Jesus Christ - Blindness [3 Books in One] [] / José Saramago / eds 1 / t3
+   0f592b4 first 3: Ensaio Sobre a Cegueira / José Saramago | Blindness (Harvest Book) / José Saramago | Blindness / José Saramago
+   MAIN #1 own="Ensaio Sobre a Cegueira" shown="Blindness" eds=43 asked=True tier=3 drawnRow=1
+=== "discipline and punish"  candidates=40  asked=12  ms=1482  late=False
+   1. Discipline and Punish [] / Michel Foucault / eds 30 / t0
+   2. Discipline and punishment in global politics [] / Janie Leatherman / eds 3 / t0
+   3. Discipline and Punish [] / Meghan Kallman / eds 2 / t0
+   4. Discipline and punishment [] / David M. Haugen / eds 1 / t0
+   5. Discipline and Punishment [] / Steve FOUCAULT / eds 1 / t0
+   6. Discipline and Punish (SparkNotes Philosophy Guide) [] / SparkNotes / eds 1 / t0
+   7. Discipline and punishment in New Zealand education (Academic monograph) [] / James Marshall / eds 1 / t0
+   8. Discipline and punishment at the State Reform School at Westborough, Massachusetts, 1848-1885 [] / James Gillespie Leaf / eds 1 / t0
+   9. Analysis of Michel Foucault's Discipline and Punish [] / Meghan Kallman / eds 3 / t1
+   10. Statistics of Offences Against Prison Discipline and Punishments [] / Home Office / eds 3 / t1
+   0f592b4 first 3: Discipline and Punish / Michel Foucault, Simon Prebble | Discipline and Punish / Meghan Kallman, Rachele Dini | Discipline and punishment / David M. Haugen, Susan Musser
+   MAIN #1 own="Discipline and Punish" shown="Discipline and Punish" eds=30 asked=False tier=0 drawnRow=1
+=== "do androids dream of electric sheep"  candidates=40  asked=16  ms=1839  late=False
+   1. Do Androids Dream of Electric Sheep? [] / Philip K. Dick / eds 90 / t0
+   2. Do Androids Dream of Electric Sheep Omnibus [] / Philip K. Dick / eds 2 / t0
+   3. Do Androids Dream of Electric Sheep? Vol. 2 [] / Philip K. Dick / eds 2 / t0
+   4. Do androids dream of electric sheep? Dust to Dust [] / Philip K. Dick / eds 2 / t0
+   5. Do Androids Dream of Electric Sheep? Vol. 1 [] / Philip K. Dick / eds 1 / t0
+   6. Do Androids Dream of Electric Sheep? [] / Philip Dick / eds 1 / t0
+   7. Do Androids Dream of Electric Sheep? Vol. 3 [] / Philip K. Dick / eds 1 / t0
+   8. Do Androids Dream of Electric Sheep? (Chinese Edition) [] /  / eds 1 / t0
+   9. Do Androids Dream of Electric Sheep? Vol. 4 [] / Philip K. Dick / eds 1 / t0
+   10. Do Androids Dream of Electric Sheep? Vol. 5 [] / Philip K. Dick / eds 1 / t0
+   0f592b4 first 3: Do Androids Dream of Electric Sheep? / Philip K. Dick | Do Androids Dream of Electric Sheep Omnibus / Philip K. Dick | Do Androids Dream of Electric Sheep? Vol. 1 / Philip K. Dick
+   MAIN #1 own="Do Androids Dream of Electric Sheep?" shown="Do Androids Dream of Electric Sheep?" eds=90 asked=False tier=0 drawnRow=1
+=== "how to do things with words"  candidates=40  asked=25  ms=1841  late=False
+   1. How to do things with words [] / J. L. Austin / eds 15 / t0
+   2. How to Do Things with Words by J. L. Austin (1962-12-05) [] /  / eds 1 / t0
+   3. How to do things with words [] / Igor Z . Z agar / eds 1 / t0
+   4. How to Do Things with Words (Galaxy Books) [] / J.L. Austin / eds 1 / t0
+   5. How to Do Things With Words (Sun and Moon Classics) [] / Joan Retallack / eds 1 / t0
+   6. How to Do Things with Words [] /  / eds 1 / t0
+   7. How To Do Things With Words the William James Lectures Dleivered in Harvard University in 1955 [] /  / eds 1 / t0
+   8. How to Do Things with Words (The William James Lectures delivered at Harvard University in 1955) [] / J. L Austin / eds 1 / t0
+   9. How To Do Things With Words the William James Lectures Dleivered in Harvard University in 1955 [] / j.l. austin  / eds 1 / t0
+   10. J L Austin How to Do Things with Words [] / Editor Urmson / eds 1 / t1
+   0f592b4 first 3: How to do things with words / J. L. Austin | How to Do Things with Words / J. L. Austin | Quand dire, c'est faire / J. L. Austin, Gilles Lane
+   MAIN #1 own="How to do things with words" shown="How to do things with words" eds=15 asked=False tier=0 drawnRow=1
+=== "fear and loathing in las vegas"  candidates=32  asked=18  ms=1837  late=False
+   1. Fear and Loathing in Las Vegas [] / Hunter S. Thompson / eds 26 / t0
+   2. Fear and Loathing in Las Vegas [] / Terry Gilliam / eds 3 / t0
+   3. Fear and loathing in Las Vegas and other American stories [] / Hunter S. Thompson / eds 2 / t0
+   4. Fear and Loathing in Las Vegas [] / Hunter Thompson / eds 2 / t0
+   5. Fear and Loathing in Las Vegas [] / HunterS.Thompson / eds 1 / t0
+   6. Fear And Loathing In Las Vegas/Generation Of Swine by Hunter S. Thompson [] /  / eds 1 / t0
+   7. Fear and Loathing in Las Vegas [] / Hunter S. / eds 1 / t0
+   8. Fear and Loathing in Las Vegas : A Savage Journey to the Heart of the American Dream / Generation of Swine : Gonzo Papers Vol.2 [] / Hunter S. Thompson / eds 1 / t0
+   9. Fear and Loathing in Las Vegas und der Amerikanische Traum. ein Vergleich des Buchs Mit Dem Film Aus Dem Jahr 1998 [] / David Lenz / eds 1 / t0
+   10. Hunter S. Thompson's Fear and loathing in Las Vegas [] / Troy Little / eds 1 / t1
+   0f592b4 first 3: Fear and Loathing in Las Vegas / Hunter S. Thompson | Fear and loathing in Las Vegas and other American stories / Hunter S. Thompson | Fear and Loathing in Las Vegas / HunterS.Thompson
+   MAIN #1 own="Fear and Loathing in Las Vegas" shown="Fear and Loathing in Las Vegas" eds=26 asked=False tier=0 drawnRow=1
+=== "we do this til we free us"  candidates=5  asked=3  ms=993  late=False
+   1. We Do This 'Til We Free Us [] / Mariame Kaba / eds 6 / t0
+   2. We Do This 'Til We Free Us [] /  / eds 1 / t0
+   0f592b4 first 3: We Do This 'Til We Free Us / Mariame Kaba, Tamara K. Nopper, Naomi Murakawa | We Do This 'Til We Free Us /  | En attendant qu'on se libère / Mariame Kaba, Frédérique Popet, Naomi Murakawa
+   MAIN #1 own="We Do This 'Til We Free Us" shown="We Do This 'Til We Free Us" eds=6 asked=False tier=0 drawnRow=1
+=== "freire"  candidates=40  asked=22  ms=2340  late=False
+   1. Education For Critical Consciousness (Continuum Impacts) [] / Paulo Freire / eds 21 / t0
+   2. Pedagogy of the Oppressed [Pedagogia do Oprimido] / Paulo Freire / eds 19 / t0
+   3. Literacy [] / Paulo Freire / eds 8 / t0
+   4. Pedagogy in process [Cartas à Guiné-Bissau] / Paulo Freire / eds 7 / t0
+   5. Pedagogia del Oprimido [] / Paulo Freire / eds 6 / t0
+   6. Freire and Education [] / Antonia Darder / eds 6 / t0
+   7. Cultural action for freedom [] / Paulo Freire / eds 5 / t0
+   8. The Politics of Education [] / Paulo Freire / eds 4 / t0
+   9. Ordem médica e norma familiar [] / Jurandir Freire Costa / eds 3 / t0
+   10. Pedagogy of Freedom [] / Paulo Freire / eds 3 / t0
+   0f592b4 first 3: Pedagogia do Oprimido / Paulo Freire | Education For Critical Consciousness (Continuum Impacts) / Paulo Freire, Freire | Pedagogy of the Oppressed / Paulo Freire
+   MAIN #1 own="Pedagogia do Oprimido" shown="Pedagogy of the Oppressed" eds=19 asked=True tier=3 drawnRow=2
+=== "fanon"  candidates=40  asked=10  ms=860  late=False
+   1. The wretched of the earth [Damnés de la terre] / Frantz Fanon / eds 84 / t0
+   2. Peau Noire, Masques Blancs [] / Frantz Fanon / eds 52 / t0
+   3. Dying Colonialism [An v de la révolution algérienne] / Frantz Fanon / eds 34 / t0
+   4. Toward the African revolution [Pour la révolution africaine] / Frantz Fanon / eds 24 / t0
+   5. Fanon [] / Adele Jinadu / eds 11 / t0
+   6. Fanon [] / Peter Geismar / eds 7 / t0
+   7. Fanon [] / David Caute / eds 7 / t0
+   8. Fanon [] / Nigel C. Gibson / eds 6 / t0
+   9. Fanon, Phenomenology and Psychology [] / Leswin Laubscher / eds 5 / t0
+   10. Fanon [] / John Edgar Wideman / eds 4 / t0
+   0f592b4 first 3: Damnés de la terre / Frantz Fanon, Frantz Fanon | Peau Noire, Masques Blancs / Frantz Fanon, Richard Philcox, Anthony Appiah | An v de la révolution algérienne / Frantz Fanon
+   MAIN #2 own="Peau Noire, Masques Blancs" shown="Peau Noire, Masques Blancs" eds=52 asked=True tier=3 drawnRow=2
