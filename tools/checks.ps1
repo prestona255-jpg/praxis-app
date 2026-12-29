@@ -47,7 +47,8 @@ $Harnesses = @(
   @('r3-test',           'tools/r3-test'),
   @('r2-test',           'tools/r2-test'),
   @('lc2-test',          'tools/lc2-test'),
-  @('kit-test',          'tools/kit-test')
+  @('kit-test',          'tools/kit-test'),
+  @('preview-test',      'tools/preview-test')
 )
 $CscriptTimeoutSec = 300
 $RigTimeoutSec = 1000

@@ -1,8 +1,11 @@
 # PROTOCOL.md — Praxis Wave Build Protocol
 
-**Version:** 1.5
+**Version:** 1.6
 **Applies to:** every surface conversion and feature wave in praxis-app.
 **Read this first, every wave. Obey it exactly. It overrides convenience, momentum, and your own judgment about what would be faster.**
+
+> **Changes in v1.6** (PREVIEW-ADDRESS, ruled 24 and 28 Dec 2026):
+> - §8, §9: before "commit", a build's staged files go up on one preview address Preston opens on his phone (`tools/preview.ps1`). Its throwaway commit, on the branch `preview` only, is the one exception to "no commit before the word".
 
 > **Changes in v1.5** (CHECK SPEED 1, ruled 27 Dec 2026):
 > - §9: GitHub's Checks run is four parts side by side, and the job `checks` passes only when all four ran every check and passed. A red run is never run again to turn it green; its cause is found first.
@@ -150,7 +153,7 @@ Stop and wait for Preston before doing any of the following. No exceptions, no "
 
 Every factual claim in every box carries independent evidence: a byte size, a grep count, parse output, a render artifact, or a commit hash. "I did X" with no attached evidence is treated as **not done**.
 
-**Commit discipline:** `Awaiting go-ahead`, or any close-out that ends without a commit, means **nothing is committed** — the work is still in the working tree. A commit is real only when you report its **hash**. No hash = not committed. Preston's word `commit` comes before you commit, and you confirm with the hash. `push` is a separate word, and it means the push routine in §9: the branch first, main only after a green Checks run.
+**Commit discipline:** `Awaiting go-ahead`, or any close-out that ends without a commit, means **nothing is committed** — the work is still in the working tree. A commit is real only when you report its **hash**. No hash = not committed. Preston's word `commit` comes before you commit, and you confirm with the hash. The one exception (Preston, 24 Dec 2026) is the throwaway commit `tools/preview.ps1` makes and pushes on the branch `preview`, which is never merged and never forced. `push` is a separate word, and it means the push routine in §9: the branch first, main only after a green Checks run.
 
 ---
 
@@ -161,6 +164,7 @@ Every factual claim in every box carries independent evidence: a byte size, a gr
 - **Byte reconciliation:** report final **absolute** byte size per touched file. The canonical wave delta is `git diff --stat <base-hash>..<head-hash>` — fully determined by the commit, not by summed self-reports. Use it.
 - New version number.
 - **Checks while working, and once at the end.** While building, run only what you touched: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1 -Only <names>` (rig suites, harness ids, `parse`, `self`; comma-separated). Its last line reads `CHECKS (only ...)` and never stands in for the full run. The full `tools/checks.ps1` runs **once**, at the end of the build, and its `CHECKS:` line is the one pasted at the commit gate.
+- **The staged diff and the preview, before "commit".** With the build staged, write `<build>-staged-diff.txt` to Preston's Downloads folder (at the commit stop, not staged), from Git Bash in the build's folder: `git diff --cached > <file>`. Then, when the build changes a file a reader loads or a function (not a tools-only or docs-only build), run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview.ps1 -Worktree <the build's folder> -Diff <that file>` and paste the block it prints: `PREVIEW ADDRESS:`, `STAMP:`, `VERSION ON THE PHONE:` and `ACCOUNT:`. It shows what is staged, so staging anything more means doing both again. A failed preview does not hold the commit stop, but the report says `PREVIEW: failed` and why. Deep reads are off on previews.
 - Await the word `commit`. On it: commit **on the build branch** `build/<name>` with explicit-file staging, and report the **hash**.
 - **Push = the branch first, main only after green.** Await the separate word `push`. On it run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/promote.ps1 -Branch build/<name>`. It pushes the branch, waits for the Checks run on that exact commit, and on green moves main with `git push origin <sha>:refs/heads/main` (never forced). It **stops with main untouched** when the run is red or cancelled, when no run appears within 10 minutes, or when main has moved (rebase the branch on main and push again). Report the run number, the run's `CHECKS:` line (the script prints it) and what main points at (`main == <hash>`). Red: report the failing lines it printed and stop; the fix is the next build. Main's own Checks run then sees the commit already passed and skips the Windows jobs; it trusts only an earlier push run of the same commit whose job `checks` passed, which it does only when that run's four parts ran every check and passed (`tools/checks-join.ps1`).
 - **A red run is never run again to turn it green; its cause is found first.** If the cause was GitHub itself and not a check, the record says so before any fresh run. When the parts run again under GitHub's re-run button, `tools/checks-join.ps1` refuses them and names the attempt. ("Re-run all jobs" on a commit that already has a real green run skips the parts, as any later run of that commit does.)

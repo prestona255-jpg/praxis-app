@@ -278,6 +278,7 @@ BYTES: <file> <actual, LF-norm> (floor <floor>) · sw.js <actual, expect +0>
 PARSE: harness self-check <fail#>/exit0 · edited file exit <n>
 FOUNDATIONS md5: lumen-amber <ok?> · marks <ok?>
 git show --stat preview: <files>
+PREVIEW ADDRESS: <the block tools/preview.ps1 printed; or "failed" and why; or "none, tools or docs only"> (PROTOCOL.md 9)
 RED-TEAM (§9): <clean | findings>
 RESIDUALS: <R1/R2/…>
 ```

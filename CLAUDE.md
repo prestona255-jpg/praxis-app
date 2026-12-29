@@ -199,8 +199,10 @@ state → tradition-forms-arc → arc-constellation → integrations → yumi-br
   waits for the Checks run on that exact commit, and on green moves main with `git push origin <sha>:refs/heads/main`
   (never forced). On a red run, a cancelled run, no run in 10 minutes, or a main that has moved, it stops, main is
   untouched, and the session reports the failing lines it printed. The proof of a push is the run number, its CHECKS
-  line, and main == the commit. Netlify builds main only: no Drop, no preview deploys, and sign-in would not work on a
-  branch link anyway (Firebase allows only its listed hosts). While working, run only the suites you touched
+  line, and main == the commit. Netlify builds main, and one other branch: `preview`, which `tools/preview.ps1` fills
+  from a build's staged files so Preston can open them on his phone before "commit"
+  (https://preview--praxis-reading.netlify.app; PROTOCOL.md 9). Sign-in works there because Firebase lists that one host;
+  no other branch is deployed or listed, and there is no Drop. While working, run only the suites you touched
   (`tools/checks.ps1 -Only <names>`); the full `tools/checks.ps1` runs once, at the end, and its `CHECKS:` line is the
   one pasted at the commit gate. Verify live behavior on praxis-reading.netlify.app AFTER main moves.
 - Commit subjects use an em-dash (—).
@@ -331,7 +333,7 @@ state → tradition-forms-arc → arc-constellation → integrations → yumi-br
 - Open every task with Stage 0 recon: read the files, confirm anchors, report stats, then STOP for go-ahead.
 - Byte deltas are measured before AND after — never back-derived. Report grep counts. (Git stores text blobs as LF though the working tree is CRLF, so the autocrlf warning is cosmetic; prove "no EOL flip" with a small diff stat, not the warning.)
   - CAVEAT — the diffstat test is NECESSARY BUT NOT SUFFICIENT, and was over-trusted until DW-STP2 (2026-07-14). With `core.autocrlf=true` the clean filter normalizes CRLF→LF **before every comparison git makes** (diff, numstat, staging), so a pure EOL flip of otherwise-unchanged lines is **structurally invisible** to it — a small diffstat reads small either way. It proves the CONTENT change is surgical; it cannot prove EOL held. For the EOL question use `git ls-files --eol` (compare `i/` vs `w/`), or a scratch-clone checkout. And note the practical floor: when every blob is already LF (`git show HEAD:<f> | tr -cd '\r' | wc -c` == 0 — true across this repo), a working-tree flip is **immaterial to what commits**, because the blob is LF regardless and any fresh checkout re-materializes CRLF regardless.
-- Commit and push are two separate words from Preston: never commit until he sends "commit", which commits on the build branch, and never push until he sends "push", which runs `tools/promote.ps1`. Then prove it: commit hash, the subject (`git log -1 --format=%s`, em-dash intact), and `HEAD == origin/main`.
+- Commit and push are two separate words from Preston: never commit until he sends "commit", which commits on the build branch, and never push until he sends "push", which runs `tools/promote.ps1`. Then prove it: commit hash, the subject (`git log -1 --format=%s`, em-dash intact), and `HEAD == origin/main`. The one exception (Preston, 24 Dec 2026): `tools/preview.ps1` makes and pushes a throwaway commit on the branch `preview`, and only there, before either word; it is never merged and never forced.
 - "I did X" is never proof on its own — show the diff/grep/count.
 - THE SHARED RIG LIVES IN `tools/rig/` (RIG-1, 2026-11-23). It loads the real app into several devices over
   one fake cloud and drives behaviour scenarios; the build chat and Claude Code run the same files. Here (no
@@ -385,7 +387,7 @@ discipline below governs every build task, plan-file or ad-hoc:
   - any genuine ambiguity about what the plan means
 - Never bundle slices. Never proceed past a FAIL "because the fix is
   obvious." Never trust your own narrative over computed evidence.
-- Commit/push only on Preston's exact words. After push, wait for the
+- Commit/push only on Preston's exact words (but for a preview, PROTOCOL.md 9). After push, wait for the
   Netlify build, then open https://praxis-reading.netlify.app in the
   browser, hard-refresh, confirm the new CACHE_VERSION in DevTools, and
   run EVERY pass-check in the substage plan yourself. The human
@@ -422,7 +424,7 @@ sw.js CACHE_VERSION.
 git worktree add ../praxis-<lane> -b <lane>-lane
 One worktree per lane; open each in its own session. Build, verify,
 and commit inside it. Never push a lane branch to its own live
-deploy — only main ships to Netlify.
+deploy — only main ships to the live site (the branch `preview` is filled by `tools/preview.ps1` alone).
 
 ### Merge a lane back — GUARDED, run WITH the human
 Never merge onto main directly. Rebase the lane onto main FIRST so
@@ -600,7 +602,7 @@ For this build only, this canon overrides these design-spec points:
 
 ### 6. Cache + the two fixes
 
-- One commit per stage, all **local**; nothing is pushed until Preston's exact "push." When a
+- One commit per stage, all **local**; nothing is pushed until Preston's exact "push" (but for a preview, PROTOCOL.md 9). When a
   stage ships a code change, bump the service worker cache once at the final push: read the
   current `CACHE_VERSION` in `sw.js` at commit time and increment it by exactly one — never
   target a hardcoded version number.

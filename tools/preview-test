@@ -1,0 +1,22 @@
+// tools/preview-test -- PREVIEW-ADDRESS (28 Dec 2026): starts tools/preview-test.ps1, which proves tools/preview.ps1 on a
+// made-up repo and origin under %TEMP% (no network, nothing real pushed), so that it is one check in the full set.
+// It passes only when that script exits 0 AND its last line says every case was as wanted, with at least MIN_CASES of them.
+// EXTENSIONLESS on purpose (see tools/parse-check). ASCII-only.
+// Usage:  cscript //nologo //E:jscript tools/preview-test
+// Exit:   0 = every case as wanted . 1 = one was not, or too few ran . 2 = it could not start
+
+var MIN_CASES = 72;
+var fso = new ActiveXObject('Scripting.FileSystemObject');
+var script = fso.GetParentFolderName(WScript.ScriptFullName) + '\\preview-test.ps1';
+if (!fso.FileExists(script)) { WScript.Echo('PREVIEW-TEST: no ' + script); WScript.Quit(2); }
+
+var run = new ActiveXObject('WScript.Shell').Exec('cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + script + '" 2>&1"');
+run.StdIn.Close();
+var last = '';
+while (!run.StdOut.AtEndOfStream) { var line = run.StdOut.ReadLine(); WScript.Echo(line); if (/\S/.test(line)) { last = line; } }
+while (run.Status === 0) { WScript.Sleep(50); }
+
+var m = /^PREVIEW-TEST: (\d+) of (\d+) as wanted, 0 not$/.exec(last);
+if (run.ExitCode === 0 && m && m[1] === m[2] && Number(m[1]) >= MIN_CASES) { WScript.Quit(0); }
+WScript.Echo('FAIL  preview-test: exit ' + run.ExitCode + ', wanted 0 with at least ' + MIN_CASES + ' cases and none wrong; last line: ' + last);
+WScript.Quit(1);

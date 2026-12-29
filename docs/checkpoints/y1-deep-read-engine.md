@@ -328,8 +328,9 @@ the third ends it.
 1. Firebase console → the project → Authentication → Users → "User UID" for prestona255@gmail.com and for
    prestonpraxistest@gmail.com (or each account's on-screen `#diag` report).
 2. Netlify → the site → Site configuration → Environment variables → Add a variable: key `PRAXIS_DEEP_READ_UIDS`,
-   value `<uid1>,<uid2>`, scope Functions, the same value in every deploy context → Create. Before the push: functions
+   value `<uid1>,<uid2>`, scope Functions, the same value in every deploy context (changed 24 Dec: see 3) → Create. Before the push: functions
    read variables at deploy.
+3. Since 24 Dec 2026 the value for branch deploys is `none` (set by Preston, on Preston's word): deep reads are off on previews, because `netlify/functions/lib/deep-read.js:157` sends the background call to the site's main address, so one started on a preview would be run by the LIVE site's function (Issues #117).
 
 ## After the push (Preston, one tap) — the measurement
 Open https://praxisreader.com/#deepread signed in as a listed account that has given Yumi the one yes; hard-refresh;
