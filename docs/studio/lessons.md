@@ -76,6 +76,9 @@ mistaken for the felt pass.
 Rule: agents verify everything tabulable (rects, counts, parity) headless
 on prestonpraxistest first; the owner felt pass at the owner viewport is
 reserved and cannot be simulated. prestona255 = read-only, always.
+Preston's ruling, 24 Dec 2026 (made stricter 28 Dec): on the preview address Preston signs in as
+prestonpraxistest, and as prestona255 only when `tools/preview.ps1` printed MAIN ACCOUNT ALLOWED
+for that build. For Claude the rule above stands unchanged.
 
 **L11 — THE FIXTURE IS A LIE (real-data substrate). [=G1]**
 Specimen: R-SHELF (2026-07-22) — a synthetic 130-book fixture verified count-
