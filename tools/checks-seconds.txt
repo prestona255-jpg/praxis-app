@@ -45,6 +45,11 @@
   62 rig y4-resume
   58 rig y4-sayback
   32 rig y4-talk
+ 110 rig y5-second
+  80 rig y5-second-sync
+  30 rig y5-page
+ 160 rig y5-sky-evening
+ 160 rig y5-sky-day
    5 harness lc2-test
    2 harness kit-test
    8 self rig-missing-suite

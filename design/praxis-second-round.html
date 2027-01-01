@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!--
+  Praxis: the second round (Y5a). THE SPEC for the Lenses page's card, the second-round sky and the two end cards.
+  Trimmed 31 Dec 2026 from Preston's artifact "Praxis: deeper Yumi, typed version" of 4 Dec 2026 (65,921 bytes, md5 69c0a231…): its
+  "Lenses page after", "Second round" and the ends of both rounds. Drawn with the app's own stylesheets, tokens and hand.js; the
+  lenses are made up. Pick a screen at the bottom left; see it at 390 and at 320 wide.
+
+  WHAT THE PLAN CHANGES (docs/checkpoints/y5a-second-round.md; the words approved by Preston 31 Dec 2026)
+   1. The card stands where "Nothing new from me." stood, above Later and Your lenses (the drawing had it at the foot of the page).
+   2. Its number is the held lenses not yet decided: three more, two more, one more.
+   3. The sky's label "Second round 1 of 3" is "Second round, lens 1 of 3", in the foot where "Lens 1 of 5" stands today; the card's label stays
+      "From what you said" or "From your books alone".
+   4. "Your flower took their colours. I read each one again as you add books and notes." is gone: she reads nothing by herself. The end cards hold
+      their title, on the first round the line about the ones held, and "Go to your lenses".
+   5. The second round's end counts what it added: "Two more lenses are yours."
+   6. "The rest wait in the second round." shows on the Lenses page after Done, as in the drawing.
+   7. While a card is open only the lens being decided is named, at full strength, the others dimmed. On the end card the lenses fill the sky, their
+      names no wider than 112 px, and none under 360 px of screen.
+   8. The palette is today's: Evening's page is dark (LOOK-1c), not the pink of 4 December.
+  LEFT OUT: everything about reading again, what changed, the month's numbers, sketches, the example reader and the drawing's own menus.
+-->
+<html lang="en" data-mood="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Praxis: the second round (Y5a)</title>
+<link rel="stylesheet" href="../assets/lumen-amber.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/components.css">
+<style>
+/* the plan's new rules, as drawn (live they stand in components.css) */
+html .dc-room:not(.dc-over) > .sky.lx-sky .orb:not(.deciding){opacity:.45}
+html .dc-room:not(.dc-over) > .sky.lx-sky .orb:not(.deciding) .l{display:none}
+html .dc-room > .sky.lx-sky .orb.deciding{z-index:2}
+html .dc-room > .sky.lx-sky .orb.deciding .body{opacity:1}
+html .dc-room > .sky.lx-sky .orb.deciding:not(.lft):not(.rgt) .l{display:-webkit-box;opacity:1;max-width:112px}
+.dc-card.dc-in-sky{background-color:var(--page)}
+@media (max-width:759px){
+  html .dc-room.dc-over{--dc-end-h:210px}
+  html .dc-room.dc-over.dc-noted,.dc-card.dc-in-sky.dc-end.dc-noted{--dc-end-h:250px}
+  html .dc-room.dc-over > .sky.lx-sky .field{height:calc(100dvh - var(--dc-end-h) - 64px);margin-top:54px}
+  html .dc-room.dc-over > .sky.lx-sky .orb:not(.lft):not(.rgt) .l{max-width:112px}
+  .dc-card.dc-in-sky.dc-end.dc-noted{--dc-top:calc(100dvh - 250px)}
+}
+@media (max-width:359px){html .dc-room.dc-over > .sky.lx-sky .orb .l{display:none}}
+/* this page's own picker, not part of the design */
+.pick{position:fixed;left:8px;bottom:8px;z-index:20000;font:500 13px/1 var(--font-body);min-height:32px;max-width:150px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<select class="pick" id="pick" aria-label="Screen"></select>
+<script src="../js/hand.js"></script>
+<script>
+(function(){
+  var H=window.PraxisHand,doc=document,root=doc.documentElement,app=doc.getElementById('app'),pick=doc.getElementById('pick'),S=null,place=null,
+      NAMES=['Whoever the story leaves out','The house that will not empty','Endings that stay open','Teaching as noticing','Slow on purpose','Maps that argue','Rooms with one window','What the river keeps'],looks=[],i;
+  for(i=0;i<NAMES.length;i++){looks.push(H.makeLook(NAMES[i],looks));}
+  function el(t,c,x){var e=doc.createElement(t);if(c){e.className=c;}if(x!==undefined){e.textContent=x;}if(t==='button'){e.type='button';}return e;}
+  function add(p){for(var i=1;i<arguments.length;i++){if(arguments[i]){p.appendChild(arguments[i]);}}return p;}
+  function html(c,h){var e=el('span',c);e.innerHTML=h;e.setAttribute('aria-hidden','true');return e;}
+  function mark(n,big){return html('mark still'+(big?' xl':''),H.formSvg(looks[n],H.hash(NAMES[n]),'-38 -38 76 76'));}
+  function clear(){var c=doc.querySelectorAll('.kit-card,.lx-toast'),i;for(i=0;i<c.length;i++){c[i].parentNode.removeChild(c[i]);}app.innerHTML='';doc.body.classList.remove('dc-sky');}
+  function row(n,small){return add(el('button','lx-lrow'),mark(n),add(el('span','tx'),el('em','',NAMES[n]),el('small','',small)),el('span','chev','›'));}
+  function sect(h,sub){return add(el('div','lx-sect'),add(el('div','lx-sh'),el('h2','',h),el('small','',sub)));}
+  function page(held,toast){
+    var W=['','one','two','three'],p=el('section','lx lx-page'),col=el('div','lx-pcol'),hd=el('div','lx-phd'),b=el('div','lx-pbody'),c=el('div','lx-offer dc-held'),s,k,t;
+    clear();
+    add(hd,html('lx-back','<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>'),el('h1','','Lenses'));
+    add(c,add(el('div','dc-q'),html('seedbox',H.yumiSeed()),el('h3','','I found '+W[held]+' more.')),
+      el('p','dc-x',held===1?'I held it back so your first choice stayed quick. See it whenever you like.':'I held them back so your first choice stayed quick. See them whenever you like.'),el('button','pill','See the second round'));
+    s=sect('Later','1 set aside · never expires');add(s,add(el('div','lx-card'),row(3,'3 books')));
+    k=sect('Your lenses','2 kept');add(k,add(el('div','lx-card'),row(0,'From Yumi · 4 books'),row(2,'From Yumi · 5 books')));
+    add(b,c,s,k);add(col,hd,b);add(p,col);app.appendChild(p);
+    if(toast){t=add(el('div','lx lx-toast is-show'),el('span','lx-toast-t',toast));doc.body.appendChild(t);}
+  }
+  function sky(items,over,noted){
+    var r=el('section','lx dc-room'+(over?' dc-over':'')+(noted?' dc-noted':'')),h=el('div','sky lx lx-sky lx-sky-room');
+    clear();doc.body.classList.add('dc-sky');
+    h.innerHTML='<canvas class="paint" aria-hidden="true"></canvas><div class="field" data-field="room"><svg class="bg" aria-hidden="true"><g data-stars></g><g data-threads></g></svg><button type="button" class="core" data-core aria-label="Your centre"><svg data-bloom viewBox="-90 -90 180 180" aria-hidden="true"></svg></button></div>';
+    add(r,h);app.appendChild(r);S=H.Sky(h,{});place=S.place;
+    S.place=function(snap){if(over&&S.G){S.ry=Math.max(S.ry,S.G.H/2-74);}return place.call(S,snap);};
+    S.set(items,[],[looks[0],looks[2]]);S.toggles({threads:false,names:true,auto:false,drift:false,stems:false});S.build();H.startSkies();
+  }
+  function it(n,st){return {name:NAMES[n],look:looks[n],books:3+n%3,state:st};}
+  function card(cls,title){var c=el('div','kit-card kit-float dc-card dc-in-sky '+cls),b=el('div','kit-body');add(c,el('div','kit-grab'),add(el('div','kit-head'),el('h2','kit-h',title),el('button','kit-done','Done')),b);doc.body.appendChild(c);return {el:c,b:b};}
+  function second(){
+    sky([it(0,'kept'),it(2,'kept'),it(3,'later'),it(5,'deciding')],false,false);
+    var c=card('dc-half','From your books alone'),f=el('div','dc-foot'),d=el('span','dc-dots');
+    add(c.b,add(el('div','dc-name'),mark(5,true),el('h3','',NAMES[5])),add(el('div','dc-q'),html('seedbox',H.yumiSeed()),add(el('p'),el('em','','Who drew the map you started with?'))),
+      el('p','dc-x','These three share a map and disagree about north. Each draws the same coast and names it differently. The idea is that a map is a claim.'));
+    add(d,el('i','is-on'),el('i'),el('i'));
+    add(f,el('button','dc-more','Read more'),add(el('div','dc-acts'),el('button','kit-btn is-gold','Keep it'),el('button','kit-btn','Later'),el('button','kit-btn','Not this')),add(el('div','dc-pager'),d,el('span','','Second round, lens 1 of 3')));
+    c.el.appendChild(f);
+  }
+  function end(items,title,note){var c;sky(items,true,!!note);c=card('dc-end'+(note?' dc-noted':''),title);add(c.b,note?el('p','dc-x',note):null,el('button','kit-btn is-gold','Go to your lenses'));}
+  var FIVE=[it(0,'kept'),it(2,'kept'),it(3,'later'),it(1,'kept'),it(4,'later')],EIGHT=FIVE.concat([it(5,'kept'),it(6,'kept'),it(7,'later')]),T={
+    'Lenses page, three held':function(){page(3);},'Lenses page, two held':function(){page(2);},'Lenses page, one held':function(){page(1);},
+    'Lenses page, after Done part way':function(){page(2,'The rest wait in the second round.');},
+    'Second round, a card':second,
+    'First round, the end':function(){end(FIVE,'Three lenses are yours.','I found three more. They wait on your Lenses page.');},
+    'First round, the end, one held':function(){end(FIVE,'Nothing kept this time.','I found one more. It waits on your Lenses page.');},
+    'Second round, the end':function(){end(EIGHT,'Two more lenses are yours.');},
+    'Second round, the end, none kept':function(){end(FIVE,'Nothing kept this time.');}
+  },k;
+  ['day','evening'].forEach(function(m){for(k in T){pick.appendChild(new Option(k+' ('+m+')',m+'|'+k));}});
+  pick.onchange=function(){var p=pick.value.split('|');if(p[0]==='day'){root.setAttribute('data-mood','day');}else{root.removeAttribute('data-mood');}T[p[1]]();};
+  if(location.hash.length>1){pick.selectedIndex=+location.hash.substring(1);}
+  pick.onchange();
+})();
+</script>
+</body>
+</html>

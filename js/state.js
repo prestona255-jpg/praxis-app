@@ -2947,8 +2947,17 @@ function lensSkyLooks(uid) {
   for (i = 0; i < offers.length; i++) { if (offers[i].look && typeof offers[i].look.pi === 'number') { out.push(offers[i].look); } }
   return out;
 }
+// Y5a (ruled 31 Dec 2026): two near colours read as one. The garden's 17 colours (hand.js GARDEN, locked) in eight families, by place:
+// 0 gold, 1 red and orange, 2 purple, 3 blue, 4 pink and wine, 5 teal, 6 green, 7 cream. A NEW lens takes a colour of a family not yet
+// in the sky while there is one, else what hand.js gives today. A look already stored is never made again.
+var LENS_HUES = [0, 1, 2, 3, 4, 5, 1, 4, 6, 7, 1, 2, 3, 6, 2, 3, 0];
 function lensMakeLook(name, looks) {
-  return (window.PraxisHand && typeof window.PraxisHand.makeLook === 'function') ? window.PraxisHand.makeLook(name, looks) : null;
+  var H = window.PraxisHand, used = {}, near = [], i, lk;
+  if (!H || typeof H.makeLook !== 'function') { return null; }
+  for (i = 0; looks && i < looks.length; i++) { if (looks[i] && typeof looks[i].pi === 'number') { used['h' + LENS_HUES[looks[i].pi]] = true; } }
+  for (i = 0; i < LENS_HUES.length; i++) { if (used['h' + LENS_HUES[i]]) { near.push({ pi: i }); } }
+  lk = (near.length && near.length < LENS_HUES.length) ? H.makeLook(name, looks.concat(near)) : null;
+  return lk || H.makeLook(name, looks);
 }
 
 // A kept lens with NO look derives one ONCE and stores it (contract §2: stored,
@@ -3198,10 +3207,12 @@ function lensDeepShapeOk(r) {
     for (j = 0; j < l.books.length; j++) { if (!num(l.books[j])) { return false; } }
     for (j = 0; j < l.ideas.length; j++) { t = l.ideas[j]; if (!t || !num(t.i) || typeof t.idea !== 'string') { return false; } }
     for (j = 0; j < l.said.length; j++) { if (!th.hasOwnProperty('t:' + l.said[j])) { return false; } }
-    if (l.shown === true && (typeof l.x !== 'string' || !/\S/.test(l.x))) { return false; }
+    if (l.shown === true && !lensDeepHasX(l)) { return false; }
   }
   return true;
 }
+// Y5a: a held lens (shown: false) with no explanation is passed over; only a shown one without it fails the reading (above).
+function lensDeepHasX(l) { return typeof l.x === 'string' && /\S/.test(l.x); }
 // The saved answers split again into the thoughts the lenses cite: exact slices of what the reader typed.
 function lensDeepThoughts(r) {
   var th = {}, i, j, p;
@@ -3235,17 +3246,26 @@ function lensDeepCard(uid, r, i) {
   }
   return c;
 }
-// THE CARDS: null (today's page, unchanged) or { reading, cards }. Which cards draw never depends on a decision.
+// THE CARDS: null (today's page, unchanged) or { reading, cards, held }. Which cards draw never depends on a decision.
+// cards: the first round, the reading's first five. held (Y5a): the second round, the lenses Yumi held back (shown: false), three at
+// most. "Held and undecided" is the second round's whole state: it lives in the marks, for a merge keeps no other new field (lensMarksJoin).
 function lensDeepCards(uid) {
-  var d = lensOffersDoc(uid), r = (d && d.readings.length) ? d.readings[d.readings.length - 1] : null, out = [], i, n = 0, c;
+  var d = lensOffersDoc(uid), r = (d && d.readings.length) ? d.readings[d.readings.length - 1] : null, out = [], held = [], i, n = 0, h = 0, c, first;
   if (!r || typeof isYumiYesGranted !== 'function' || !isYumiYesGranted(uid) || lensShelfCount(uid) < LENS_OFFER_FLOOR || !lensDeepShapeOk(r)) { return null; }
-  for (i = 0; i < r.lenses.length && n < 5; i++) {
-    if (r.lenses[i].shown !== true) { continue; }
-    n++;
+  for (i = 0; i < r.lenses.length; i++) {
+    first = r.lenses[i].shown === true;
+    if (first ? n >= 5 : (h >= 3 || !lensDeepHasX(r.lenses[i]))) { continue; }
+    if (first) { n++; } else { h++; }
     c = lensDeepCard(uid, r, i);
-    if (c.books.length >= 2) { out.push(c); }
+    if (c.books.length >= 2) { (first ? out : held).push(c); }
   }
-  return out.length ? { reading: r, cards: out } : null;
+  return out.length ? { reading: r, cards: out, held: held } : null;
+}
+// A card of either round by its place in the reading, or null.
+function lensDeepCardAt(D, i) {
+  var L = D ? D.cards.concat(D.held) : [], j;
+  for (j = 0; j < L.length; j++) { if (L[j].i === i) { return L[j]; } }
+  return null;
 }
 // The kept lens that stands for a card, or null. An older app keeps a set-aside deep lens without `deep`: then hers, by
 // the name she gave it, kept after the reading was made.
@@ -3274,9 +3294,10 @@ function lensDeepState(uid, rid, i) {
   o = lensDeepOfferOf(uid, rid, i);
   return (o && (o.state === 'later' || o.state === 'declined')) ? o.state : '';
 }
-function lensDeepWaiting(uid) {
-  var D = lensDeepCards(uid), n = 0, i;
-  for (i = 0; D && i < D.cards.length; i++) { if (!lensDeepState(uid, D.reading.id, D.cards[i].i)) { n++; } }
+// How many cards wait for the reader's word: the first round's, or with two (Y5a) the second's.
+function lensDeepWaiting(uid, two) {
+  var D = lensDeepCards(uid), L = D ? (two ? D.held : D.cards) : [], n = 0, i;
+  for (i = 0; i < L.length; i++) { if (!lensDeepState(uid, D.reading.id, L[i].i)) { n++; } }
   return n;
 }
 // The one maker of a deep offer: its fixed id, out of the pending deletes and into the pending sync. The caller saves.
@@ -3293,10 +3314,8 @@ function lensDeepOffer(uid, c, bookIds, st, at, look) {
 }
 // The reader's own decision on a card: 'kept' | 'later' | 'declined'. Returns the kept lens, the offer, or null (nothing done).
 function lensDeepDecide(uid, rid, i, st, look) {
-  var D = lensDeepCards(uid), c = null, j, o, t;
-  if (!D || D.reading.id !== rid) { return null; }
-  for (j = 0; j < D.cards.length; j++) { if (D.cards[j].i === i) { c = D.cards[j]; } }
-  if (!c) { return null; }
+  var D = lensDeepCards(uid), c = lensDeepCardAt(D, i), o, t;
+  if (!c || D.reading.id !== rid) { return null; }
   t = lensDeepTheme(uid, rid, i);
   if (t) { return (st === 'kept') ? t : null; }
   o = lensDeepOfferOf(uid, rid, i) || lensDeepOffer(uid, c, c.books, 'open', 0, look);
@@ -3306,10 +3325,8 @@ function lensDeepDecide(uid, rid, i, st, look) {
 }
 // Is this offer's lens one of the cards drawn now? Then forgetting it brings a card back (the toast and the fold say so).
 function lensDeepDrawn(uid, o) {
-  var D = (o && o.deep) ? lensDeepCards(uid) : null, i;
-  if (!D || D.reading.id !== o.deep.reading) { return false; }
-  for (i = 0; i < D.cards.length; i++) { if (D.cards[i].i === o.deep.i) { return true; } }
-  return false;
+  var D = (o && o.deep) ? lensDeepCards(uid) : null;
+  return !!D && D.reading.id === o.deep.reading && !!lensDeepCardAt(D, o.deep.i);
 }
 // "Let her forget this" on a refused deep lens: undecided again, by a newer mark, and its offer removed, in one save. A lens
 // of an older reading takes the same mark and is never drawn. Returns what Undo needs: the offer and this mark's date.
@@ -3359,9 +3376,9 @@ function lensDeepKeptSince(uid, t) {
 function lensDeepSettle(uid) {
   var cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null, d, ri, r, i, l, t, o, m, c, B, k, om, ch = false, id, full;
   if (!uid || !cu || cu.uid !== uid || typeof lensOffersLoaded === 'undefined' || !lensOffersLoaded || typeof themesLoaded === 'undefined' || !themesLoaded) { return false; }
-  // The account's documents can arrive while the page's scripts are still loading (deep-read.js loads after integrations.js):
-  // then this waits for the last of them, and runs before the page is first drawn (found by the rig, 23 Dec 2026).
-  if (typeof deepReadSplit !== 'function') {
+  // The account's documents can arrive while the page's scripts are still loading (deep-read.js loads after integrations.js, and hand.js
+  // later still: without it a remade offer was saved with no look): then this waits for the last of them (found by the rig, 23 and 31 Dec 2026).
+  if (typeof deepReadSplit !== 'function' || !window.PraxisHand) {
     if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('DOMContentLoaded', function () { lensDeepSettle(uid); }); }
     return false;
   }
@@ -3374,7 +3391,7 @@ function lensDeepSettle(uid) {
     if (!lensDeepShapeOk(r)) { continue; }
     for (i = 0; i < r.lenses.length; i++) {
       l = r.lenses[i];
-      if (l.shown !== true) { continue; }
+      if (!lensDeepHasX(l)) { continue; }                                 // Y5a: the held lenses too; one without an explanation is no card
       id = 'loff_d_' + lensDeepId(r.id, i);
       t = lensDeepTheme(uid, r.id, i); o = lensOfferById(uid, id); m = lensDeepMarkOf(l);
       if (t) {                                                            // a. a kept lens beats everything
@@ -3402,8 +3419,8 @@ function lensDeepSettle(uid) {
       } else if (m && m.st === 'declined' && !m.v) {                      // C7: forgotten under an older build, so a card again; the same date on every device
         l.d = { st: 'open', at: m.at + 1 }; markLensOffersDirty(); ch = true;
       } else if (m && (m.st === 'later' || m.st === 'declined') && full) {        // set aside or refused, and its offer was lost: made again
-        c = lensDeepCard(uid, r, i); B = [];
-        for (k = 0; k < l.books.length; k++) { if (B.indexOf(r.books[l.books[k] - 1].id) === -1) { B.push(r.books[l.books[k] - 1].id); } }
+        c = lensDeepCard(uid, r, i); B = c.books.slice(0);                // #89: the card's own list: on the shelf, a doubled book once; under two, the whole list
+        for (k = 0; c.books.length < 2 && k < l.books.length; k++) { if (B.indexOf(r.books[l.books[k] - 1].id) === -1) { B.push(r.books[l.books[k] - 1].id); } }
         lensDeepOffer(uid, c, B, m.st, m.at, null); ch = true;
       }
     }

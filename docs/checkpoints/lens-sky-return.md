@@ -135,3 +135,7 @@ Not seen by the check, before or now: a movement of something inside the card, o
 y3 in full on this fix: 131 / 131 in 5 runs alone and in 7 beside other runs (in two of the 7 only the other y3 was still running at this check). Beside them: phone-gate
 35 / 35 twice, lens-return 30 / 30, lens-return-more 26 / 26, lost-send 69 / 69, card-title 21 / 21, y4-read 57 / 57. Parse, self checks and the motion guard: 27 of 27.
 fix-red-team: no BLOCK. praxis-reviewer: HOLD on this file's wording (the cause claimed too widely, one stale line), the test passed; corrected here.
+
+## Pushed (26 Dec 2026)
+
+Figures from Preston's brief of 31 Dec, not read again here. Checks run #68 green, 80 of 80. main moved 31b1632 to 7f46df7. Netlify published it on 26 Dec at 21:37 UTC as praxis-v3.366.

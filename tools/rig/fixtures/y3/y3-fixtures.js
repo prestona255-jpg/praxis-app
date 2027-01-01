@@ -28,6 +28,14 @@
     'What did a student' + String.fromCharCode(39) + 's silence teach the teacher?', 'What are you willing to be slow about?', 'Who drew the map you started with?'];
   const TIES = ['These books put the missing person at the centre of the telling.', 'Four houses, each keeping what its family will not say.', 'Each book finishes without closing.',
     'These books begin from students' + RS + ' brilliance and work outwards.', 'Both books treat patience as a way of thinking.', 'One coast, three maps.'];
+  // Y5a: two more lenses, so that a reading holds eight, three of them held: Y.keep({ change: __y3.three })
+  Y.three = function (raw) {
+    [['Rooms with one window', 'What does the window leave out?', 22], ['What the river keeps', 'What would you ask the river to give back?', 25]].forEach((h) => {
+      const B = [h[2], h[2] + 1, h[2] + 2];
+      raw.push({ name: h[0], source: 'books', said: [], notes: [], books: B, ideas: B.map((b) => ({ i: b, idea: 'what book ' + b + ' asks of the one who tells it' })), thin: [],
+        tie: 'Three books, one long look.', x: 'You did not speak about this one; it comes from the books alone. Three books look at one thing for a long time. The idea is that staying put is a way of seeing.', q: h[1] });
+    });
+  };
   Y.notes = {};
   // a second record of a book the shelf holds (the shelf can hold one book twice), written as the library writes its own
   Y.double = function () {
