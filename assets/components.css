@@ -17558,7 +17558,7 @@ body.l3-gated .cap-create-door{ display:none !important; }
 .lx .lx-lrow small{font:12.5px var(--font-body);color:var(--ink-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lx .chev{color:var(--ink-3);font-size:18px}
 .lx .lx-fold{display:flex;flex-direction:column;gap:6px}
-.lx .lx-fold > button{display:flex;justify-content:space-between;align-items:center;min-height:44px;font:500 14px var(--font-body);color:var(--ink-2);width:100%;background:none;border:0;cursor:pointer;padding:0}
+.lx .lx-fold > button{display:flex;gap:8px;align-items:center;min-height:44px;font:500 14px var(--font-body);color:var(--ink-2);width:100%;background:none;border:0;cursor:pointer;padding:0}
 .lx .lx-fold .in{display:flex;flex-direction:column;gap:6px;padding:4px 0 0}
 .lx .lx-fold .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--ink-2)}
 .lx .lx-fold .row em{font-family:var(--font-serif);color:var(--ink)}
@@ -18981,8 +18981,37 @@ html .dc-room > .sky.lx-sky > .honest,html .dc-room > .sky.lx-sky > .hint,html .
 .lx .dc-again .lx-lrow small{color:var(--ink-2);white-space:normal}
 /* on a return visit the ring draws the flower at 36px on the smallest phones: its button keeps 44, the drawing where it was */
 .dc-room.dc-back .sky .core{display:grid;place-items:center;min-width:44px;min-height:44px}
-/* and the lens its card is about is drawn full, so it is told from the others set aside */
-.dc-room.dc-back .sky .orb.deciding .body{opacity:1}
+/* Y5a (v3.367; docs/checkpoints/y5a-second-round.md). A sky card has a background of its own, so the phone's bottom bar takes the page's
+   colour (#112); the kit paints its colour on a layer behind. */
+.dc-card.dc-in-sky{background-color:var(--page)}
+/* While a card is open only the lens it is about is named, always and at full strength; the others are dimmed. */
+html .dc-room > .sky.lx-sky .field:has(.orb.deciding) .orb:not(.deciding){opacity:.45}
+html .dc-room > .sky.lx-sky .field:has(.orb.deciding) .orb:not(.deciding) .l{display:none}
+html .dc-room > .sky.lx-sky .orb.deciding{z-index:2}
+html .dc-room > .sky.lx-sky .orb.deciding .body{opacity:1}
+html .dc-room > .sky.lx-sky .orb.deciding .l{display:-webkit-box;opacity:1}
+
+html .dc-room > .sky.lx-sky .field{transition:none}
+@media (max-width: 759px){
+  html .dc-room > .sky.lx-sky .orb:not(.lft):not(.rgt) .l{max-width:104px}
+  /* the end card is short: the lenses take the sky above it, under the place where Undo stands */
+  .dc-card.dc-in-sky.dc-end.dc-noted{--dc-top:calc(100dvh - 250px - env(safe-area-inset-bottom, 0px))}
+  html .dc-room.dc-over > .sky.lx-sky .field{margin-top:54px;height:calc(100dvh - 274px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))}
+  html .dc-room.dc-over.dc-noted > .sky.lx-sky .field{height:calc(100dvh - 314px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))}
+}
+@media (max-width: 759px){
+  html .dc-room.dc-over.dc-tight > .sky.lx-sky .orb .l{display:none}
+}
+@media (max-width: 759px) and (min-height: 740px){
+  /* a tall phone has room to keep that place free with a card open too */
+  html .dc-room:not(.dc-over) > .sky.lx-sky .field{margin-top:54px;height:calc(min(50dvh, 100dvh - 440px) - env(safe-area-inset-top, 0px) - 64px)}
+}
+@media (max-width: 359px){
+  html .dc-room:not(.dc-over) > .sky.lx-sky .field{height:calc(min(50dvh, 100dvh - 460px) - env(safe-area-inset-top, 0px));margin-top:0}
+  html .dc-room.dc-over > .sky.lx-sky .orb .l{display:none}
+}
+/* The lens sheet covers the page: Yumi's flower steps aside, as it does for the kit's cards (#68) */
+body:has(.lx-page):has(.lx-sheet) #yumi-bloom{visibility:hidden}
 /* === Y3 THE LENS CARDS AND THE SKY ROOM -- end === */
 
 /* === R2 FIND A BOOK -- begin ===

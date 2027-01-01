@@ -194,6 +194,17 @@ behind the card. A quick read's lens is labelled "Set aside for later" and has n
 sheet: nothing here asks Yumi. Past twelve lenses the dots go and "Lens n of N" stays. End card: "One more lens is yours." ("Two more lenses are yours."),
 "They are still in Later." ("It is still in Later."), or "Nothing kept this time." The lens its card is about is drawn at full strength, the others
 faint; the flower's button stays 44px however small the ring draws it.
+**The second round (Y5a, v3.367, ruled 31 Dec 2026; drawing `design/praxis-second-round.html`).** The lenses Yumi held back (`shown: false`, three at most) are offered by
+one card only, `.dc-held`, in the place of "Nothing new from me.", once the first five are answered and until every held one is: "I found three more." / "I held them back so
+your first choice stayed quick. See them whenever you like." / "See the second round" (two, one: "I held it back ... See it whenever you like."). Same room, same cards, "Second
+round, lens n of N". Done writes nothing there: what is left stays held, and the page says "The rest wait in the second round." A reload or the address alone never opens it.
+Ends: the first round's says "I found three more. They wait on your Lenses page." under its title; the second's "One more lens is yours.", "Two more lenses are yours.",
+"Nothing kept this time." Counts are words to eight.
+**The sky while a card is open (Y5a).** Only the lens the card is about is named, always, at full strength; the others are at .45 with no name; on a phone a name is 112px wide at most.
+It is always in sight above the card on a phone: rows slide up for it, and where the ring would be too flat to clear the flower (a sky under about 210px high) it stands still with it at the flower's side (`dcRing`, js/views.js,
+which wraps this room's own sky and is taken off on leaving; hand.js untouched). On an end card (`.dc-over`) the lenses fill the sky down to the card, starting under Undo's
+54px; no names under 360px wide, nor where many lenses leave no room between two rows. The sky's cards have a background of their own, `--page`, so a phone's bottom bar takes the page's colour.
+New lenses take a colour of a family not yet in the sky (`LENS_HUES`, js/state.js); a saved colour is never made again.
 Forgetting a lens of the newest reading brings it back as a card to decide, and the page says so ("Forgotten. It is back among your
 lenses to decide."); one from an older reading stays gone ("Forgotten.").
 The sky room (`#lenses/sky`) is full screen: the sky and the reader's flower only, no tab bar, app bar, Yumi button or

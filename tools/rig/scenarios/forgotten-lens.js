@@ -23,7 +23,8 @@ rigSuite(async function () {
 
   await stage('A', 'forgotten, and back among the cards');
   await setup();
-  check('A before: refused, nothing waiting, and the page says so', [(await K.st(P))[0], await K.says(P)], ['declined', [false, true]]);
+  // Y5a (v3.367): the reading's sixth lens is held, so its card stands where "Nothing new from me." stood
+  check('A before: refused, none of the first five waiting, and the page offers the one held', [(await K.st(P))[0], await K.says(P), await K.ev(P, "var h = document.querySelector('.dc-held h3'); return h && h.textContent;")], ['declined', [false, false], 'I found one more.']);
   const sets = () => rig.cloud.sets('phone', 'userLensOffers').length, s0 = sets();
   const by = await K.forgetByHand(P, N[0]);
   check('PROOF A the fold says "Forgetting lets her.", and the button is pressed', by, [true, 'ok']);
@@ -46,8 +47,8 @@ rigSuite(async function () {
   await K.forgetByHand(P, N[0]); await K.press(P, 'See them'); await K.cardUp(P);
   check('PROOF B forget, Not this: refused', [await K.press(P, 'Not this'), (await K.st(P))[0]], ['ok', 'declined']);
   await K.cardUp(P); await P.wait(500);
-  // the first toast still lies over the room's Undo (the Undo bars are an issue of their own): a finger meets it first
-  check('PROOF B the first toast\'s Undo, pressed now, changes nothing', [await K.toastUndo(P), (await K.st(P))[0]], ['ok', 'declined']);
+  // Y5a (v3.367, #111): the first toast no longer comes along into the room, so a finger meets the room's own Undo
+  check('PROOF B the first toast is gone, and nothing has changed', [await K.toastUndo(P), (await K.st(P))[0]], ['no toast', 'declined']);
   check('PROOF B then the room\'s Undo: undecided, with its own dated mark and no offer', [await K.press(P, 'Undo'), await K.cardUp(P), await K.cardName(P), (await K.st(P))[0], await one()], ['ok', true, N[0], '', [0, false]]);
   await K.ev(P, "var b = document.querySelector('#lx-toast .lx-toast-b'); if (b && b.onclick) { b.onclick(); } return 1;"); await P.wait(500);
   check('PROOF B and the first toast\'s Undo, pressed after that, changes nothing: undecided still, here and in the cloud', [(await K.st(P))[0], await one(), K.marks(U)[0], K.stood(U).length], ['', [0, false], 'open', 4]);

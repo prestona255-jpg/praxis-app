@@ -294,7 +294,6 @@
     {"check":"target","room":"Home","state":"full","thing":"a.app-nav-wordmark"},
     {"check":"target","room":"Home","state":"full","thing":"button#yumi-bloom"},
     {"check":"target","room":"Lenses","state":"Lens sheet","thing":"a.app-nav-wordmark"},
-    {"check":"target","room":"Lenses","state":"Lens sheet","thing":"button#yumi-bloom"},
     {"check":"target","room":"Lenses","state":"empty","thing":"a.app-nav-wordmark"},
     {"check":"target","room":"Lenses","state":"empty","thing":"button#ij-skip"},
     {"check":"target","room":"Lenses","state":"empty","thing":"button.ij-dot"},
@@ -385,7 +384,6 @@
     {"check":"sideways","room":"Shelf","state":"full","thing":"ul.app-nav-list"},
     {"check":"sideways","room":"What Yumi sees","state":"full","thing":"ul.app-nav-list"},
     {"check":"sideways","room":"You","state":"full","thing":"ul.app-nav-list"},
-    {"check":"flower","room":"Lenses","state":"Lens sheet","thing":"button.pill"},
     {"check":"back","room":"Lens","state":"full","thing":"Lens > book > Back"},
     {"check":"back","room":"Notebook","state":"full","thing":"Notebook > note > Back"},
     {"check":"back","room":"Shelf","state":"full","thing":"Shelf > book > Back"}
