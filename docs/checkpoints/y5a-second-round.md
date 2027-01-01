@@ -242,6 +242,42 @@ Plain `tools/checks.ps1`, no FAIL line, y5-second 47/47 and y5-second-sync 12/12
 
 Phone look on the preview (praxis-v3.367-47a3047f) passed 1 Jan 2027, as the test account; not pressed: Undo, Later in the second round, Read more.
 
+## Run #76 and the y2b check (1 Jan 2027; tests and docs only, on top of a75b52c)
+Checks run #76 on a75b52c: `CHECKS: 87 of 88 passed, 1 failed`, the one rig y2b, both rows of K8 "two step-2 replies gone". Main was not moved (31eec42). js/deep-read.js, y2b and its fake
+server are the same bytes on 31eec42 and a75b52c: the fault is the test's, older than this build.
+
+**The cause.** The test brought the page to the front as soon as the fake server had finished step 1. While a start is on its way the page does not listen for its return; it listens once the start is
+answered (or has failed and waits to be sent again). Answer not yet in: nothing woke it, it asked at its next turn 20 s later, the test's own two waits of 10 s ran out at about the same moment, and
+the test deleted replies before step 2 had begun.
+
+**Reproduced**, step 1's answer 30 to 300 ms late, every step printed: 3 of 5 rounds failed on 31eec42, 3 of 6 on a75b52c. Ten more late rounds without the prints (the answer 200 ms to 1.5 s late, or
+the request 1 s late in arriving) all passed: the prints may have shifted the timing themselves.
+**Inferred, not reproduced:** GitHub's exact result: no pause at all, 7 step-2 requests, step 3 reached, 8 model calls after the deletion point (here, in the late rounds that failed: a pause offering "Run step 1
+again", no step-2 request, and 9 calls after it). It fits the late ask landing a moment earlier: when that test deleted, only step 1 had been paid for.
+
+**The fix**, six waits in tools/rig/scenarios/y2b.js, no other file: each also waits until the page is listening (`deepReadAway.waiters`), and the failing block's first one until step 1 has reached the model.
+
+**The proof**, in scratch copies: the page's next own ask 90 s away, so it cannot rescue the test; each round on a page just loaded; the waits shortened alike for old and new, and one count of kept
+readings not checked in either. Rounds failed / run:
+
+| Round | Old test, 31eec42 | Old test, a75b52c | Fixed, 31eec42 | Fixed, a75b52c |
+|---|---|---|---|---|
+| Step 1's answer 1.5 s late | 5 / 5 | 5 / 5 | 0 / 5 | 0 / 5 |
+| Step 2's three answers 1.5 s late | 3 / 3 (*) | 3 / 3 (*) | 0 / 5 | 0 / 5 |
+| The three neighbours with a 20 s ask (shown again; reply gone; reply expired), 1.5 s late | 2 / 2 | 2 / 2 | 0 / 3 | 0 / 3 |
+| Nothing late | not run | 3 / 3 | 0 / 2 | 0 / 2 |
+
+(*) With the other five lines fixed and only the sixth left out. The wholly old test was run once more per version in this round; it failed at step 1 already, so it says nothing about the sixth.
+The last row: on a75b52c, with the next ask 90 s away and a page just loaded, the old test loses with no delay added. The block "seven minutes in the back" asks every 30 ms: its line is changed
+alike, and was not shown failing, so the proof covers five of the six lines. Plain y2b, not slowed, with the fix on a75b52c: 73 / 73. The full local set was not run again (Preston's ruling): it
+runs on GitHub at the push.
+
+**The app has the same gap, not fixed here (the fix round, ruled 1 Jan 2027).** A page brought to the front while a start is on its way is not woken (js/deep-read.js:169, :342, :445). By reading only: it
+asks 4 s after the answer comes; with no answer, it gives the start up at 30 s and on a first try sends it again 2 s later under the same key. A short delay, no lost reply. With this fix no check brings the page
+to the front at that moment any more; the old test did so by accident. The fix round should add one that does it on purpose.
+
+fix-red-team: no BLOCK; its notes on wording and on the lost accidental check are taken above. praxis-reviewer: the change and every count right; HOLD on two sentences of this section, corrected.
+
 ## Bytes (LF)
 | File | Before | After |
 |---|---|---|

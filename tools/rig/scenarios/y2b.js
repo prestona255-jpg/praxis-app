@@ -318,7 +318,7 @@ rigSuite(async function () {
   // a: hidden mid-step, then shown: it asks at once
   await P.run('__wl.req = 0; __wl.rel = 0; __wl.auto = 0; return 1;');
   await startRead(P, {}, 20000, true);
-  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy', 10000);
+  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy && deepReadAway.waiters.length === 1', 10000);
   const wl0 = await P.W('[__wl.req, __wl.live]');
   await P.run("__setVis('hidden'); __y1.bgHold.release(); return 1;");
   await P.wait(500);
@@ -334,7 +334,7 @@ rigSuite(async function () {
      await P.W('deepReadPage.report.indexOf("Screen kept on: yes") !== -1')], [true, 5, [true, 0, true], true]);
   // b: time in the back alone does not trip the 6-minute limit
   await startRead(P, {}, 30, true);
-  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy', 10000);
+  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy && deepReadAway.waiters.length === 1', 10000);
   await P.run("__setVis('hidden'); const g = Date.prototype.getTime; window.__g = g; window.__skew = 0; Date.prototype.getTime = function () { return g.call(this) + window.__skew; }; " +
     "setTimeout(() => { window.__skew = 7 * 60 * 1000; }, 100); return 1;");
   await P.wait(700);
@@ -345,7 +345,7 @@ rigSuite(async function () {
     [await P.W('deepReadPage.report.split("\\n")[1]'), await P.W('deepReadPage.report.indexOf("deep_read_timeout") === -1')], ['Result: OK', true]);
   // c: the reply is gone (the sweep deleted it) while the page was in the back
   await startRead(P, {}, 20000, true);
-  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy', 10000);
+  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy && deepReadAway.waiters.length === 1', 10000);
   await P.run("__setVis('hidden'); __y1.bgHold.release(); return 1;");
   await P.waitFor('__y1.jobs().length === 1 && __y1.job(__y1.jobs()[0]) && __y1.job(__y1.jobs()[0]).status && __y1.job(__y1.jobs()[0]).status.stringValue === "done"', 10000).catch(() => {});
   const paid0 = await P.W('__y1.anthropicCalls.length'), st0 = await starts(P);
@@ -366,7 +366,7 @@ rigSuite(async function () {
   // d: an expired reply (410), and End the read
   const before8 = await readings(P, A);
   await startRead(P, {}, 20000, true);
-  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy', 10000);
+  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy && deepReadAway.waiters.length === 1', 10000);
   await P.run("__setVis('hidden'); __y1.bgHold.release(); return 1;");
   await P.wait(600);
   const st1 = await starts(P), paid1 = await P.W('__y1.anthropicCalls.length');
@@ -393,11 +393,11 @@ rigSuite(async function () {
   // f (red-team N5): two step-2 replies gone at once while the other groups run on: the read waits for the tap,
   // sends nothing again by itself, and Run step 2 again re-sends those two and only those
   await startRead(P, {}, 20000, true);
-  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy', 10000);
+  await P.waitFor('__y1.clientCalls.some((c) => c.praxis_deep_read && c.praxis_deep_read.op === "start") && deepReadPage.busy && __y1.anthropicCalls.length === 1 && deepReadAway.waiters.length === 1', 10000);
   await P.run('const h1 = __y1.bgHold; __y1.hold(); h1.release(); return 1;');
   await P.waitFor('__y1.jobs().some((id) => { const j = __y1.job(id); return j && j.status && j.status.stringValue === "done"; })', 10000).catch(() => {});
   await P.run("__setVis('hidden'); __setVis('visible'); return 1;");
-  await P.waitFor('__fx.calls.s2 === 3', 10000).catch(() => {});
+  await P.waitFor('__fx.calls.s2 === 3 && deepReadAway.waiters.length === 3', 10000).catch(() => {});
   await P.run("__setVis('hidden'); __y1.bgHold.release(); return 1;");
   await P.waitFor('__y1.jobs().filter((id) => { const j = __y1.job(id); return j && j.status && j.status.stringValue === "done"; }).length === 3', 10000).catch(() => {});
   const s2paid = await P.W('__y1.anthropicCalls.length');
