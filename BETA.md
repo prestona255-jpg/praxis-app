@@ -55,7 +55,7 @@ the demo page last. Every row finishes before the first invite.
 | RIG | process | RIG-1, the shared test rig in tools/rig/ | small | pushed fedbc77 |
 | P0 | process | This page leads | small | pushed e66c682 |
 | PG | gate | Preston's 25-step phone walk of the app as it stands | - | walked 24 Nov: step 5 no (a tap on a text field zooms the page), step 6 no by its screenshot, the rest yes |
-| P1 | process | Checks run by a machine on every push: the cscript harnesses and the rig. Then CHECK SPEED 1 (ruled 27 Dec 2026): GitHub's run in four parts side by side, all of which must pass | small | pushed f9c5495; CHECK SPEED 1 on 7f46df7, its state in docs/checkpoints/check-speed-1.md |
+| P1 | process | Checks run by a machine on every push: the cscript harnesses and the rig. Then CHECK SPEED 1 (ruled 27 Dec 2026): GitHub's run in four parts side by side, all of which must pass. Then QUICK SET (ruled 31 Dec 2026 and 1 Jan 2027): the quick set before "commit", the full set at the push, a failed suite or harness run once more alone | small | pushed f9c5495; CHECK SPEED 1 on 7f46df7, its state in docs/checkpoints/check-speed-1.md; QUICK SET built 1 Jan on 72fa0a4, its state in docs/checkpoints/quick-set.md |
 | D1a | data | Fix build 1b, part one: offline edits kept across a close (BR-03), the mergeBookDuplicates artifact site and its Undo, what is waiting sent at the load, a size meter on each of the six reader documents (warn past 700 KB of the 1 MiB cap) | data | pushed db457de, live as praxis-v3.341, Checks 33 of 33 |
 | R1 | rooms | Home and Search (L4b-3d), with the Search matching fix (every word, any order, accents and case ignored; artifacts, lenses and categories included), an "All books" side (built, switched off until R2 gives it a catalogue; ruled 25 Nov), and no text field under 16 px on phones (the walk's step 5) | small | pushed f6fe2c4, live as praxis-v3.342, Checks green, Preston's phone check passed 25 Nov |
 | R3 | rooms | Book page and artifact (L4b-3b); Back returns to where the book was opened from | small | pushed 93fe836, live as praxis-v3.343, Checks 36 of 36, Preston's phone check passed 26 Nov |
@@ -101,8 +101,8 @@ Rules for the queue:
   From TOOLING (1 Dec 2026) a build goes to GitHub on its own branch, build/<name>, first:
   Checks runs there, and tools/promote.ps1 moves main to that commit only when the run is
   green, so a red run no longer reaches main. Main's own run then sees the commit already
-  passed and skips the Windows jobs. While working, `tools/checks.ps1 -Only
-  <names>` runs just the suites touched; the full run is once, at the end. A failed run's
+  passed and skips the Windows jobs. While working, `tools/checks.ps1 -Only <names>` runs just the suites touched; before the commit stop the quick set runs, and the full set runs on GitHub at the push (ruled 31 Dec 2026; PROTOCOL.md 9).
+  In any run a rig suite or harness that fails is run once more alone, and that run decides (ruled 1 Jan 2027). A failed run's
   failing lines are notes on the run, readable without signing in (PROTOCOL.md 9).
 - The rows of the 22 Nov beta-readiness audit ride with the room they belong to. The
   audit report is held locally and is not pushed.
@@ -116,7 +116,7 @@ stop only at a real fork or a failed proof. Section 5 already has the tiers. Fro
 - SMALL: look, wording, one room; no change to what is saved or synced, to the rules,
   to sign-in, deletion or export. Tier A or B. One stop: the commit gate (look only: praxis-reviewer's PASS is the diff read).
 - DATA: anything that touches saving, sync, storage, the rules, sign-in, deletion or
-  export. Tier C. One recon pass brings every question at once; after the answers it stops at the commit gate and before the push (ruled 23 Dec 2026).
+  export. Tier C. One recon pass brings every question at once; after the answers it stops at the commit gate and before the push (ruled 23 Dec 2026); Preston may give both words in one line, "commit and push" (ruled 1 Jan 2027; PROTOCOL.md 9).
 
 In doubt, it is DATA. A small build that finds it must touch data stops and says so.
 

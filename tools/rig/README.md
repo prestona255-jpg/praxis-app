@@ -120,8 +120,9 @@ While working, run only the suites you touched, through the checks script so the
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1 -Only b2,b3
 
-Its last line reads `CHECKS (only ...)`. The full `tools/checks.ps1` runs once, at the end of a build, and its
-`CHECKS:` line is the one pasted at the commit gate.
+Its last line reads `CHECKS (only ...)`. Before a commit stop the build's quick set is run in this same way
+(PROTOCOL.md 9, ruled 31 Dec 2026); the full `tools/checks.ps1` runs on GitHub at the push. A suite that fails is run
+once more alone and that run decides; the run names it on its `AGAIN ALONE:` line (ruled 1 Jan 2027).
 ## How to add a suite
 
 Adding a suite is adding one file. Nothing else changes: not `core.js`, not either launcher.

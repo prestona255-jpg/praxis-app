@@ -98,3 +98,16 @@ e. tools/promote.ps1 md5 b23bbfcf220f8efe8fdb60023a972121 before and after. The 
    `contents: read`, `actions: read`, `checks: read`.
 f. The full local run on the final files: `CHECKS: 82 of 82 passed, 0 failed`, exit 0, 66 minutes
    (27 Dec 2026, laptop on power, one run). The md5 of the four tools files and checks.yml is the same before and after it.
+
+## Rehearsal and push (28 Dec 2026)
+Read from GitHub's public API on 29 Dec 2026 (times in UTC); the lines marked "session" are what the build's session printed, which
+GitHub does not hold.
+- Run #70 (id 52398146421), the throwaway commit 18aa35c on build/check-speed-red, 22:21:46 to 22:38:54, 17.1 min: failure. Part 1
+  "20 of 21 passed, 1 failed -- failed: harness kit-test" (broken on purpose); parts 2, 3 and 4 passed; the job `checks` failed with
+  `CHECKS: 81 of 82 passed, 1 failed` and four REFUSED lines, each naming part 1 or the parts together. Session: promote.ps1
+  -NoPush "REFUSED -- run #70 is RED".
+- Run #71 (id 52398146564), commit 4e46ca2 on build/check-speed-dry, 22:21:46 to 22:39:10, 17.4 min: success. Parts 1 to 4 took
+  16.9, 16.9, 16.6 and 16.2 min, the joining 0.3. `CHECKS: 82 of 82 passed, 0 failed`.
+- Run #72 (id 52401448631), 4e46ca2 on build/check-speed, 10 s, and run #73 (id 52401628135), 4e46ca2 on main, 11 s: success, the parts
+  and the joining job skipped, as the dry run's commit was already green. Session: "PROMOTE: green -- run #72 skipped the Windows
+  job; run #71 (id 52398146564) ran every check on this commit and passed", then "PROMOTE: DONE -- main is 4e46ca2".

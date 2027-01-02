@@ -3,6 +3,7 @@
 # A suite that is not here counts as 60 and anything else as 1, so a new suite needs no line; a line for a check that is
 # gone, or one that cannot be read, is passed over; and with no file at all every check is still in exactly one part.
 # To refresh it, copy the numbers from the four "Praxis seconds" notes of a green run. One line each: seconds, check.
+# The five y5 suites and harness preview-test are GitHub's seconds, not the laptop's: run #77, 1 Jan 2027, commit 72fa0a4.
   22 rig _template
  447 rig b2
  300 rig b3
@@ -45,13 +46,14 @@
   62 rig y4-resume
   58 rig y4-sayback
   32 rig y4-talk
- 110 rig y5-second
-  80 rig y5-second-sync
-  30 rig y5-page
+ 100 rig y5-second
+  50 rig y5-second-sync
+  24 rig y5-page
  160 rig y5-sky-evening
- 160 rig y5-sky-day
+ 165 rig y5-sky-day
    5 harness lc2-test
    2 harness kit-test
+  39 harness preview-test
    8 self rig-missing-suite
   48 self join-refuses
    2 self parts-exact

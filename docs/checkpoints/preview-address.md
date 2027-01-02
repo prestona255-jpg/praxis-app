@@ -103,3 +103,9 @@ Neither the check-speed-1 record nor the lens-sky-return record was found as an 
 ## The full checks run (28 Dec 2026, once, on this laptop)
 `CHECKS: 83 of 83 passed, 0 failed`, exit 0; preview-test 72 of 72 in 81.9 s. The only edit after it is this section. The block of the first
 real preview is in the commit-stop report: it names the md5 of the staged diff, so it cannot sit inside it.
+
+## Push (29 Dec 2026)
+Read from GitHub's public API on 29 Dec 2026 (times in UTC). Run #74 (id 52586154119), commit 31eec42 on build/preview-address, 18:29:51 to
+18:47:20, 17.5 min: success, `CHECKS: 83 of 83 passed, 0 failed`, the four parts 17.0, 16.0, 16.8 and 16.0 min; preview-test passed on
+GitHub's machine in 33.0 s (part 1). Run #75 (id 52589478431), the same commit on main, 9 s, its parts skipped. Main moved from
+4e46ca2 (run #73) to 31eec42.

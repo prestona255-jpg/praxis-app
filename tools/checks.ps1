@@ -3,9 +3,10 @@
 # With no arguments it runs EVERY check. It runs from any folder: the repo root is the parent of the folder this file is in,
 # so a copy of the tree checks itself. Windows PowerShell 5.1, cscript and the installed Chrome; nothing is
 # downloaded and nothing inside the repo is written (logs go to a new folder under %TEMP%).
-# What runs, in order: the guard (one reduced-motion switch, in tools/rig/motion.js only), five self checks (the parse check must reject a broken file; the rig must not pass a suite
+# What runs, in order: the guard (one reduced-motion switch, in tools/rig/motion.js only), six self checks (the parse check must reject a broken file; the rig must not pass a suite
 # that does not exist; a script that crashes must be caught although cscript exits 0; the parts below must hold every
-# check exactly once; tools/checks-join.ps1 must refuse every bad set of parts), the parse check on sw.js,
+# check exactly once; tools/checks-join.ps1 must refuse every bad set of parts; a suite or harness that fails must be
+# run once more alone, and only then), the parse check on sw.js,
 # js/*.js and assets/*.js, every cscript harness in $Harnesses below (a harness that crashes FAILS, whatever its
 # exit code), and every rig suite in tools/rig/scenarios/ (picked up by itself). One PASS or FAIL line per check.
 # Exit: 0 when every check passed; 1 when any check failed; 2 when this script itself could not finish.
@@ -20,8 +21,17 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks.ps1 -Only b2,b3,r2-test
 # -Only takes names, comma-separated: a rig suite (b2), a harness (r2-test), "parse" (every parse check), "self" (the
 # self checks), "guard" (the guard alone). The guard check always runs. Its last line reads "CHECKS (only ...)", never "CHECKS:", so it can never
-# stand in for the full run: the full run (no -Only) is run once, at the end of a build, and its CHECKS: line is the one
-# pasted at the commit gate. A name that matches nothing stops the script (exit 2).
+# stand in for the full run. From 31 Dec 2026 a build's QUICK SET (PROTOCOL.md 9) is a -Only run, and its line is the one
+# pasted at the commit gate; the full run (no -Only) is GitHub's, at the push.
+# A name that matches nothing stops the script (exit 2).
+#
+# ONE MORE RUN, ALONE (ruled 1 Jan 2027; PROTOCOL.md 9): a rig suite or harness that fails is run once more, by the same
+# command, after every other check of this run has finished, and that run decides. It is one record either way: passed
+# alone, it passes as "failed first, passed alone"; failed again, it fails as "failed twice". Each run prints its own PASS
+# or FAIL line, and the record a last one. Not run again: the guard, a parse check, a self check; a check that ran out of
+# its time (a suite also by tools/rig/run.ps1's own limit); any check at all when more than $AloneMost of this run failed.
+# Before its last line every run prints "AGAIN ALONE: " and the checks that passed this way, each with the failing lines
+# of its first run, or "AGAIN ALONE: none". On GitHub each is also a warning note, "Praxis again alone".
 #
 # PARTS (CHECK SPEED 1, 27 Dec 2026): GitHub runs the full set as four jobs side by side, one part each:
 #   ... tools/checks.ps1 -Part 2 -Of 4        runs part 2 of 4, its checks one at a time
@@ -54,6 +64,9 @@ $CscriptTimeoutSec = 300
 $RigTimeoutSec = 1000
 $JoinTestTimeoutSec = 600
 $JoinCases = 53              # tools/checks-join-test.ps1 has at least this many cases; fewer is a failure
+$AgainTestTimeoutSec = 300
+$AgainCases = 13             # tools/checks-again-test.ps1 has at least this many cases; fewer is a failure
+$AloneMost = 3               # more failed checks than this in one run: none is run again
 $SecondsFile = 'tools\checks-seconds.txt'
 $UnknownRigSeconds = 60     # a rig suite the seconds table does not name; any other check counts as 1
 
@@ -133,7 +146,7 @@ function Run-Command([string]$exe, [string[]]$argList, [int]$timeoutSec, [string
   return @{ code = $code; out = $out; secs = $secs; timedOut = $timedOut }
 }
 
-function Record([string]$id, [bool]$pass, [int]$code, [double]$secs, [string]$detail, [string]$output) {
+function Record([string]$id, [bool]$pass, [int]$code, [double]$secs, [string]$detail, [string]$output, [bool]$late = $false) {
   $word = 'FAIL'; if ($pass) { $word = 'PASS' }
   $s = $secs.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
   Say ($word + '  ' + $id + '  exit ' + $code + '  ' + $s + ' s  | ' + $detail)
@@ -143,7 +156,7 @@ function Record([string]$id, [bool]$pass, [int]$code, [double]$secs, [string]$de
     Say '----- end -----'
   }
   $kept = ''; if (-not $pass) { $kept = $output }
-  [void]$script:results.Add(@{ id = $id; pass = $pass; secs = $s; detail = $detail; out = $kept })
+  [void]$script:results.Add(@{ id = $id; pass = $pass; secs = $s; detail = $detail; out = $kept; code = $code; took = $secs; late = $late })
 }
 
 # The failing lines of a failed check's output, for its error note: every FAIL line with the got/want lines under it,
@@ -207,7 +220,7 @@ function Cscript-Crash([string]$out) {
 # A cscript check. $wantCode is the exit code that means PASS; a script that crashed fails, whatever its exit code.
 function Check-Cscript([string]$id, [string[]]$cscriptArgs, [int]$wantCode, [string]$fixedDetail) {
   $r = Run-Command 'cscript.exe' (@('//nologo', '//E:jscript') + $cscriptArgs) $CscriptTimeoutSec
-  if ($r.timedOut) { Record $id $false $r.code $r.secs 'timed out' $r.out; return }
+  if ($r.timedOut) { Record $id $false $r.code $r.secs 'timed out' $r.out $true; return }
   $crash = Cscript-Crash $r.out
   if ($crash) { Record $id $false $r.code $r.secs ('crashed: ' + $crash) $r.out; return }
   $detail = $fixedDetail; if (-not $detail) { $detail = Last-Line $r.out }
@@ -222,13 +235,15 @@ function Check-Rig([string]$id, [string]$suite, [string]$label, [string]$log, [i
   $logText = ''
   if (Test-Path -LiteralPath $log -PathType Leaf) { $logText = [IO.File]::ReadAllText($log) }
   $shown = $logText; if (-not $shown) { $shown = $r.out }
-  if ($r.timedOut) { Record $id $false $r.code $r.secs 'timed out' $shown; return }
+  if ($r.timedOut) { Record $id $false $r.code $r.secs 'timed out' $shown $true; return }
   $detail = $fixedDetail
   if (-not $detail) {
     $m = [regex]::Matches($logText, '(?m)^.*: \d+ / \d+ passed, \d+ failed.*$')
     if ($m.Count -gt 0) { $detail = $m[$m.Count - 1].Value.Trim() } else { $detail = Last-Line $r.out }
   }
-  Record $id ($r.code -eq $wantCode) $r.code $r.secs $detail $shown
+  # run.ps1 has a shorter limit of its own: a suite it ended ran out of time too.
+  $late = ($r.code -eq 2 -and $logText -match '(?m)^RUNNER: no RIG-DONE within ')
+  Record $id ($r.code -eq $wantCode) $r.code $r.secs $detail $shown $late
 }
 
 function Sorted-Names([string]$dir, [string]$ext) {
@@ -355,6 +370,15 @@ function Check-JoinRefuses {
   Record 'self join-refuses' ($r.code -eq 0 -and $whole) $r.code $r.secs $last $r.out
 }
 
+# The self check for the one more run, alone: made-up checks in a made-up tree, run by a copy of this script.
+function Check-AgainAlone([string]$dir) {
+  $r = Run-Command 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $script:root 'tools\checks-again-test.ps1'), '-Dir', $dir) $AgainTestTimeoutSec @('GITHUB_ACTIONS', 'GITHUB_STEP_SUMMARY', 'PRAXIS_PROVE_RED')
+  if ($r.timedOut) { Record 'self again-alone' $false $r.code $r.secs 'timed out' $r.out; return }
+  $last = Last-Line $r.out
+  $whole = $last -match '^AGAIN-TEST: ([0-9]+) of ([0-9]+) cases as wanted$' -and $Matches[1] -eq $Matches[2] -and [int]$Matches[1] -ge $AgainCases
+  Record 'self again-alone' ($r.code -eq 0 -and $whole) $r.code $r.secs $last $r.out
+}
+
 function Gh-Escape([string]$s) { return $s.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ') }
 
 function Stop-Now([string]$why) { Say ($script:word + ' could not finish: ' + $why); exit 2 }
@@ -391,6 +415,7 @@ try {
   Add-Check 'self harness-crash-fails' 'self' 'self-crash' ''
   Add-Check 'self parts-exact' 'self' 'self-parts' ''
   Add-Check 'self join-refuses' 'self' 'self-join' ''
+  Add-Check 'self again-alone' 'self' 'self-again' ''
   $targets = New-Object System.Collections.ArrayList
   if (Test-Path -LiteralPath (Join-Path $script:root 'sw.js') -PathType Leaf) { [void]$targets.Add('sw.js') }
   foreach ($n in (Sorted-Names (Join-Path $script:root 'js') '.js')) { [void]$targets.Add('js/' + $n) }
@@ -471,7 +496,7 @@ try {
   }
 
   # One at a time, in the plan's order.
-  foreach ($c in $todo) {
+  function Run-Check($c) {
     switch ($c.kind) {
       'guard' { Check-OneMotionSwitch }
       # Self checks: each must see its check FAIL.
@@ -491,12 +516,55 @@ try {
       }
       'self-parts' { Check-PartsExact }
       'self-join' { Check-JoinRefuses }
+      'self-again' { Check-AgainAlone (Join-Path $logDir 'again-alone') }
       # The parse check on a served script; a cscript harness; a rig suite.
       'parse' { Check-Cscript $c.id @('tools/parse-check', $c.arg) 0 '' }
       'harness' { Check-Cscript $c.id @($c.arg) 0 '' }
       'rig' { Check-Rig $c.id $c.arg $c.arg (Join-Path $logDir ('rig-' + $c.arg + '.txt')) 0 '' }
       'none' { Record $c.id $false 1 0 $c.arg '' }
       default { Stop-Now ('no way to run "' + $c.id + '"') }
+    }
+  }
+  foreach ($c in $todo) { Run-Check $c }
+
+  # One more run, alone (ruled 1 Jan 2027; the rule is at the top). The second run goes through Run-Check too, and its
+  # record takes the place of the first.
+  $down = @($script:results.ToArray() | Where-Object { -not $_.pass })
+  if ($down.Count -gt $AloneMost) { Say ('INFO ' + $down.Count + ' checks failed, more than ' + $AloneMost + ': none is run again') }
+  else {
+    for ($i = 0; $i -lt $todo.Count; $i++) {
+      $c = $todo[$i]
+      if ($i -ge $script:results.Count -or $script:results[$i].id -cne $c.id) { break }   # the test below says so
+      $one = $script:results[$i]
+      if ($one.pass -or $one.late -or @('rig', 'harness') -notcontains $c.kind) { continue }
+      Say ('INFO ' + $c.id + ' failed; once more, alone')
+      if ($c.kind -eq 'rig') {
+        # The same command writes the same log, and may end before it empties it: the first run's log is moved away.
+        $log = Join-Path $logDir ('rig-' + $c.arg + '.txt')
+        if (Test-Path -LiteralPath $log -PathType Leaf) { Move-Item -LiteralPath $log -Destination (Join-Path $logDir ('rig-' + $c.arg + '-first.txt')) }
+      }
+      $kept = $script:results
+      $script:results = New-Object System.Collections.ArrayList
+      Run-Check $c
+      $made = $script:results
+      $script:results = $kept
+      if ($made.Count -ne 1 -or $made[0].id -cne $c.id) { Stop-Now ('the second run of "' + $c.id + '" made ' + $made.Count + ' records') }
+      $two = $made[0]
+      $firstLines = @(Fail-Lines $one.out)
+      $both = New-Object System.Collections.ArrayList
+      if (-not $two.pass) {
+        # In the shape Fail-Lines keeps whole: a FAIL line, and lines set in by six.
+        [void]$both.Add('FAIL  the first run:'); foreach ($ln in $firstLines) { [void]$both.Add('      ' + $ln) }
+        [void]$both.Add('FAIL  the second run, alone:'); foreach ($ln in @(Fail-Lines $two.out)) { [void]$both.Add('      ' + $ln) }
+      }
+      $detail = 'failed twice'; if ($two.pass) { $detail = 'failed first, passed alone' }
+      $script:results = New-Object System.Collections.ArrayList
+      Record $c.id $two.pass $two.code ($one.took + $two.took) $detail ($both.ToArray() -join "`n")
+      $made = $script:results
+      $script:results = $kept
+      $made[0].again = $two.pass
+      $made[0].first = $firstLines
+      $script:results[$i] = $made[0]
     }
   }
   # Every planned check reported once, in order, and nothing else did.
@@ -537,6 +605,19 @@ try {
       if ($shown -eq $NoteChecks -and $failed -gt $NoteChecks) { [void]$body.Add('... and ' + ($failed - $NoteChecks) + ' more failed check(s) with no note of their own: see the ' + $(if ($isPart) { 'Praxis part' } else { 'CHECKS' }) + ' note') }
       Say ('::error title=' + (Gh-Prop ('FAIL ' + $x.id)) + '::' + (Gh-Data ($body.ToArray() -join "`n")))
     }
+    # One warning note for each check that failed first and passed alone (never more than $AloneMost), held to the same limits.
+    foreach ($x in $script:results) {
+      if (-not $x.again) { continue }
+      $text = $x.id + ': failed first, passed alone'
+      $n = 0; $out = 0
+      foreach ($ln in @($x.first)) {
+        $ln = Scrub $ln
+        if ($n -ge $NoteLines -or ($text.Length + $ln.Length + 1) -gt $NoteChars) { $out++; continue }
+        $text += "`n" + $ln; $n++
+      }
+      if ($out -gt 0) { $text += "`n... and " + $out + ' more failing line(s), left out (GitHub keeps notes short)' }
+      Say ('::warning title=Praxis again alone::' + (Gh-Data $text))
+    }
     if ($isPart) {
       # A notice in both cases, so a part that fails many checks does not lose it to the 10-error limit. The joining
       # script (tools/checks-join.ps1) reads these two notes.
@@ -552,12 +633,22 @@ try {
       [void]$md.Append('## ' + $checksLine + "`n`n| check | result | seconds | detail |`n|---|---|---|---|`n")
       foreach ($x in $script:results) {
         $res = 'FAIL'; if ($x.pass) { $res = 'PASS' }
+        if ($x.again) { $res = 'PASS (failed first, passed alone)' }
         [void]$md.Append('| ' + $x.id + ' | ' + $res + ' | ' + $x.secs + ' | ' + ($x.detail.Replace('|', '\|')) + " |`n")
       }
       [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, (Scrub $md.ToString()),(New-Object System.Text.UTF8Encoding($false)))
     }
   }
 
+  $alone = @($script:results.ToArray() | Where-Object { $_.again })
+  if ($alone.Count -eq 0) { Say 'AGAIN ALONE: none' }
+  else {
+    Say ('AGAIN ALONE: ' + (@($alone | ForEach-Object { $_.id }) -join '; '))
+    foreach ($x in $alone) {
+      Say ('  ' + $x.id + ', its first run:')
+      foreach ($ln in @($x.first)) { Say ('      ' + $ln) }
+    }
+  }
   Say $checksLine
   if ($failed -gt 0) { Say ('FAILED: ' + $failedList) }
   if ($isPart) { Say 'PART-DONE' } else { Say 'CHECKS-DONE' }

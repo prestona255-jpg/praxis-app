@@ -1,4 +1,4 @@
-# PRAXIS — Fix & Build Protocol (v1.4)
+# PRAXIS — Fix & Build Protocol (v1.5)
 
 Standing instruction set for **any staged code change** in praxis-app. Claude
 Code loads this every session (via the pointer in CLAUDE.md). A fix prompt should
@@ -21,6 +21,8 @@ Stage 2's live-verify names how it is discharged when the origin is unreachable;
 dispatches against a frozen tree and points at the conditional agent bar, as does §1#8.
 **New in v1.4 (TOOLING, 2026-12-01):** the push step is `tools/promote.ps1` (§1 Stage 2): a build is committed on
 `build/<name>`, pushed there, and main moves to the same commit only after its Checks run is green.
+**New in v1.5 (QUICK SET, 2027-01-01):** both words may come in one line, `commit and push` (§5), and the summary block
+carries the QUICK SET, AGAIN ALONE and STAGED TREE lines (§5.5); PROTOCOL.md §9 holds the rules.
 
 ---
 
@@ -235,7 +237,7 @@ before push on any self-check or hook failure and report.** No human hop.
 **B. Final pass (HALT) — NOVEL, non-data-loss.** A novel fix that does not touch
 the data-loss / state tier is not a proven pattern, so it does not self-drive:
 HALT and emit the FINAL-PASS SUMMARY (§5.5); Preston reads it and types
-`commit`, then the separate word `push` (Stage 2: branch first, main only on green).
+`commit`, then the separate word `push`, or the one line `commit and push` (PROTOCOL.md §9) (Stage 2: branch first, main only on green).
 
 **C. Data-loss / state tier — hands-off ONLY when doubly gated.** A fix that
 touches data-loss / state-corruption logic ships **hands-off** ONLY when BOTH:
@@ -248,7 +250,7 @@ Both green → Claude Code drives Stage 2 itself, as in path A.
 > data-loss tier does NOT ship hands-off. Interim rule: red-team clean + the
 > FINAL-PASS SUMMARY (§5.5) + a **genuine human read** of that summary — at least
 > as thorough as path B's read, and Preston may route it to Claude-chat — before
-> he types `commit` (and later `push`). This is deliberately NOT a glance or a one-tap: the
+> he types `commit` (and later `push`, or both in one line, PROTOCOL.md §9). This is deliberately NOT a glance or a one-tap: the
 > scariest tier gets the MOST human scrutiny in the interim, not the least. The
 > fix-red-team subagent (§9) raises the floor beneath that read; it does not lower
 > the bar or replace it. Any red-team finding, or any non-green proof, still
@@ -279,6 +281,9 @@ PARSE: harness self-check <fail#>/exit0 · edited file exit <n>
 FOUNDATIONS md5: lumen-amber <ok?> · marks <ok?>
 git show --stat preview: <files>
 PREVIEW ADDRESS: <the block tools/preview.ps1 printed; or "failed" and why; or "none, tools or docs only"> (PROTOCOL.md 9)
+QUICK SET: <the run's last line, and its minutes> (PROTOCOL.md 9)
+AGAIN ALONE: <that line of the run>
+STAGED TREE: <the id git write-tree prints>
 RED-TEAM (§9): <clean | findings>
 RESIDUALS: <R1/R2/…>
 ```
